@@ -30,6 +30,37 @@ jobs:
             done
           done
           (cd v02-r2-build && sha256sum *.bin > SHA256SUMS)
+      - name: Read raw rebuild hashes
+        run: cat v02-r2-build/SHA256SUMS
+      - name: Install pinned real Gopher2600 0.57.2
+        run: |
+          set -euo pipefail
+          sudo DEBIAN_FRONTEND=noninteractive timeout 360 apt-get install -y --no-install-recommends python3-pil
+          curl --fail --location --retry 3 --max-time 120 -o "$GITHUB_WORKSPACE/gopher2600" https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64
+          chmod +x "$GITHUB_WORKSPACE/gopher2600"
+          "$GITHUB_WORKSPACE/gopher2600" VERSION REVISION | tee v02-r2-build/emulator-version.txt
+      - name: Replay real cold controller pickup and TOP/BOTTOM physical exit
+        shell: bash
+        run: |
+          set -euo pipefail
+          sed -i "s|/workspace/.g5ar-env01/bin/gopher2600|$GITHUB_WORKSPACE/gopher2600|" rom/playable-slice-v02-overscan-fix/capture.py
+          for e in top bottom; do
+            b=8
+            if [ "$e" = bottom ]; then b=6; fi
+            for phase in on off; do
+              mkdir -p "v02-r2-evidence/$e-$phase"
+              timeout 420 python3 rom/playable-slice-v02-overscan-fix/door_trial.py                 "$GITHUB_WORKSPACE/v02-r2-build/$e-$b.bin" "$GITHUB_WORKSPACE/v02-r2-evidence/$e-$phase/frames"                 "$e" --cold --blink "$b" --pickup "$phase"                 > "v02-r2-evidence/$e-$phase/emulator.jsonl" 2>&1
+              tail -n 4 "v02-r2-evidence/$e-$phase/emulator.jsonl"
+            done
+          done
+      - name: Preserve real emulator logs and unmodified screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v02-r2-inherited-real-emulator-evidence
+          path: v02-r2-evidence/
+          if-no-files-found: warn
+          retention-days: 14
       - name: Preserve independent CI build output
         if: always()
         uses: actions/upload-artifact@v4
