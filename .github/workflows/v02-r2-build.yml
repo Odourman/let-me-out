@@ -30,8 +30,23 @@ jobs:
             done
           done
           (cd v02-r2-build && sha256sum *.bin > SHA256SUMS)
+      - name: Build guarded gameplay R2 five-row integration candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p v02-r2-candidate
+          for e in top bottom; do
+            for b in 8 6; do
+              (cd rom/playable-slice-v02-overscan-fix && python3 build.py --dasm "$(command -v dasm)" --edge "$e" --blink "$b" --r2-event)
+              cp "rom/playable-slice-v02-overscan-fix/let-me-out-v02-brown-door-$e.bin" "v02-r2-candidate/$e-$b.bin"
+              test "$(stat -c %s "v02-r2-candidate/$e-$b.bin")" = 16384
+            done
+          done
+          (cd v02-r2-candidate && sha256sum *.bin > SHA256SUMS)
       - name: Read raw rebuild hashes
-        run: cat v02-r2-build/SHA256SUMS
+        run: |
+          cat v02-r2-build/SHA256SUMS
+          cat v02-r2-candidate/SHA256SUMS
       - name: Install pinned real Gopher2600 0.57.2
         run: |
           set -euo pipefail
@@ -63,6 +78,42 @@ jobs:
               fi
             done
           done
+      - name: Real R2 same-raster four-NPC golden key fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp rom/playable-slice-v02-overscan-fix/capture.py rom/playable-slice-v02-r2-reachability/capture.py
+          cp rom/playable-slice-v02-overscan-fix/pixels.py rom/playable-slice-v02-r2-reachability/pixels.py
+          mkdir -p v02-r2-evidence/guarded-r2
+          if timeout 420 python3 rom/playable-slice-v02-r2-reachability/r2_matrix.py "$GITHUB_WORKSPACE/v02-r2-candidate/top-8.bin" "$GITHUB_WORKSPACE/v02-r2-evidence/guarded-r2/frames" 8 > v02-r2-evidence/guarded-r2/matrix.jsonl 2>&1; then
+            echo "R2 matrix captured"
+          else
+            tail -n 65 v02-r2-evidence/guarded-r2/matrix.jsonl
+            exit 1
+          fi
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          lines=Path("v02-r2-evidence/guarded-r2/matrix.jsonl").read_text().splitlines()
+          rows=[json.loads(x) for x in lines if x.startswith("{") and '"event": "blink"' in x]
+          target=[r for r in rows if r["carrier"]==4 and r["px"]==60 and r["py"]==151 and r["n"]>=1]
+          good=[r for r in target if r["wanted"] and r["key"]==14 and r["player_missing"]==0 and
+              any(o["index"]==3 and o["visible"]==o["expected"] for o in r["objects"])]
+          print(json.dumps({"tested_rows":len(rows),"targeted_frames":len(target),"good_frames":len(good),
+              "observed":[{"n":r["n"],"wanted":r["wanted"],"key":r["key"],
+                "player_missing":r["player_missing"],"scanlines":r["scanlines"],
+                "original_npc":r["objects"]} for r in target]},indent=2))
+          assert target and all(r["scanlines"]==262 for r in target)
+          assert good, "new guarded live key band did not achieve simultaneous 14/14"
+          PY
+      - name: Preserve R2 candidate build artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v02-r2-guarded-live-key-candidate
+          path: v02-r2-candidate/
+          if-no-files-found: warn
+          retention-days: 14
       - name: Preserve real emulator logs and unmodified screenshots
         if: always()
         uses: actions/upload-artifact@v4
