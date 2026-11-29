@@ -35,7 +35,7 @@ jobs:
       - name: Install pinned real Gopher2600 0.57.2
         run: |
           set -euo pipefail
-          sudo DEBIAN_FRONTEND=noninteractive timeout 360 apt-get install -y --no-install-recommends python3-pil
+          sudo DEBIAN_FRONTEND=noninteractive timeout 360 apt-get install -y --no-install-recommends python3-pil libsdl2-2.0-0
           curl --fail --location --retry 3 --max-time 120 -o "$GITHUB_WORKSPACE/gopher2600" https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64
           chmod +x "$GITHUB_WORKSPACE/gopher2600"
           "$GITHUB_WORKSPACE/gopher2600" VERSION REVISION | tee v02-r2-build/emulator-version.txt
