@@ -1,0 +1,11 @@
+Traceback (most recent call last):
+  File "/workspace/work/slice21/rom/playable-slice-v02-unified-event/door_trial.py", line 276, in <module>
+    main()
+  File "/workspace/work/slice21/rom/playable-slice-v02-unified-event/door_trial.py", line 268, in main
+    route(s,args.out.resolve(),args.edge,args.blink,args.pickup,args.visit,args.lure,address,exit_addr,
+  File "/workspace/work/slice21/rom/playable-slice-v02-unified-event/door_trial.py", line 212, in route
+    walk(s,out,edge)
+  File "/workspace/work/slice21/rom/playable-slice-v02-unified-event/door_trial.py", line 66, in walk
+    assert snap(s,count,f"route-{i:02}",out)[:2]==[x,y]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError
