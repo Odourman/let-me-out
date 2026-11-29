@@ -49,8 +49,15 @@ jobs:
             if [ "$e" = bottom ]; then b=6; fi
             for phase in on off; do
               mkdir -p "v02-r2-evidence/$e-$phase"
-              timeout 420 python3 rom/playable-slice-v02-overscan-fix/door_trial.py                 "$GITHUB_WORKSPACE/v02-r2-build/$e-$b.bin" "$GITHUB_WORKSPACE/v02-r2-evidence/$e-$phase/frames"                 "$e" --cold --blink "$b" --pickup "$phase"                 > "v02-r2-evidence/$e-$phase/emulator.jsonl" 2>&1
-              tail -n 4 "v02-r2-evidence/$e-$phase/emulator.jsonl"
+              if timeout 420 python3 rom/playable-slice-v02-overscan-fix/door_trial.py \
+                  "$GITHUB_WORKSPACE/v02-r2-build/$e-$b.bin" "$GITHUB_WORKSPACE/v02-r2-evidence/$e-$phase/frames" \
+                  "$e" --cold --blink "$b" --pickup "$phase" \
+                  > "v02-r2-evidence/$e-$phase/emulator.jsonl" 2>&1; then
+                tail -n 4 "v02-r2-evidence/$e-$phase/emulator.jsonl"
+              else
+                tail -n 55 "v02-r2-evidence/$e-$phase/emulator.jsonl"
+                exit 1
+              fi
             done
           done
       - name: Preserve real emulator logs and unmodified screenshots
