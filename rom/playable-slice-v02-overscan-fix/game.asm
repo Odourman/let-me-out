@@ -981,9 +981,6 @@ VideoBank:
  jmp Overscan
  ENDIF
  ELSE
- jmp Overscan
- ENDIF
- ELSE
  jmp VideoBank
  ENDIF
 InitBank:
