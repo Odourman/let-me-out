@@ -1,12 +1,10 @@
-; Targeted runtime R2 five-scanline P1 double-retrigger key service.
-; Only entered when preflight matched reachable protected X/Y and stable PF rows.
-; Preserves P0 player, P1 original SM mask (whitened precomputed bytes), M0 shot and PF.
-; All row sprite and missile bytes are precomputed before critical scanlines.
+; F6 logic-bank five-row P1 double-RESP runtime event. Enter on the
+; setup raster row AFTER the video bank executed WSYNC and switched banks.
+; Sprite bytes and missile flags were predecoded by R2PlanEntry in VBLANK.
 R2EventPreSync:
- sta WSYNC
- lda (P0Ptr),y
+ lda R2SetupP0
  sta GRP0
- lda (P1Ptr),y
+ lda R2SetupSM
  sta GRP1
  lda #0
  cpy BLine
@@ -147,10 +145,12 @@ R2EventRow4:
  sta COLUP1
 
 R2EventFinish:
- sta WSYNC
+ ; Last row is explicitly cycle 76 including the final WSYNC.
  ldy R2ResumeY
  ldx #0
  lda #0
  sta NextQueueY
  sta AssistRow
- jmp Room
+ sta WSYNC
+ ; Resume via normal F6 VideoBank trampoline, mode still 2.
+ jmp VideoBank
