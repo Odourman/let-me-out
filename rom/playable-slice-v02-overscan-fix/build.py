@@ -115,12 +115,13 @@ def main():
     parser.add_argument("--dasm",default="/workspace/.g5ar-env01/bin/dasm")
     parser.add_argument("--edge",choices=("top","bottom"),required=True)
     parser.add_argument("--blink",type=int,choices=(0,6,8),default=0)
+    parser.add_argument("--r2-event",action="store_true",help="enable guarded five-row runtime P1 key event")
     a=parser.parse_args()
     generate(a.edge)
     banks=[]
     mirrors=[]
     for bank,name in enumerate(("video","logic","player-video","cap-video")):
-        subprocess.run([a.dasm,"game.asm",f"-DBLINK_ON={a.blink}",f"-DTOP_DOOR={int(a.edge=='top')}",f"-DLOGIC={int(bank==1)}",f"-DDOOR_PLAYER_FIRST={int(bank>=2)}",f"-DCAP_KERNEL={int(bank==3)}","-f3",f"-o{name}.bank",
+        subprocess.run([a.dasm,"game.asm",f"-DBLINK_ON={a.blink}",f"-DR2_EVENT={int(a.r2_event)}",f"-DTOP_DOOR={int(a.edge=='top')}",f"-DLOGIC={int(bank==1)}",f"-DDOOR_PLAYER_FIRST={int(bank>=2)}",f"-DCAP_KERNEL={int(bank==3)}","-f3",f"-o{name}.bank",
                         f"-s{name}.sym",f"-l{name}.lst"],cwd=HERE,check=True)
         data=(HERE/f"{name}.bank").read_bytes()
         assert len(data)==4096
