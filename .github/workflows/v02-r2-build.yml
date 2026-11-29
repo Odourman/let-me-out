@@ -44,6 +44,9 @@ jobs:
         run: |
           set -euo pipefail
           sed -i "s|/workspace/.g5ar-env01/bin/gopher2600|$GITHUB_WORKSPACE/gopher2600|" rom/playable-slice-v02-overscan-fix/capture.py
+          # Pillow 10 in the runner lacks get_flattened_data, which is an oracle-helper
+          # convenience method. Use equivalent read-only row-major getdata in the runner.
+          sed -i 's/\.get_flattened_data()/\.getdata()/g' rom/playable-slice-v02-overscan-fix/pixels.py
           for e in top bottom; do
             b=8
             if [ "$e" = bottom ]; then b=6; fi
