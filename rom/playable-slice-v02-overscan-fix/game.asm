@@ -106,8 +106,9 @@ EntryX=$d9              ; SortI is dead after Schedule
 AssistID=$da
 QueueFirst=$e5        ; seven first-line bytes; populated while blanked
  IF R2_EVENT
-; Scratch lifetimes start only after Schedule and ScheduleAssist finish.
-; R2 event is forbidden when another P0 assist is active. No RIOT expansion.
+; Original queue and temporary RIOT bytes have disjoint VBLANK/raster lifetimes.
+; No additional RIOT allocation. The R2 cache is read only during the event.
+R2Mode=SetupRows+5
 R2P0Row0=SetupRows
 R2P0Row1=SetupRows+1
 R2P0Row2=SetupRows+2
@@ -123,7 +124,9 @@ R2ShotRow1=OrderEnd
 R2ShotRow2=TempY
 R2ShotRow3=MinSetup
 R2ShotRow4=TryDir
-R2ResumeY=SetupRows+5
+R2ResumeY=AssistObject
+R2SetupP0=BridgeOld
+R2SetupSM=Retry
  ENDIF
 AudioTicks=$df
 Blocked=$e0     ; five retry flags, persistent across NPC update slots
@@ -167,6 +170,10 @@ AUDV0=$19
  IF LOGIC
  ORG $f000
  include "logic.asm"
+ IF R2_EVENT
+ include "r2_key_plan_bank1.inc"
+ include "r2_key_event.inc"
+ ENDIF
  ELSE
  ORG $f000
 VideoReset:
@@ -390,8 +397,19 @@ RoomEnd:
  jmp RoomFinish
 BridgePreSync:
  IF R2_EVENT
- bit BridgeX
- bmi R2EventPreSync
+ IF DOOR_PLAYER_FIRST = 0
+ IF CAP_KERNEL = 0
+ lda R2Mode
+ cmp #5
+ bne R2OrdinaryBridge
+ ; The event uses the normal vertical setup line; avoid an extra scanline.
+ sta WSYNC
+ lda #2
+ sta R2Mode
+ jmp GameBank
+R2OrdinaryBridge:
+ ENDIF
+ ENDIF
  ENDIF
  sta WSYNC
  IF CAP_KERNEL
@@ -410,9 +428,6 @@ BridgePreSync:
  bit BridgeX
  jmp NpcSetupFirst
  ds 7,0
- ENDIF
- IF R2_EVENT
- include "r2_key_event.inc"
  ENDIF
 SpecialScanline:
  lda #$26
@@ -527,6 +542,35 @@ Bottom:
  sta TIM64T
  inc FrameClock
  jmp GameBank
+ IF R2_EVENT
+ IF DOOR_PLAYER_FIRST = 0
+ IF CAP_KERNEL = 0
+; Executed only after a real F6 bank-1 -> bank-0 return.
+R2ReturnDispatch:
+ lda R2Mode
+ cmp #2
+ beq R2EventBack
+ cmp #6
+ beq R2PlanReadyBack
+ cmp #3
+ beq R2PlanFailBack
+ jmp Overscan
+R2PlanReadyBack:
+ lda #5
+ sta R2Mode
+ jmp R2PlanFrameResume
+R2PlanFailBack:
+ lda #0
+ sta R2Mode
+ jmp R2PlanFrameResume
+R2EventBack:
+ lda #0
+ sta R2Mode
+ sta AssistRow
+ jmp Room
+ ENDIF
+ ENDIF
+ ENDIF
 Overscan:
  ; INTIM changes to a one-cycle countdown after zero. Accept an early underflow.
  lda INTIM
@@ -584,209 +628,18 @@ OrdinaryAssistPlan:
  jsr ScheduleAssist
 AssistPlanDone:
  IF R2_EVENT
- jsr TryR2Event
+ IF DOOR_PLAYER_FIRST = 0
+ IF CAP_KERNEL = 0
+ lda #1
+ sta R2Mode
+ jmp GameBank
+R2PlanFrameResume:
+ ENDIF
+ ENDIF
  ENDIF
  lda QueueY
  sta NextQueueY
  rts
-
- IF R2_EVENT
-TryR2Event:
- lda KeyState
- cmp #1
- beq R2G1
- rts
-R2G1:
- lda KeyX
- cmp #85
- beq R2G2
- rts
-R2G2:
- lda PX
- cmp #60
- beq R2G3
- rts
-R2G3:
- lda NX+3
- cmp #51
- beq R2G4
- rts
-R2G4:
- lda Life+3
- cmp #255
- beq R2G5
- rts
-R2G5:
- lda CapStart
- beq R2G6
- rts
-R2G6:
- lda AssistObject
- beq R2G7
- rts
-R2G7:
- lda Rendered
- and #40
- cmp #8
- beq R2G8
- rts
-R2G8:
- lda PY
- clc
- adc #2
- cmp KeyY
- beq R2G9
- rts
-R2G9:
- lda NY+3
- clc
- adc #4
- cmp KeyY
- beq R2G10
- clc
- adc #1
- cmp KeyY
- beq R2G10
- rts
-R2G10:
- lda KeyY
- cmp #12
- bcs R2G11
- rts
-R2G11:
- cmp #160
- bcc R2G12
- rts
-R2G12:
- and #7
- cmp #1
- beq R2G13
- cmp #2
- beq R2G13
- rts
-R2G13:
- ldx SortI
- beq R2Reject
- cpx #6
- bcc R2G14
-R2Reject:
- rts
-R2G14:
- dex
- lda QueueX,x
- sec
- sbc #3
- cmp NX+3
- beq R2G15
- rts
-R2G15:
- lda QueueY,x
- sec
- sbc #80
- cmp KeyY
- bcc R2G16
- rts
-R2G16:
- ; Append one raster event after the last, already queued original SM.
- inx
- lda KeyY
- clc
- adc #80
- sta QueueY,x
- lda #0
- sta QueueX,x
- lda #$1e
- sta QueueColor,x
- inx
- lda #0
- sta QueueY,x
- lda Rendered
- ora #32
- sta Rendered
- dec Omitted
- lda #$ff
- sta BridgeX
- lda KeyY
- clc
- adc #86
- sta R2ResumeY
- ; All geometry is checked above; these are the exact five P0 and
- ; original SM pixels for offsets 3..7 and 5..9 respectively.
- lda PlayerShape+3
- sta R2P0Row0
- lda PlayerShape+4
- sta R2P0Row1
- lda PlayerShape+5
- sta R2P0Row2
- lda PlayerShape+6
- sta R2P0Row3
- lda PlayerShape+7
- sta R2P0Row4
- lda KeyY
- sec
- sbc NY+3
- clc
- adc #1
- tay
- lda Mask2,y
- asl
- sta R2SMRow0
- iny
- lda Mask2,y
- asl
- sta R2SMRow1
- iny
- lda Mask2,y
- asl
- sta R2SMRow2
- iny
- lda Mask2,y
- asl
- sta R2SMRow3
- iny
- lda Mask2,y
- asl
- sta R2SMRow4
- iny
- lda #0
- sta R2ShotRow0
- sta R2ShotRow1
- sta R2ShotRow2
- sta R2ShotRow3
- sta R2ShotRow4
- lda Shot
- beq R2EventDone
- lda BLine
- sec
- sbc KeyY
- cmp #81
- bne R2ShotSkip0
- ldy #2
- sty R2ShotRow0
-R2ShotSkip0:
- cmp #82
- bne R2ShotSkip1
- ldy #2
- sty R2ShotRow1
-R2ShotSkip1:
- cmp #83
- bne R2ShotSkip2
- ldy #2
- sty R2ShotRow2
-R2ShotSkip2:
- cmp #84
- bne R2ShotSkip3
- ldy #2
- sty R2ShotRow3
-R2ShotSkip3:
- cmp #85
- bne R2ShotSkip4
- ldy #2
- sty R2ShotRow4
-R2ShotSkip4:
-R2EventDone:
- rts
- ENDIF
 
 Position:
  sta WSYNC
@@ -1114,7 +967,22 @@ GameBank:
 VideoBank:
  sta $fff6
  IF LOGIC = 0
+ IF R2_EVENT
+ IF DOOR_PLAYER_FIRST = 0
+ IF CAP_KERNEL = 0
+ jmp R2ReturnDispatch
+ ELSE
  jmp Overscan
+ ENDIF
+ ELSE
+ jmp Overscan
+ ENDIF
+ ELSE
+ jmp Overscan
+ ENDIF
+ ELSE
+ jmp Overscan
+ ENDIF
  ELSE
  jmp VideoBank
  ENDIF
