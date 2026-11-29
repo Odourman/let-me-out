@@ -68,6 +68,17 @@ NoRandomTap:
  rts
 
 LogicUpdate:
+ IF R2_EVENT
+ lda R2Mode
+ cmp #1
+ bne R2LogicCheckDraw
+ jmp R2PlanEntry
+R2LogicCheckDraw:
+ cmp #2
+ bne R2LogicNormal
+ jmp R2EventPreSync
+R2LogicNormal:
+ ENDIF
  jsr Random
  lda SWCHB
  lsr
