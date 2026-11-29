@@ -643,6 +643,10 @@ R2G9:
  adc #4
  cmp KeyY
  beq R2G10
+ clc
+ adc #1
+ cmp KeyY
+ beq R2G10
  rts
 R2G10:
  lda KeyY
@@ -718,21 +722,32 @@ R2G16:
  sta R2P0Row3
  lda PlayerShape+7
  sta R2P0Row4
- lda Mask2+5
+ lda KeyY
+ sec
+ sbc NY+3
+ clc
+ adc #1
+ tay
+ lda Mask2,y
  asl
  sta R2SMRow0
- lda Mask2+6
+ iny
+ lda Mask2,y
  asl
  sta R2SMRow1
- lda Mask2+7
+ iny
+ lda Mask2,y
  asl
  sta R2SMRow2
- lda Mask2+8
+ iny
+ lda Mask2,y
  asl
  sta R2SMRow3
- lda Mask2+9
+ iny
+ lda Mask2,y
  asl
  sta R2SMRow4
+ iny
  lda #0
  sta R2ShotRow0
  sta R2ShotRow1
