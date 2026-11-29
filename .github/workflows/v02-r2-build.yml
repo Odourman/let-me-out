@@ -1,0 +1,40 @@
+name: V02 R2 isolated reproducible build check
+on:
+  push:
+    branches: [rom-dev/v02-r2-five-row-integration-20261130]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install native 6502 assembler
+        run: |
+          set -euo pipefail
+          sudo DEBIAN_FRONTEND=noninteractive timeout 360 apt-get install -y --no-install-recommends dasm
+          dasm --version || true
+          python3 --version
+      - name: Rebuild inherited TOP/BOTTOM from frozen d9e8 base
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p v02-r2-build
+          for edge in top bottom; do
+            for blink in 8 6; do
+              (cd rom/playable-slice-v02-overscan-fix && python3 build.py --dasm "$(command -v dasm)" --edge "$edge" --blink "$blink")
+              cp "rom/playable-slice-v02-overscan-fix/let-me-out-v02-brown-door-$edge.bin" "v02-r2-build/$edge-$blink.bin"
+              test "$(stat -c %s "v02-r2-build/$edge-$blink.bin")" = 16384
+            done
+          done
+          (cd v02-r2-build && sha256sum *.bin > SHA256SUMS)
+      - name: Preserve independent CI build output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v02-r2-inherited-build-binaries-not-emulator-tested
+          path: v02-r2-build/
+          if-no-files-found: warn
+          retention-days: 14
