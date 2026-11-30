@@ -15,7 +15,7 @@ for _ in {1..50}; do
 done
 HOME="$out/profile" XDG_CONFIG_HOME="$out/profile" SDL_VIDEODRIVER=x11 \
     "${STELLA_BIN:-$p/stella}" -video software -audio.enabled 0 -format NTSC -type F6 \
-    -ss1x 1 -sssingle 0 -snapname rom -snapsavedir "$out/shots" "$rom" \
+    -startbank "${STELLA_STARTBANK:-AUTO}" -ss1x 1 -sssingle 0 -snapname rom -snapsavedir "$out/shots" "$rom" \
     > "$out/stella.stdout" 2> "$out/stella.stderr" &
 spid=$!
 for _ in {1..80}; do

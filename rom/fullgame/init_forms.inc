@@ -14,7 +14,10 @@ RoomForms:
  and #3
  asl
  asl
- ora NDir,x
+ sta Sound
+ lda NDir,x
+ and #3
+ ora Sound
  sta NDir,x
  lsr Tile
  ror Tmp

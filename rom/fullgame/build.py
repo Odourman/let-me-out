@@ -4,6 +4,7 @@ from collections import deque
 import json
 from pathlib import Path
 import subprocess
+from map_bank import write_maps
 
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parent.parent
@@ -118,12 +119,17 @@ def main():
     parser.add_argument("--edge",choices=("top","bottom"),required=True)
     parser.add_argument("--blink",type=int,choices=(0,6,8),default=0)
     parser.add_argument("--event", type=int, choices=(0, 14), default=14)
+    parser.add_argument("--banked-collision", action="store_true")
+    parser.add_argument("--logic-bank2", action="store_true")
     a=parser.parse_args()
+    if a.logic_bank2 and a.banked_collision:
+        parser.error("select only one collision architecture")
     generate(a.edge)
+    write_maps(ROOT,HERE)
     banks=[]
     mirrors=[]
     for bank,name in enumerate(("video","logic","player-video","cap-video")):
-        subprocess.run([a.dasm,"game.asm",f"-DR2_EVENT={a.event}",f"-DBLINK_ON={a.blink}",f"-DTOP_DOOR={int(a.edge=='top')}",f"-DLOGIC={int(bank==1)}",f"-DDOOR_PLAYER_FIRST={int(bank>=2)}",f"-DCAP_KERNEL={0}","-f3",f"-o{name}.bank",
+        subprocess.run([a.dasm,"game.asm",f"-DLOGIC_BANK2={int(a.logic_bank2)}","-DLOGIC_MAP=0",f"-DMAP_COLLISION={int(a.banked_collision)}",f"-DR2_EVENT={a.event}",f"-DBLINK_ON={a.blink}",f"-DTOP_DOOR={int(a.edge=='top')}",f"-DLOGIC={int(bank==1)}",f"-DDOOR_PLAYER_FIRST={int(bank>=2)}",f"-DCAP_KERNEL={0}","-f3",f"-o{name}.bank",
                         f"-s{name}.sym",f"-l{name}.lst"],cwd=HERE,check=True)
         data=(HERE/f"{name}.bank").read_bytes()
         assert len(data)==4096
@@ -142,7 +148,25 @@ def main():
     # The runtime only selects banks 0 and 1. Prove that the legacy
     # destination mirrors were byte-identical before making space reusable.
     assert banks[0] == banks[2] == banks[3], "video mirror differs"
-    banks[2:] = [bytes(4096), bytes(4096)]
+    subprocess.run([a.dasm, "reserve_bank.asm", "-f3", "-oreserve.bank"],
+                   cwd=HERE, check=True)
+    reserve = (HERE/"reserve.bank").read_bytes()
+    assert len(reserve)==4096
+    if a.logic_bank2:
+        subprocess.run([a.dasm,"game.asm","-DLOGIC_BANK2=1","-DLOGIC_MAP=1",
+                        "-DMAP_COLLISION=0","-DLOGIC=1","-DR2_EVENT=0","-DCAP_KERNEL=0",
+                        f"-DBLINK_ON={a.blink}",f"-DTOP_DOOR={int(a.edge=='top')}",
+                        "-f3","-omap-service.bank","-smap-service.sym"],cwd=HERE,check=True)
+    else:
+        subprocess.run([a.dasm, "map_service.asm", "-f3", "-omap-service.bank"],
+                       cwd=HERE, check=True)
+    service = (HERE/"map-service.bank").read_bytes()
+    assert len(service)==4096
+    banks[2:] = [service, reserve]
+    for bank in banks:
+        assert bank[0xf80:0xf83]==bytes((0x8d, 0xf6, 0xff))
+        assert bank[0xffa:]==bytes((0x80, 0xff))*3
+    assert banks[0][0xf83:0xf86]==bytes((0x4c, 0x00, 0xf0))
     (HERE/f"let-me-out-v02-brown-door-{a.edge}.bin").write_bytes(b"".join(banks))
 
 

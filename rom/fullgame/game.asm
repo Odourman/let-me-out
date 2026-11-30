@@ -70,6 +70,7 @@ KeyX=$b0
 KeyY=$b1
 Unlocked=$b2
 RoomDone=$b3
+RoomNumber=$ba           ; reserved slot after the five live objects and key
 QueueY=$b4              ; seven entries, including sentinel
 QueueX=$bb
 QueueLo=$c2
@@ -150,7 +151,17 @@ AUDV0=$19
  IF R2_EVENT
  include "predecoded_kernel.inc"
  ENDIF
+ IF LOGIC_MAP
+ include "logic_rooms.inc"
+ ENDIF
  include "init_forms.inc"
+ IF MAP_COLLISION
+ ORG $ff30
+MapEnter:
+ sta $fff8
+ ds 6,0
+ rts
+ ENDIF
  ELSE
  ORG $f000
 VideoReset:
@@ -894,7 +905,11 @@ Reset:
  jmp Reset
  ENDIF
 GameBank:
+ IF LOGIC_BANK2
+ sta $fff8
+ ELSE
  sta $fff7
+ ENDIF
  IF LOGIC
  jmp LogicUpdate
  ELSE

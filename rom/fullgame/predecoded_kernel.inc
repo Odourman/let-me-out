@@ -184,8 +184,6 @@ R2Armed:
  jmp R2PlanReturn
 R2Reject:
  jmp R2PlanReturn
-PacketPages:
- byte $f7,$f8,$fa,$fb,$fc,$fd
 
  MAC R2Row
  sta WSYNC
@@ -278,6 +276,8 @@ R2ShotTable:
  byte 0,0,2,0,0,0
  byte 0,0,0,2,0,0
  byte 0,0,0,0,2,0
+PacketPages:
+ byte $f7,$f8,$fa,$fb,$fc,$fd
  ORG $f994
  include "event_switch.inc"
  ORG $fa00

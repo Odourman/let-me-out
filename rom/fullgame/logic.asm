@@ -7,6 +7,8 @@ InitGame:
  lda #$6d
 InitialSeed:
  sta RandomState
+ jsr InitRoom
+ jmp InitForms
 InitRoom:
  lda #0
  sta Hunt
@@ -35,7 +37,9 @@ SpawnLoop:
  sta NX,x
  lda SpawnY,y
  sta NY,x
- lda SpawnDir,y
+ lda NDir,x
+ and #$0c
+ ora SpawnDir,y
  sta NDir,x
  lda #0
  sta Blocked,x
@@ -56,7 +60,7 @@ CarrierModulo:
  bcs CarrierModulo
  adc #5
  sta Carrier
- jmp InitForms
+ rts
 
 Random:
  lda RandomState
@@ -78,6 +82,7 @@ LogicUpdate:
  lda #3
  sta Lives
  jsr InitRoom
+ jsr InitForms
  jmp VideoBank
 NotReset:
  lda Lives
@@ -544,6 +549,9 @@ BoxDone:
 
 ; A=x, Y=y. Carry indicates solid. Preserve Y.
 HitPoint:
+ IF MAP_COLLISION
+ jmp MapEnter
+ ENDIF
  cmp #160
  bcs Wall
  cpy #176
@@ -554,8 +562,31 @@ HitPoint:
  adc RowOffset,y
  sta Tile
  lda ColumnMask,x
+ IF LOGIC_MAP
+ ldx RoomNumber
+ beq ReadRoomA
+ dex
+ beq ReadRoomB
+ dex
+ beq ReadRoomC
+ dex
+ bne Wall
+ ldx Tile
+ and CollisionD_OPEN_01,x
+ jmp HitTest
+ReadRoomB:
+ ldx Tile
+ and CollisionB_OPEN_02,x
+ jmp HitTest
+ReadRoomC:
+ ldx Tile
+ and CollisionC_OPEN_01,x
+ jmp HitTest
+ReadRoomA:
+ ENDIF
  ldx Tile
  and Collision,x
+HitTest:
  beq Open
 Wall:
  sec
