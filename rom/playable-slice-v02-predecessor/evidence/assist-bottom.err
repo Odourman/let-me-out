@@ -1,0 +1,11 @@
+Traceback (most recent call last):
+  File "/workspace/work/slice22/rom/playable-slice-v02-predecessor/door_trial.py", line 276, in <module>
+    main()
+  File "/workspace/work/slice22/rom/playable-slice-v02-predecessor/door_trial.py", line 268, in main
+    route(s,args.out.resolve(),args.edge,args.blink,args.pickup,args.visit,args.lure,address,exit_addr,
+  File "/workspace/work/slice22/rom/playable-slice-v02-predecessor/door_trial.py", line 130, in route
+    snap(s,1,"key-floor",out)
+  File "/workspace/work/slice22/rom/playable-slice-v02-predecessor/scenarios.py", line 30, in snap
+    assert set(totals)=={262},(label,totals)
+           ^^^^^^^^^^^^^^^^^^
+AssertionError: ('key-floor', [267])
