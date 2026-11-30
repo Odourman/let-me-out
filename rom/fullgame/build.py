@@ -82,18 +82,33 @@ def generate(edge, extra=False):
                 body = ' IF PF_LATE_HMOVE\n include "late_hmove_setup.inc"\n ENDIF\n IF PF_PAIR_COPY\n include "pair_copy_find.inc"\n ENDIF\n'
             if extra and i == 2:
                 body = ' include "first_interior.inc"\n IF PF_LATE_HMOVE\n include "late_hmove_tail.inc"\n ENDIF\n IF PF_PAIR_COPY\n include "pair_copy_install.inc"\n ENDIF\n'
+            if extra and i == 1:
+                body += ' IF HPAIR\n include "hpair_setup.inc"\n ENDIF\n'
+            if extra and i == 2:
+                body += ' IF HPAIR\n include "hpair_first.inc"\n ENDIF\n'
+            lower_module = (' include "cap_pointer.inc"\n' if i==1 else ' include "wall_x.inc"\n')
+            bottom_module = (' include "cap_resp1.inc"\n' if i==1 else ' include "cap_glyph.inc"\n')
+            if extra:
+                lower_module = (' IF HPAIR\n include "hpair_find.inc"\n ELSE\n' + lower_module + ' ENDIF\n' if i==1 else ' IF HPAIR\n include "hpair_install.inc"\n ELSE\n' + lower_module + ' ENDIF\n')
+                bottom_module = (' IF HPAIR\n include "hpair_pointer.inc"\n ELSE\n' + bottom_module + ' ENDIF\n' if i==1 else ' IF HPAIR\n include "hpair_exit.inc"\n ELSE\n' + bottom_module + ' ENDIF\n')
+            lower_data = emit(f"MapColumn{i}Lower",values[112:121])
+            if extra:
+                lower_data = ' IF HPAIR=0\n' + lower_data + ' ENDIF\n'
+            end_data = f" ds PFData{i}+248-*,0\n"+emit(f"MapColumn{i}End",values[168:])
+            if extra and i==1:
+                end_data = ' IF HPAIR=0\n' + end_data + ' ENDIF\n'
             data=(upper+body+reject+f' ds PFData{i}+192-*,0\n'
-                  +emit(f"MapColumn{i}Lower",values[112:121])
-                  +(f' include "cap_pointer.inc"\n' if i==1 else ' include "wall_x.inc"\n')
+                  +lower_data
+                  +lower_module
                   +f" ds PFData{i}+224-*,0\n"+emit(f"MapColumn{i}Bottom",values[144:145])
-                  +(' include "cap_resp1.inc"\n' if i==1 else ' include "cap_glyph.inc"\n')
-                  +f" ds PFData{i}+248-*,0\n"+emit(f"MapColumn{i}End",values[168:]))
+                  +bottom_module
+                  +end_data)
         else:
             data=emit("MapColumn0",[pack(bits[0][:4],range(4,8))])+' include "prepare_key_assist.inc"\n'
             data += (' include "shared_pf2.inc"\n' if extra
                      else ' include "cap_finish.inc"\n')
             if extra:
-                data += ' include "bridge_color.inc"\n'
+                data += ' IF HPAIR\n include "hpair_loop.inc"\n ELSE\n include "bridge_color.inc"\n ENDIF\n'
         video.extend((" ALIGN 256\n",f"PFData{i}:\n",padding,data))
     # Hold the PF registers across identical tiles. Keep the two P1 setup
     # lines and the preceding dispatcher clear of actual PF state changes.
@@ -174,7 +189,20 @@ def main():
     parser.add_argument("--pf-skip-zero-hmove",action="store_true")
     parser.add_argument("--pf-late-hmove",action="store_true")
     parser.add_argument("--pf-pair-copy",action="store_true")
+    parser.add_argument("--horizontal-pair",action="store_true")
+    parser.add_argument("--horizontal-retrigger",action="store_true")
+    parser.add_argument("--horizontal-key",action="store_true")
     a=parser.parse_args()
+    if a.horizontal_key:
+        if a.horizontal_pair or a.horizontal_retrigger:
+            parser.error("separate horizontal experiments")
+        a.horizontal_pair=True
+    if a.horizontal_retrigger:
+        if a.horizontal_pair:
+            parser.error("separate horizontal experiments")
+        a.horizontal_pair=True
+    if a.horizontal_pair and (not a.progression or any((a.pf_pair_copy,a.pf_late_hmove,a.pf_skip_zero_hmove))):
+        parser.error("horizontal pair is an isolated progression experiment")
     if sum((a.pf_pair_copy,a.pf_late_hmove,a.pf_skip_zero_hmove))>1:
         parser.error("separate experiments")
     if any((a.pf_pair_copy,a.pf_late_hmove,a.pf_skip_zero_hmove)) and not a.progression:
@@ -225,7 +253,7 @@ def main():
     assert len(service)==4096
     if a.progression:
         subprocess.run([a.dasm, "game.asm", "-DLOGIC_BANK2=1", "-DLOGIC_MAP=0",
-                        "-DPROGRESSION=1", "-DROOM_VIDEO=1", "-DLOGIC=0", f"-DPF_SKIP_ZERO_HMOVE={int(a.pf_skip_zero_hmove)}",f"-DPF_LATE_HMOVE={int(a.pf_late_hmove)}",f"-DPF_PAIR_COPY={int(a.pf_pair_copy)}",
+                        "-DPROGRESSION=1", "-DROOM_VIDEO=1", "-DLOGIC=0", f"-DPF_SKIP_ZERO_HMOVE={int(a.pf_skip_zero_hmove)}",f"-DPF_LATE_HMOVE={int(a.pf_late_hmove)}",f"-DPF_PAIR_COPY={int(a.pf_pair_copy)}",f"-DHPAIR={int(a.horizontal_pair)}",f"-DHRETRIG={int(a.horizontal_retrigger)}",f"-DHKEY={int(a.horizontal_key)}",
                         f"-DR2_EVENT={a.event}", "-DCAP_KERNEL=0", f"-DBLINK_ON={a.blink}",
                         f"-DTOP_DOOR={int(a.edge=='top')}", "-f3", "-oroom-video.bank",
                         "-sroom-video.sym", "-lroom-video.lst"], cwd=HERE, check=True)

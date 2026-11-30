@@ -8,6 +8,15 @@ PF_LATE_HMOVE=0
  IFNCONST PF_PAIR_COPY
 PF_PAIR_COPY=0
  ENDIF
+ IFNCONST HPAIR
+HPAIR=0
+ ENDIF
+ IFNCONST HRETRIG
+HRETRIG=0
+ ENDIF
+ IFNCONST HKEY
+HKEY=0
+ ENDIF
 VSYNC=$00
 VBLANK=$01
 WSYNC=$02
@@ -126,6 +135,12 @@ SplitHigh=$8f
 EntryX=$d9              ; SortI is dead after Schedule
 AssistID=$da
 QueueFirst=$e5        ; seven first-line bytes; populated while blanked
+HPairSlot=$f4
+HPairPtr=$ef
+HPairEnd=$f1
+HPairActor=$f2
+HPairX=$f3
+HPairY=$ed
 AudioTicks=$df
 Blocked=$e0     ; five retry flags, persistent across NPC update slots
 AUDC0=$15
@@ -231,7 +246,11 @@ Frame:
  sta WSYNC
  ENDIF
  ; Three former top blank rows give the six-object planner more time.
+ IF ROOM_VIDEO && HPAIR
+ lda #49
+ ELSE
  lda #48
+ ENDIF
  sta TIM64T
  IF BLINK_ON
  jmp BlinkPrepare
@@ -278,7 +297,11 @@ BlankWait:
  sta VBLANK
  ldy #80
  IF ROOM_VIDEO
+ IF HPAIR
+ ldx #3
+ ELSE
  ldx #4
+ ENDIF
  ELSE
  ldx #5
  ENDIF
@@ -443,6 +466,12 @@ RoomQueueCheck:
  jmp LateSetup
  ENDIF
 NpcPreSync:
+ IF ROOM_VIDEO && HPAIR
+ cpx HPairSlot
+ bne OrdinaryNpcSync
+ jmp HPairSetup
+OrdinaryNpcSync:
+ ENDIF
  sta WSYNC
 NpcSetupFirst:
  sec
@@ -852,6 +881,9 @@ SetShape:
  inc SortI
  jmp PlanNext
 EndPlan:
+ IF ROOM_VIDEO && HPAIR
+ jsr PlanHorizontalPair
+ ENDIF
  IF ROOM_VIDEO && PF_PAIR_COPY
  jsr PlanNearCopy
  ENDIF
@@ -1069,10 +1101,14 @@ StartBank:
  jmp StartBank
  ENDIF
  IF LOGIC = 0
+ IF ROOM_VIDEO && HPAIR
+ include "hpair_plan.inc"
+ ELSE
  IF ROOM_VIDEO && PF_PAIR_COPY
  include "pair_copy.inc"
  ELSE
  include "wall_bridge.inc"
+ ENDIF
  ENDIF
  ENDIF
  IF * > $fff6
