@@ -14,7 +14,7 @@ BROWN=(199,107,33)
 
 def picture(path,height=214):
     with Image.open(path) as image:
-        return list(image.convert("RGB").resize((160,height),Image.Resampling.NEAREST).get_flattened_data())
+        return list(image.convert("RGB").resize((160,height),Image.Resampling.NEAREST).getdata())
 
 
 def colored(data,rgb):

@@ -9,7 +9,7 @@ from build import DOOR_ROWS, HERE, ROOT
 from capture import BIN, Session, record
 from door_trial import controller, route
 from map_bank import MAPS, load_maps
-from pixels import WHITE, colored, expected_mask, masks_for_project
+from pixels import WHITE, YELLOW, PLAYER, colored, expected_mask, masks_for_project
 from replay import peek
 
 DIRECTIONS = {"RIGHT": (1, 0), "LEFT": (-1, 0), "DOWN": (0, 1), "UP": (0, -1)}
@@ -73,7 +73,9 @@ def aim_for(rows, player, npc):
 def audit(s, out, room, rows, counts, name, edge=None):
     # STEP FRAME displays the raster built before overscan advances RAM.
     forms = [(v >> 2) & 3 for v in peek(s, range(0x9b, 0xa0))]
-    objects = read_state(s)[1]
+    state = read_state(s)
+    objects = state[1]
+    shot,bx,by = peek(s,range(0x84,0x87))
     bounds = frame(s, counts)
     image = out / f"{name}.png"
     s.command(f"SCREENSHOT {image}")
@@ -83,10 +85,15 @@ def audit(s, out, room, rows, counts, name, edge=None):
              if rgb[(y+15)*160+x] == BROWN}
     white = colored(rgb, WHITE)
     sprites = []
+    union = set()
+    yellow = colored(rgb, YELLOW)
+    player = expected_mask(PLAYER,*[state[0][0],state[0][1]+15])
+    missile = {(bx,by+15)} if shot else set()
     for form, (x, y, life) in zip(forms, objects):
         if life == 255:
             mask = expected_mask(SHAPES[form], x, y+15)
             sprites.append([len(mask & white), len(mask)])
+            union.update(mask)
     border = {}
     if edge is not None:
         start = 0 if edge == "top" else 168
@@ -104,6 +111,7 @@ def audit(s, out, room, rows, counts, name, edge=None):
             border[label] = [len(truth-observed), len(observed-truth)]
     record("room_audit", room=MAPS[room], phase=name, missing_pf=len(expected-brown),
            extra_pf=len(brown-expected), forms=forms, npc_pixels=sprites,
+           missing_pf_xy=sorted((x,y-15) for x,y in expected-brown), npc_extra=len(white-union), player_missing=len(player-yellow), shot_active=shot, shot_pixels=len(missile&yellow),
            missing_pf_rows=dict(Counter(y-15 for x, y in expected-brown)), border=border, tv=bounds)
 
 

@@ -20,7 +20,7 @@ def native_picture(path, bounds):
     top, bottom = bounds
     with Image.open(path) as image:
         pixels = list(image.convert("RGB").resize(
-            (160, bottom-top+1), Image.Resampling.NEAREST).get_flattened_data())
+            (160, bottom-top+1), Image.Resampling.NEAREST).getdata())
     out = [BLACK]*(160*HEIGHT)
     start, end = max(top, ORIGIN), min(bottom+1, ORIGIN+HEIGHT)
     out[(start-ORIGIN)*160:(end-ORIGIN)*160] = pixels[(start-top)*160:(end-top)*160]
