@@ -1,4 +1,7 @@
  processor 6502
+ IFNCONST PF_SKIP_ZERO_HMOVE
+PF_SKIP_ZERO_HMOVE=0
+ ENDIF
 VSYNC=$00
 VBLANK=$01
 WSYNC=$02
@@ -432,6 +435,12 @@ NpcCoarse:
 NpcSetupSync:
  sta WSYNC
 GlyphStart:
+ IF ROOM_VIDEO && PF_SKIP_ZERO_HMOVE
+ ; ASL left Z set iff the fine-motion register value is zero.
+ ; STA RESP1/WSYNC preserve flags. Taken BEQ costs the same 3 cycles
+ ; as the omitted HMOVE. Nonzero path costs +2; measure its deadlines.
+ beq GlyphBody
+ ENDIF
  sta HMOVE
 GlyphBody:
  iny

@@ -169,7 +169,10 @@ def main():
     parser.add_argument("--banked-collision", action="store_true")
     parser.add_argument("--logic-bank2", action="store_true")
     parser.add_argument("--progression", action="store_true")
+    parser.add_argument("--pf-skip-zero-hmove", action="store_true", help="experimental bank-3 HMOVE branch; not an accepted fix")
     a=parser.parse_args()
+    if a.pf_skip_zero_hmove and not a.progression:
+        parser.error("--pf-skip-zero-hmove requires --progression")
     if a.progression and not a.logic_bank2:
         parser.error("--progression requires --logic-bank2")
     if a.logic_bank2 and a.banked_collision:
@@ -216,7 +219,7 @@ def main():
     assert len(service)==4096
     if a.progression:
         subprocess.run([a.dasm, "game.asm", "-DLOGIC_BANK2=1", "-DLOGIC_MAP=0",
-                        "-DPROGRESSION=1", "-DROOM_VIDEO=1", "-DLOGIC=0",
+                        "-DPROGRESSION=1", "-DROOM_VIDEO=1", "-DLOGIC=0", f"-DPF_SKIP_ZERO_HMOVE={int(a.pf_skip_zero_hmove)}",
                         f"-DR2_EVENT={a.event}", "-DCAP_KERNEL=0", f"-DBLINK_ON={a.blink}",
                         f"-DTOP_DOOR={int(a.edge=='top')}", "-f3", "-oroom-video.bank",
                         "-sroom-video.sym", "-lroom-video.lst"], cwd=HERE, check=True)

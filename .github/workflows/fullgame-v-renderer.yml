@@ -1,0 +1,81 @@
+name: Fullgame V baseline and PF trial
+on:
+  push:
+    branches: [rom-dev/fullgame-v-renderer]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y dasm
+      - name: Reproduce baseline then build experimental renderer
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd rom/fullgame
+          mkdir -p "$RUNNER_TEMP/lmo-build/baseline" "$RUNNER_TEMP/lmo-build/variant"
+          for edge in top bottom; do
+            python3 build.py --dasm /usr/bin/dasm --edge "$edge" --blink 8 --logic-bank2 --progression
+            cmp "let-me-out-v02-brown-door-$edge.bin" "results/room-progression/$edge/let-me-out-v02-brown-door-$edge.bin"
+            cp "let-me-out-v02-brown-door-$edge.bin" "$RUNNER_TEMP/lmo-build/baseline/"
+          done
+          sha256sum -c PROGRESSION_SHA256SUMS
+          for edge in top bottom; do
+            python3 build.py --dasm /usr/bin/dasm --edge "$edge" --blink 8 --logic-bank2 --progression --pf-skip-zero-hmove
+            cp "let-me-out-v02-brown-door-$edge.bin" "$RUNNER_TEMP/lmo-build/variant/"
+            cp room-video.lst "$RUNNER_TEMP/lmo-build/variant/$edge-room-video.lst"
+            cp room-video.sym "$RUNNER_TEMP/lmo-build/variant/$edge-room-video.sym"
+          done
+          cd "$RUNNER_TEMP/lmo-build"
+          sha256sum baseline/*.bin variant/*.bin | tee SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fullgame-v-build
+          path: ${{ runner.temp }}/lmo-build/
+  emulator:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: fullgame-v-build
+          path: rom/fullgame/ci-build
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.0'
+          cache: false
+      - name: Install actual emulator tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsdl2-dev libgl1-mesa-dev libx11-dev libxcursor-dev libxrandr-dev libxinerama-dev libxi-dev stella python3-pil
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          GOBIN=/workspace/.g5ar-env01/bin go install github.com/jetsetilly/gopher2600@v0.57.2
+      - name: Compare actual emulator outcomes
+        shell: bash
+        run: |
+          set -uo pipefail
+          cd rom/fullgame
+          mkdir -p ci-evidence
+          status=0
+          for edge in top bottom; do
+            for mode in baseline variant; do
+              rom="ci-build/$mode/let-me-out-v02-brown-door-$edge.bin"
+              python3 prove_progression.py "$rom" "ci-evidence/$mode-$edge" "$edge" --fixture --soak 0 >"ci-evidence/$mode-$edge-pixels.log" 2>&1 || status=1
+              python3 prove_progression.py "$rom" "ci-evidence/$mode-$edge-joystick" "$edge" >"ci-evidence/$mode-$edge-joystick.log" 2>&1 || status=1
+            done
+            gzip -dc "evidence/room-progression/$edge/joystick.ndjson.gz" >"ci-evidence/$edge-replay.jsonl"
+            python3 compare_timing.py "ci-evidence/$edge-replay.jsonl" "ci-build/baseline/let-me-out-v02-brown-door-$edge.bin" "ci-build/variant/let-me-out-v02-brown-door-$edge.bin" >"ci-evidence/$edge-timing.log" 2>&1 || status=1
+          done
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fullgame-v-emulator-evidence
+          path: rom/fullgame/ci-evidence/
