@@ -1,4 +1,4 @@
-name: Unified and five NPC native evidence
+name: Unified, five and generalized NPC native evidence
 on:
   push:
     branches: [rom-dev/fullgame-v-renderer]
@@ -10,6 +10,9 @@ on:
       - 'rom/fullgame/five*.inc'
       - 'rom/fullgame/probe_five*.py'
       - 'rom/fullgame/stack_replay_v.py'
+      - 'rom/fullgame/probe_general_v.py'
+      - 'rom/fullgame/trace_natural_pixels_v.py'
+      - 'rom/fullgame/prepare_key_assist.inc'
 permissions:
   contents: read
 jobs:
@@ -18,7 +21,7 @@ jobs:
       fail-fast: false
       matrix:
         edge: [top, bottom]
-        mode: [unified, five]
+        mode: [unified, five, general]
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
@@ -57,12 +60,17 @@ jobs:
           status=0
           run(){ name="$1"; shift; "$@" >"$r/$name.log" 2>&1 || status=1; }
           run triple python3 probe_unified_triple_v.py "$rom" "$r/triple" "$EDGE"
-          if [ "$MODE" = five ]; then
+          if [ "$MODE" != unified ]; then
             run five python3 probe_five_v.py "$rom" "$r/five" "$EDGE"
             run wide python3 probe_five_wide_v.py "$rom" "$r/wide" "$EDGE"
             run r2 python3 probe_triple_r2_v.py "$rom" "$r/r2" "$EDGE"
             run physical python3 trace_five_v.py "$rom" "$r" "$EDGE"
             run stack python3 stack_replay_v.py "$rom" "$r/replay.jsonl"
+          fi
+          if [ "$MODE" = general ]; then
+            run coverage python3 probe_general_v.py "$rom" "$r/coverage" "$EDGE" --per-stratum 20
+            run natural python3 trace_natural_pixels_v.py "$rom" "$r/replay.jsonl" "$r/natural"
+            run pair python3 probe_unified_v.py "$rom" "$r/pair" "$EDGE"
           fi
           run boot python3 prove_boot.py "$rom" "$r/boot"
           run map python3 prove_map_service.py "$rom" --whole-symbols "$r/map-service.sym" --progression
@@ -81,12 +89,20 @@ jobs:
               return sum(a==b for a,b in d['npc_pixels'])>=n and d['npc_extra']==0 and d['scanlines']=={'262':1}
           triple=rows('triple','horizontal_pair')
           assert len(triple)==168 and all(exact(d,4) for d in triple)
-          if mode=='five':
+          if mode!='unified':
               f=rows('five','horizontal_pair');w=rows('wide','horizontal_pair')
               assert len(f)==60 and all(exact(d,5) for d in f)
               assert len(w)==216 and sum(exact(d,5) for d in w)>=96 and all(exact(d,4) for d in w)
               print('Bounded five-mask and triple pixel assertions PASS; universal R1/R2 NOT PASS')
           else: print('Bounded unified triple pixel assertions PASS; universal R1/R2 NOT PASS')
+          if mode=='general':
+              c=rows('coverage','coverage');n=rows('natural','natural_pixel');p=rows('pair','horizontal_pair')
+              assert len(c)==240 and all(d['scanlines']=={'262':1} for d in c)
+              assert len(p)==169 and sum(exact(d,3) for d in p)>=120
+              f=rows('natural','final_state')
+              assert len(f)==1 and (f[0]['score'],f[0]['lives'],f[0]['room'],f[0]['done'])==(750,3,3,1)
+              assert n and all(d['scanlines']==262 for d in n)
+              print('Coverage and natural replay executed; no universal visibility PASS')
           PY
           exit "$status"
       - uses: actions/upload-artifact@v4
