@@ -7,6 +7,10 @@ InitGame:
  lda #$6d
 InitialSeed:
  sta RandomState
+ IF ARCADE
+ eor #$a7
+ sta RNGHi
+ ENDIF
  jsr InitRoom
  jmp InitForms
 InitRoom:
@@ -24,7 +28,14 @@ InitRoom:
  sta PY
  lda #8
  sta Aim
+ IF ARCADE
+SpawnDraw:
  jsr Random
+ cmp #252
+ bcs SpawnDraw
+ ELSE
+ jsr Random
+ ENDIF
  sec
 SpawnModulo:
  sbc #7
@@ -46,7 +57,9 @@ SpawnLoop:
  ora SpawnDir,y
  sta NDir,x
  lda #0
+ IF ARCADE=0
  sta Blocked,x
+ ENDIF
  lda #255
  sta Life,x
  iny
@@ -59,6 +72,23 @@ SpawnNext:
  bcc SpawnLoop
 ChooseCarrier:
  jsr Random
+ IF ARCADE
+ ; Accept the 61440-state domain, exactly 12 * 4^5 * 5.
+ ; Lower ten bits identify five forms, full state mod5 identifies
+ ; the carrier. CRT makes every joint combination equally frequent
+ ; in one complete accepted-state cycle. Reject the remaining states.
+ lda RNGHi
+ cmp #$f0
+ bcc CarrierDrawValid
+ bne ChooseCarrier
+ lda RandomState
+ bne ChooseCarrier
+CarrierDrawValid:
+ lda RandomState
+ clc
+ adc RNGHi
+ adc #0
+ ENDIF
  sec
 CarrierModulo:
  sbc #5
@@ -78,7 +108,9 @@ InitLaterSpawns:
  ora SpawnDir,y
  sta NDir,x
  lda #0
+ IF ARCADE=0
  sta Blocked,x
+ ENDIF
  lda #255
  sta Life,x
  iny
@@ -93,6 +125,17 @@ LaterSpawnNext:
  ENDIF
 
 Random:
+ IF ARCADE
+ lsr RNGHi
+ ror RandomState
+ bcc NoRandomTap
+ lda RNGHi
+ eor #$b4
+ sta RNGHi
+NoRandomTap:
+ lda RandomState
+ rts
+ ELSE
  lda RandomState
  lsr
  bcc NoRandomTap
@@ -100,16 +143,26 @@ Random:
 NoRandomTap:
  sta RandomState
  rts
+ ENDIF
 
  IF BOOT_ONLY
 ; Bank 1: InitBank enters InitGame and runtime GameBank switches
 ; target bank 2. Keep init and R2 predecoded kernel at original addresses.
 LogicUpdate = $f07c
+ IF ARCADE
+ include "arcade_hud_setup.inc"
+ ENDIF
  include "unified_schedule.inc"
  ORG BOOT_SPAWN_ORG
  include "boot_spawns.inc"
  ELSE
 LogicUpdate:
+ IF ARCADE
+ cmp #$ff
+ bne ArcadeUpdate
+ jmp HudEnter
+ArcadeUpdate:
+ ENDIF
  jsr Random
  lda SWCHB
  lsr
@@ -117,6 +170,14 @@ LogicUpdate:
  lda #0
  sta Points
  sta PointsHi
+ IF ARCADE
+ sta ScoreBCD0
+ sta ScoreBCD1
+ sta ScoreBCD2
+ sta LifeGate
+ sta AudioTicks
+ sta AUDV0
+ ENDIF
  IF PROGRESSION && LOGIC_MAP
  sta RoomNumber
  ENDIF
@@ -126,6 +187,9 @@ LogicUpdate:
  jsr InitForms
  jmp VideoBank
 NotReset:
+ IF ARCADE
+ jsr ArcadeAudioTick
+ ENDIF
  lda Lives
  beq SkipUpdate
  lda RoomDone
@@ -148,6 +212,7 @@ ActiveRoom:
  ELSE
  bne SkipUpdate
  ENDIF
+ IF ARCADE=0
  lda AudioTicks
  beq VolumeReady
  dec AudioTicks
@@ -155,6 +220,7 @@ ActiveRoom:
  lda #0
  sta AUDV0
 VolumeReady:
+ ENDIF
  jsr DeathTicks
  jsr Gameplay
  lda RoomDone
@@ -207,6 +273,10 @@ KeepAim:
  clc
  adc #4
  sta BY
+ IF ARCADE
+ lda #0
+ jsr ArcadeSound
+ ENDIF
  jmp StepShot
 Released:
  lda #0
@@ -291,6 +361,10 @@ VerticalDoor:
  lda Unlocked
  bne CrossDoor
  inc Unlocked
+ IF ARCADE
+ lda #3
+ jsr ArcadeSound
+ ENDIF
  sec
  rts
 CrossDoor:
@@ -304,6 +378,10 @@ CrossDoor:
  bcc DoorHandled
  ENDIF
  inc RoomDone
+ IF ARCADE
+ lda #4
+ jsr ArcadeSound
+ ENDIF
  lda #100
  jsr AddScore
  ldx #4
@@ -341,6 +419,12 @@ KeyPickup:
  cmp #17
  bcs NoPickup
  inc KeyState
+ IF ARCADE
+ lda #2
+ jsr ArcadeSound
+ lda #50
+ jsr AddScore
+ ELSE
  lda #50
  jsr AddScore
  lda #4
@@ -350,17 +434,27 @@ KeyPickup:
  lda #8
  sta AUDV0
  sta AudioTicks
+ ENDIF
 NoPickup:
  rts
 
 AddScore:
+ IF ARCADE
+ pha
+ jsr ArcadeBCDAdd
+ pla
+ ENDIF
  clc
  adc Points
  sta Points
  bcc ScoreDone
  inc PointsHi
 ScoreDone:
+ IF ARCADE
+ jmp ArcadeLifeCheck
+ ELSE
  rts
+ ENDIF
 
 ShotTarget:
  ldx #4
@@ -381,6 +475,10 @@ TargetLoop:
  sta Life,x
  lda #0
  sta Shot
+ IF ARCADE
+ lda #1
+ jsr ArcadeSound
+ ENDIF
  sec
  lda Points
  sbc #30
@@ -390,11 +488,20 @@ TargetLoop:
  bcc ZeroPoints
  sta PointsHi
  sty Points
+ IF ARCADE
+ jmp ArcadeBCDSubtract
+ ELSE
  rts
+ ENDIF
 ZeroPoints:
  lda #0
  sta Points
  sta PointsHi
+ IF ARCADE
+ sta ScoreBCD0
+ sta ScoreBCD1
+ sta ScoreBCD2
+ ENDIF
  rts
 NextTarget:
  dex
@@ -448,8 +555,13 @@ NpcAlive:
  sta TryDir
  lda Hunt
  beq StartAttempts
+ IF ARCADE
+ lda NDir,x
+ bmi StartAttempts
+ ELSE
  lda Blocked,x
  bne StartAttempts
+ ENDIF
  lda PX
  sec
  sbc NX,x
@@ -519,8 +631,10 @@ NpcOverlapNext:
  and #$0c
  ora TryDir
  sta NDir,x
+ IF ARCADE=0
  lda #0
  sta Blocked,x
+ ENDIF
 NpcDone:
  rts
 TryAnother:
@@ -534,9 +648,14 @@ TryAnother:
  lda NDir,x
  and #$0c
  ora TryDir
+ IF ARCADE
+ ora #$80
+ sta NDir,x
+ ELSE
  sta NDir,x
  lda #1
  sta Blocked,x
+ ENDIF
  rts
 
 ; AABB result carry=1 if candidate overlaps the indexed live actor.
@@ -575,8 +694,16 @@ TouchLoop:
  jsr Overlap
  bcc TouchNext
  dec Lives
+ IF ARCADE
+ lda #5
+ jsr ArcadeSound
+ lda Lives
+ ENDIF
  beq TouchDone
  jsr InitRoom
+ IF ARCADE
+ jsr InitForms
+ ENDIF
  rts
 TouchNext:
  dex

@@ -1,4 +1,10 @@
 HPairSetup:
+ IF FLEX
+ bit HPairX
+ bpl FlexOrdinary
+ jmp FlexSetup
+FlexOrdinary:
+ ENDIF
  sta WSYNC
  sec
 HPairCoarse:
@@ -116,4 +122,21 @@ FiveExit:
  lda #0
  sta NUSIZ0
  jmp FiveExitSynced
+ ENDIF
+
+ IF FLEX
+ ; Independently table-selected first and second RESP phase. P0 fetch is
+ ; cycle compensated; planner proves the P1 reads' carry is constant.
+FlexLoop:
+ sta WSYNC
+ tya
+ clc
+ adc P0Ptr
+ lda (P0Ptr),y
+ bcc FlexP0
+FlexP0:
+ sta GRP0
+ lda (P1Ptr),y
+ sta GRP1
+ jmp (TriplePtr)
  ENDIF

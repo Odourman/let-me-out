@@ -1,0 +1,76 @@
+ ORG $f25b
+HudRow0:
+ sta WSYNC
+ sta PF0
+ ldx HudD1
+ lda HudNormHi0,x
+ ldx HudD2
+ ora HudNormLo0,x
+ sta PF1
+ ldx HudD3
+ lda HudRevLo0,x
+ ldx HudD4
+ ora HudRevHi0,x
+ sta PF2
+ lda #0
+ sta PF0
+ sta PF1
+ ldx HudLifeT
+ lda HudRevLo0,x
+ ldx HudLifeO
+ ora HudRevHi0,x
+ sta PF2
+ ldx HudD0
+ lda HudRevHi1,x
+ jmp HudRow1
+HudRow1:
+ sta WSYNC
+ sta PF0
+ ldx HudD1
+ lda HudNormHi1,x
+ ldx HudD2
+ ora HudNormLo1,x
+ sta PF1
+ ldx HudD3
+ lda HudRevLo1,x
+ ldx HudD4
+ ora HudRevHi1,x
+ sta PF2
+ lda #0
+ sta PF0
+ sta PF1
+ ldx HudLifeT
+ lda HudRevLo1,x
+ ldx HudLifeO
+ ora HudRevHi1,x
+ sta PF2
+ ldx HudD0
+ lda HudRevHi2,x
+ jmp HudRow2
+HudRow2:
+ sta WSYNC
+ sta PF0
+ ldx HudD1
+ lda HudNormHi2,x
+ ldx HudD2
+ ora HudNormLo2,x
+ sta PF1
+ ldx HudD3
+ lda HudRevLo2,x
+ ldx HudD4
+ ora HudRevHi2,x
+ sta PF2
+ lda #0
+ sta PF0
+ sta PF1
+ ldx HudLifeT
+ lda HudRevLo2,x
+ ldx HudLifeO
+ ora HudRevHi2,x
+ sta PF2
+ ldx HudD0
+ lda HudRevHi3,x
+ jmp HudRow3
+ IF * > $f300
+ ERR
+ ENDIF

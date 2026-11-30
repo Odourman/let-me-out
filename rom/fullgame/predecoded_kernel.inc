@@ -278,8 +278,14 @@ R2ShotTable:
  byte 0,0,0,0,2,0
 PacketPages:
  byte $f7,$f8,$fa,$fb,$fc,$fd
+ IF ARCADE && BOOT_ONLY
+ include "arcade_hud_font1.inc"
+ ENDIF
  ORG $f994
  include "event_switch.inc"
+ IF ARCADE && BOOT_ONLY
+ include "arcade_hud_font2.inc"
+ ENDIF
  ORG $fa00
 R2KernelTwoPF:
  R2Packet 0,2,0
@@ -404,4 +410,8 @@ R2NoFastP0:
  clc
  rts
  ENDIF
+ ENDIF
+
+ IF ARCADE && BOOT_ONLY
+ include "arcade_hud_font3.inc"
  ENDIF

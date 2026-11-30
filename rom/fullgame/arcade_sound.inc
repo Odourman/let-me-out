@@ -1,0 +1,31 @@
+ ORG $fa6e
+ArcadeSound:
+ ; Provisional TIA effects: shot, destruction, pickup, unlock, exit, death, extra life.
+ ; Preserves X, so callers may be inside the NPC bonus/collision loop.
+ tay
+ lda ArcadeControl,y
+ sta AUDC0
+ lda ArcadeFrequency,y
+ sta AUDF0
+ lda ArcadeVolume,y
+ sta AUDV0
+ lda ArcadeDuration,y
+ sta AudioTicks
+ rts
+ArcadeControl:
+ byte 8,8,4,4,4,3,4
+ArcadeFrequency:
+ byte 12,25,12,8,4,30,2
+ArcadeVolume:
+ byte 5,8,8,7,9,10,9
+ArcadeDuration:
+ byte 4,10,8,7,14,18,18
+ArcadeAudioTick:
+ lda AudioTicks
+ beq ArcadeAudioDone
+ dec AudioTicks
+ bne ArcadeAudioDone
+ lda #0
+ sta AUDV0
+ArcadeAudioDone:
+ rts

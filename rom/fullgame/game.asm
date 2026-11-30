@@ -11,6 +11,15 @@ PF_PAIR_COPY=0
  IFNCONST BOOT_ONLY
 BOOT_ONLY=0
  ENDIF
+ IFNCONST FLEX
+FLEX=0
+ ENDIF
+ IFNCONST EVENTPLAN
+EVENTPLAN=0
+ ENDIF
+ IFNCONST ARCADE
+ARCADE=0
+ ENDIF
  IFNCONST GENERAL
 GENERAL=0
  ENDIF
@@ -161,6 +170,13 @@ HPairX=$f3
 HPairY=$ed
 AudioTicks=$df
 Blocked=$e0     ; five retry flags, persistent across NPC update slots
+ IF ARCADE
+ScoreBCD0=$e0
+ScoreBCD1=$e1
+ScoreBCD2=$e2
+LifeGate=$e3
+RNGHi=$e4
+ ENDIF
 AUDC0=$15
 AUDF0=$17
 AUDV0=$19
@@ -678,6 +694,12 @@ WallNoShot:
 RoomFinish:
  sta WSYNC
 RoomFinishAfterSync:
+ IF ARCADE
+ ; Same bottom-band length. Bank 2 dispatches the HUD, then normal update.
+ lda #$ff
+ jmp GameBank
+ ds 34,0
+ ELSE
  lda #0
  sta PF0
  sta PF1
@@ -701,6 +723,7 @@ Bottom:
  sta TIM64T
  inc FrameClock
  jmp GameBank
+ ENDIF
 Overscan:
  ; INTIM changes to a one-cycle countdown after zero. Accept an early underflow.
  lda INTIM
@@ -1201,6 +1224,10 @@ FivePlan:
  sta $fff9
  rts
  ENDIF
+ IF FLEX
+ ORG $ffca
+ include "flex_delay.inc"
+ ENDIF
  ELSE
  include "hpair_plan.inc"
  ENDIF
@@ -1210,6 +1237,17 @@ FivePlan:
  ELSE
  include "wall_bridge.inc"
  ENDIF
+ ENDIF
+ ENDIF
+ IF ARCADE && LOGIC
+ ORG $ffd0
+ IF BOOT_ONLY
+ ds 3,0
+ jmp HudStart
+ ELSE
+HudEnter:
+ sta $fff7
+ ds 3,0
  ENDIF
  ENDIF
  IF * > $fff6

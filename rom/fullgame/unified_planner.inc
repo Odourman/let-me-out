@@ -83,7 +83,11 @@ UnifiedCheck:
  lda HPairX
  cmp #75
  bcc UnifiedNextActor
+ IF FLEX
+ cmp #146
+ ELSE
  cmp #135
+ ENDIF
  bcs UnifiedNextActor
  lda HPairY
  clc
@@ -116,7 +120,13 @@ UnifiedSlotBudget:
  cmp #32
  beq UnifiedMedium
  cmp #64
+ IF FLEX
+ beq UnifiedWideCopy
+ jmp FlexCandidate
+UnifiedWideCopy:
+ ELSE
  bne UnifiedSlot
+ ENDIF
  lda #4
  bne UnifiedMode
 UnifiedMedium:
@@ -304,6 +314,14 @@ UnifiedAccept:
  lda MinSetup
  sta HPairEnd
  lda TX
+ IF FLEX
+ cmp #7
+ bne FlexCopyMode
+ lda #$87
+ sta HPairX
+ jmp UnifiedSecond
+FlexCopyMode:
+ ENDIF
  and #7
  sta HPairX
  cmp #6

@@ -174,7 +174,7 @@ def generate(edge, extra=False):
         with (HERE/'room_pf_offsets.inc').open('a') as f:
             f.write(emit('LaterSpawnX', [x for x,_ in LATER_SPAWNS]))
             f.write(emit('LaterSpawnY', [y for _,y in LATER_SPAWNS]))
-    (HERE/"collision.inc").write_text("".join(logic))
+    (HERE/"collision.inc").write_text(" IF ARCADE && LOGIC_MAP\n ELSE\n"+logic[0]+" ENDIF\n"+"".join(logic[1:]))
     (HERE/"boot_spawns.inc").write_text("".join(logic[-3:]))
 
 
@@ -196,7 +196,22 @@ def main():
     parser.add_argument("--unified-renderer",action="store_true")
     parser.add_argument("--five-renderer",action="store_true")
     parser.add_argument("--general-renderer",action="store_true")
+    parser.add_argument("--event-renderer",action="store_true")
+    parser.add_argument("--arcade-renderer",action="store_true")
+    parser.add_argument("--flex-renderer",action="store_true")
+    parser.add_argument("--dynamic-arcade",action="store_true")
     a=parser.parse_args()
+    if a.dynamic_arcade:
+        a.flex_renderer=True
+        a.arcade_renderer=True
+    if a.flex_renderer and a.event_renderer:
+        parser.error("flex and earliest-end are separate renderer experiments")
+    if a.flex_renderer:
+        a.general_renderer=True
+    if a.event_renderer and a.arcade_renderer:
+        parser.error("separate scheduler and arcade experiments")
+    if a.event_renderer or a.arcade_renderer:
+        a.general_renderer=True
     if a.general_renderer:
         a.five_renderer=True
     if a.five_renderer:
@@ -225,10 +240,26 @@ def main():
         parser.error("select only one collision architecture")
     generate(a.edge)
     write_maps(ROOT,HERE)
+    if a.arcade_renderer:
+        # Insert code only in measured holes between collision pages.
+        path=HERE/"progression_collision.inc"
+        data=path.read_text()
+        for page,inc in [("fa00","arcade_score.inc"),("fb00","arcade_sound.inc"),("fc00","arcade_penalty.inc")]:
+            data=data.replace(f" ORG ${page}\n",f' IF ARCADE\n include "{inc}"\n ENDIF\n ORG ${page}\n')
+        path.write_text(data)
+    if a.flex_renderer:
+        path=HERE/"progression_collision.inc"
+        data=path.read_text()
+        if a.arcade_renderer:
+            data=data.replace(" ORG $fc00\n",' IF FLEX\n include "flex_right_plan.inc"\n ENDIF\n ORG $fc00\n')
+            data+=' IF FLEX\n include "flex_plan.inc"\n ENDIF\n'
+        else:
+            data=data.replace(" ORG $fa00\n",' IF FLEX\n include "flex_plan.inc"\n ENDIF\n ORG $fa00\n').replace(" ORG $fb00\n",' IF FLEX\n include "flex_right_plan.inc"\n ENDIF\n ORG $fb00\n')
+        path.write_text(data)
     banks=[]
     mirrors=[]
     for bank,name in enumerate(("video","logic","player-video","cap-video")):
-        subprocess.run([a.dasm,"game.asm",f"-DLOGIC_BANK2={int(a.logic_bank2)}",f"-DPROGRESSION={int(a.progression)}","-DROOM_VIDEO=0","-DLOGIC_MAP=0",f"-DMAP_COLLISION={int(a.banked_collision)}",f"-DR2_EVENT={a.event}",f"-DBLINK_ON={a.blink}",f"-DTOP_DOOR={int(a.edge=='top')}",f"-DLOGIC={int(bank==1)}",f"-DGENERAL={int(a.general_renderer)}",f"-DDOOR_PLAYER_FIRST={int(bank>=2)}",f"-DCAP_KERNEL={0}","-f3",f"-o{name}.bank",
+        subprocess.run([a.dasm,"game.asm",f"-DLOGIC_BANK2={int(a.logic_bank2)}",f"-DPROGRESSION={int(a.progression)}","-DROOM_VIDEO=0","-DLOGIC_MAP=0",f"-DMAP_COLLISION={int(a.banked_collision)}",f"-DR2_EVENT={a.event}",f"-DBLINK_ON={a.blink}",f"-DTOP_DOOR={int(a.edge=='top')}",f"-DLOGIC={int(bank==1)}",f"-DGENERAL={int(a.general_renderer)}",f"-DEVENTPLAN={int(a.event_renderer)}",f"-DARCADE={int(a.arcade_renderer and bank!=1)}",f"-DDOOR_PLAYER_FIRST={int(bank>=2)}",f"-DCAP_KERNEL={0}","-f3",f"-o{name}.bank",
                         f"-s{name}.sym",f"-l{name}.lst"],cwd=HERE,check=True)
         data=(HERE/f"{name}.bank").read_bytes()
         assert len(data)==4096
@@ -265,7 +296,7 @@ def main():
     assert len(service)==4096
     if a.progression:
         subprocess.run([a.dasm, "game.asm", "-DLOGIC_BANK2=1", "-DLOGIC_MAP=0",
-                        "-DPROGRESSION=1", "-DROOM_VIDEO=1", "-DLOGIC=0", f"-DPF_SKIP_ZERO_HMOVE={int(a.pf_skip_zero_hmove)}",f"-DPF_LATE_HMOVE={int(a.pf_late_hmove)}",f"-DPF_PAIR_COPY={int(a.pf_pair_copy)}",f"-DHPAIR={int(a.horizontal_pair)}",f"-DHRETRIG={int(a.horizontal_retrigger)}",f"-DHKEY={int(a.horizontal_key)}",f"-DUNIFIED={int(a.unified_renderer)}",f"-DFIVE={int(a.five_renderer)}",f"-DGENERAL={int(a.general_renderer)}",
+                        "-DPROGRESSION=1", "-DROOM_VIDEO=1", "-DLOGIC=0", f"-DPF_SKIP_ZERO_HMOVE={int(a.pf_skip_zero_hmove)}",f"-DPF_LATE_HMOVE={int(a.pf_late_hmove)}",f"-DPF_PAIR_COPY={int(a.pf_pair_copy)}",f"-DHPAIR={int(a.horizontal_pair)}",f"-DHRETRIG={int(a.horizontal_retrigger)}",f"-DHKEY={int(a.horizontal_key)}",f"-DUNIFIED={int(a.unified_renderer)}",f"-DFIVE={int(a.five_renderer)}",f"-DGENERAL={int(a.general_renderer)}",f"-DEVENTPLAN={int(a.event_renderer)}",f"-DARCADE={int(a.arcade_renderer)}",f"-DFLEX={int(a.flex_renderer)}",
                         f"-DR2_EVENT={a.event}", "-DCAP_KERNEL=0", f"-DBLINK_ON={a.blink}",
                         f"-DTOP_DOOR={int(a.edge=='top')}", "-f3", "-oroom-video.bank",
                         "-sroom-video.sym", "-lroom-video.lst"], cwd=HERE, check=True)
@@ -285,16 +316,19 @@ def main():
                 safe.append(end)
             ptrs=[labels[n]-80 for n in ('Mask0','Mask1','Mask2','Mask3','DeathShape','KeyShape')]
             (HERE/'unified_tables.inc').write_text(' ORG $fd00\n'+emit('UnifiedSafeEnd',safe)+' ORG $fe00\n'+emit('UnifiedXModes',[((2 if 67<=x-3<=67 else 0)|(4 if 43<=x-3<=67 else 0)|(8 if 43<=x-3<=49 else 0)) for x in range(160)])+emit('UnifiedLo',[p&255 for p in ptrs])+emit('UnifiedHi',[p>>8 for p in ptrs])+emit('UnifiedBits',[1,2,4,8,16,32])+(' IF GENERAL\n'+emit('UnifiedBlankPtr',[(labels['PlayerShape']-255)&255,(labels['PlayerShape']-255)>>8])+' ENDIF\n' if a.general_renderer else ''))
+            if a.flex_renderer:
+                with (HERE/'unified_tables.inc').open('a') as table:
+                    table.write(' IF FLEX\n'+''.join(emit(prefix+suffix,[(labels[f'{prefix}{i}'] if i!=1 else 0)>>shift &255 for i in range(9)]) for prefix in ('FlexDelay','FlexLeft') for suffix,shift in (('Lo',0),('Hi',8)))+' ENDIF\n')
             allowed=flags[labels['AllowedSetup']-0xf000:labels['AllowedSetup']-0xf000+176]
             assert all(-8<=allowed[y]+1-y<=7 for y in range(176))
             mask_rows=[flags[labels[n]-0xf000:labels[n]-0xf000+9] for n in ('Mask0','Mask1','Mask2','Mask3','DeathShape','KeyShape')]
             first=[m[r] if 0<=r<len(m) else 0 for m in mask_rows for r in range(-8,8)]
-            (HERE/'unified_schedule_data.inc').write_text(' ORG $f400\n'+emit('UnifiedFirstRows',first)+' ORG $f500\n'+emit('UnifiedAllowedSetup',allowed)+emit('UnifiedSchedLo',[v&255 for v in ptrs])+emit('UnifiedSchedHi',[v>>8 for v in ptrs])+emit('UnifiedSchedBits',[1,2,4,8,16,32])+emit('UnifiedSchedLeading',[0,0,2,2])+emit('UnifiedSchedLast',[10,10,9,9,9,7]))
+            (HERE/'unified_schedule_data.inc').write_text(' ORG $f400\n'+emit('UnifiedFirstRows',first)+(' IF ARCADE\n include \"arcade_hud_rows34.inc\"\n ENDIF\n' if a.arcade_renderer else '')+' ORG $f500\n'+emit('UnifiedAllowedSetup',allowed)+emit('UnifiedSchedLo',[v&255 for v in ptrs])+emit('UnifiedSchedHi',[v>>8 for v in ptrs])+emit('UnifiedSchedBits',[1,2,4,8,16,32])+emit('UnifiedSchedLeading',[0,0,2,2])+emit('UnifiedSchedLast',[10,10,9,9,9,7]))
             boot_labels={parts[0]:parts[1] for line in (HERE/'logic.sym').read_text().splitlines() if len(parts:=line.split())>=2}
-            subprocess.run([a.dasm,'game.asm','-DLOGIC_BANK2=1','-DPROGRESSION=1','-DROOM_VIDEO=0','-DLOGIC_MAP=0','-DMAP_COLLISION=0',f'-DR2_EVENT={a.event}',f'-DBLINK_ON={a.blink}',f'-DTOP_DOOR={int(a.edge=="top")}','-DLOGIC=1','-DDOOR_PLAYER_FIRST=0','-DCAP_KERNEL=0','-DBOOT_ONLY=1',f'-DFIVE={int(a.five_renderer)}',f'-DGENERAL={int(a.general_renderer)}',f'-DBOOT_SPAWN_ORG=${boot_labels["SpawnX"]}','-f3','-ologic.bank','-slogic.sym','-llogic.lst'],cwd=HERE,check=True)
+            subprocess.run([a.dasm,'game.asm','-DLOGIC_BANK2=1','-DPROGRESSION=1','-DROOM_VIDEO=0','-DLOGIC_MAP=0','-DMAP_COLLISION=0',f'-DR2_EVENT={a.event}',f'-DBLINK_ON={a.blink}',f'-DTOP_DOOR={int(a.edge=="top")}','-DLOGIC=1','-DDOOR_PLAYER_FIRST=0','-DCAP_KERNEL=0','-DBOOT_ONLY=1',f'-DFIVE={int(a.five_renderer)}',f'-DGENERAL={int(a.general_renderer)}',f'-DEVENTPLAN={int(a.event_renderer)}',f'-DARCADE={int(a.arcade_renderer)}',f'-DFLEX={int(a.flex_renderer)}',f'-DBOOT_SPAWN_ORG=${boot_labels["SpawnX"]}','-f3','-ologic.bank','-slogic.sym','-llogic.lst'],cwd=HERE,check=True)
             banks[1]=(HERE/'logic.bank').read_bytes()
             assert len(banks[1])==4096
-            subprocess.run([a.dasm,'game.asm','-DLOGIC_BANK2=1','-DLOGIC_MAP=1','-DPROGRESSION=1','-DROOM_VIDEO=0','-DMAP_COLLISION=0','-DLOGIC=1','-DR2_EVENT=0','-DCAP_KERNEL=0','-DUNIFIED=1',f'-DFIVE={int(a.five_renderer)}',f'-DGENERAL={int(a.general_renderer)}',f'-DBLINK_ON={a.blink}',f'-DTOP_DOOR={int(a.edge=="top")}','-f3','-omap-service.bank','-smap-service.sym','-lmap-service.lst'],cwd=HERE,check=True)
+            subprocess.run([a.dasm,'game.asm','-DLOGIC_BANK2=1','-DLOGIC_MAP=1','-DPROGRESSION=1','-DROOM_VIDEO=0','-DMAP_COLLISION=0','-DLOGIC=1','-DR2_EVENT=0','-DCAP_KERNEL=0','-DUNIFIED=1',f'-DFIVE={int(a.five_renderer)}',f'-DGENERAL={int(a.general_renderer)}',f'-DEVENTPLAN={int(a.event_renderer)}',f'-DARCADE={int(a.arcade_renderer)}',f'-DFLEX={int(a.flex_renderer)}',f'-DBLINK_ON={a.blink}',f'-DTOP_DOOR={int(a.edge=="top")}','-f3','-omap-service.bank','-smap-service.sym','-lmap-service.lst'],cwd=HERE,check=True)
             service=(HERE/'map-service.bank').read_bytes()
         reserve = (HERE/"room-video.bank").read_bytes()
         assert len(reserve)==4096
