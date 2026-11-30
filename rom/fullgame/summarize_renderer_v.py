@@ -11,6 +11,6 @@ for log in sorted(root.glob("*.log")):
             r=json.loads(line)
         except ValueError:
             continue
-        if r.get("event") in {"room_audit","open_aperture","room_exit","room_transition","real_key_pixel","wall_trace_entry","wall_trace_step"} or r.get("outcome") in {"replay_timing","paired_difference"}:
+        if r.get("event") in {"room_audit","open_aperture","room_exit","room_transition","real_key_pixel","wall_trace_entry","wall_trace_step","glyph_deadline","glyph_coverage"} or r.get("outcome") in {"replay_timing","paired_difference"}:
             events.append(r)
     print(json.dumps({"log":log.name,"events":events}))

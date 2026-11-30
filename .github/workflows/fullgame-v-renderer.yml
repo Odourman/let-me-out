@@ -57,6 +57,19 @@ jobs:
           chmod +x /workspace/.g5ar-env01/bin/gopher2600
           sha256sum /workspace/.g5ar-env01/bin/gopher2600
           python3 -c "import PIL; print(PIL.__version__)"
+      - name: Export pinned development executables
+        run: |
+          mkdir -p "$RUNNER_TEMP/lmo-tools"
+          cp /workspace/.g5ar-env01/bin/gopher2600 "$RUNNER_TEMP/lmo-tools/"
+          cp /usr/bin/stella "$RUNNER_TEMP/lmo-tools/"
+          sudo apt-get install -y dasm
+          cp /usr/bin/dasm "$RUNNER_TEMP/lmo-tools/"
+          cd "$RUNNER_TEMP/lmo-tools"
+          sha256sum dasm gopher2600 stella > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fullgame-v-native-tools
+          path: ${{ runner.temp }}/lmo-tools/
       - name: Compare actual emulator outcomes
         shell: bash
         run: |
@@ -73,6 +86,7 @@ jobs:
               python3 prove_progression.py "$rom" "ci-evidence/$mode-$edge-joystick" "$edge" >"ci-evidence/$mode-$edge-joystick.log" 2>&1 || status=1
               python3 trace_progression_key.py "$rom" "ci-evidence/$edge-replay.jsonl" "ci-evidence/$mode-$edge-key" >"ci-evidence/$mode-$edge-key.log" 2>&1 || status=1
               python3 trace_room_video.py "$rom" "ci-build/$mode/$edge-room-video.sym" "ci-evidence/$mode-$edge-trace" "$edge" >"ci-evidence/$mode-$edge-trace.log" 2>&1 || status=1
+              python3 probe_glyph_deadline.py "$rom" "ci-build/$mode/$edge-room-video.sym" "$edge" >"ci-evidence/$mode-$edge-glyph.log" 2>&1 || status=1
             done
             gzip -dc "evidence/room-progression/$edge/joystick.ndjson.gz" >"ci-evidence/$edge-replay.jsonl"
             python3 compare_timing.py "ci-evidence/$edge-replay.jsonl" "ci-build/baseline/let-me-out-v02-brown-door-$edge.bin" "ci-build/variant/let-me-out-v02-brown-door-$edge.bin" >"ci-evidence/$edge-timing.log" 2>&1 || status=1
