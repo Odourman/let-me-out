@@ -1,0 +1,97 @@
+name: Dynamic arcade physical evidence
+on:
+  push:
+    branches: [rom-dev/fullgame-v-renderer]
+    paths:
+      - '.github/workflows/fullgame-dynamic-arcade.yml'
+      - 'rom/fullgame/*.asm'
+      - 'rom/fullgame/*.inc'
+      - 'rom/fullgame/build.py'
+      - 'rom/fullgame/trace_visibility_v.py'
+permissions:
+  contents: read
+jobs:
+  evidence:
+    strategy:
+      fail-fast: false
+      matrix:
+        edge: [top, bottom]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      EDGE: ${{ matrix.edge }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y dasm python3-pil libsdl2-2.0-0 libgl1
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl --fail --location --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+      - name: Native build and inventory
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd rom/fullgame
+          r="$RUNNER_TEMP/dynamic"
+          mkdir -p "$r"
+          python3 build.py --dasm /usr/bin/dasm --edge "$EDGE" --blink 8 --logic-bank2 --progression >"$r/base-build.log" 2>&1
+          cmp "let-me-out-v02-brown-door-$EDGE.bin" "results/room-progression/$EDGE/let-me-out-v02-brown-door-$EDGE.bin"
+          python3 build.py --dasm /usr/bin/dasm --edge "$EDGE" --blink 8 --logic-bank2 --progression --general-renderer >"$r/general-build.log" 2>&1
+          if [ "$EDGE" = top ]; then sha=83f55ed692279a9d4ce68f142e6835f7b61a7190da22879794e1e5791bc493cc; else sha=b62ef73634ba553a770cb6dbe8722a8142dec09ec150ca61f69804e92841551d; fi
+          echo "$sha  let-me-out-v02-brown-door-$EDGE.bin" | sha256sum -c
+          python3 build.py --dasm /usr/bin/dasm --edge "$EDGE" --blink 8 --logic-bank2 --progression --dynamic-arcade >"$r/build.log" 2>&1
+          cp "let-me-out-v02-brown-door-$EDGE.bin" video.lst video.sym logic.lst logic.sym map-service.lst map-service.sym room-video.lst room-video.sym "$r/"
+          sha256sum "$r"/*.bin | tee "$r/ROM_SHA256SUMS"
+          python3 rom_inventory.py "$r" --details >"$r/inventory.json"
+      - name: Actual emulator coverage, rules and regressions
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd rom/fullgame
+          r="$RUNNER_TEMP/dynamic"
+          rom="$r/let-me-out-v02-brown-door-$EDGE.bin"
+          status=0
+          run(){ name="$1"; shift; "$@" >"$r/$name.log" 2>&1 || status=1; }
+          run flex python3 probe_flex2_v.py "$rom" "$r/flex" "$EDGE"
+          run five python3 probe_five_v.py "$rom" "$r/five" "$EDGE"
+          run triple python3 probe_unified_triple_v.py "$rom" "$r/triple" "$EDGE"
+          run coverage python3 probe_general_v.py "$rom" "$r/coverage" "$EDGE" --per-stratum 20
+          run hud python3 probe_arcade_v.py "$rom" "$r/hud" "$EDGE"
+          run play python3 play_arcade_v.py "$rom" "$r/play" "$EDGE"
+          run visibility python3 trace_visibility_v.py "$rom" "$r/visibility" --inputs "$r/play.log"
+          run stack python3 stack_replay_v.py "$rom" "$r/play.log"
+          run boot python3 prove_boot.py "$rom" "$r/boot"
+          run map python3 prove_map_service.py "$rom" --whole-symbols "$r/map-service.sym" --progression
+          run soak python3 prove_progression.py "$rom" "$r/soak" "$EDGE" --fixture --soak 600
+          for style in aggressive patient evasive; do
+            run "$style" python3 trace_visibility_v.py "$rom" "$r/$style" --style "$style" --frames 360
+          done
+          python3 - "$r" <<'PY'
+          import json,sys
+          from pathlib import Path
+          r=Path(sys.argv[1])
+          def rows(name,event):return [d for l in (r/(name+'.log')).open() if l.startswith('{') and (d:=json.loads(l)).get('event')==event]
+          def exact(d,n):return sum(a==b for a,b in d['npc_pixels'])>=n and d['npc_extra']==0 and d['scanlines']=={'262':1}
+          for n,count,minimum in [('flex',164,136),('five',60,60),('triple',168,168)]:
+              a=rows(n,'horizontal_pair')
+              assert len(a)==count and sum(exact(d,{'flex':3,'five':5,'triple':4}[n]) for d in a)>=minimum
+          h=rows('hud','score_hud')
+          assert len(h)==7 and all(d['missing']==d['extra']==0 for d in h)
+          p=rows('play','room_exit')
+          assert len(p)==4 and p[-1]['score']==735 and p[-1]['lives']==4
+          assert all(d['success'] and set(d['scanlines'])=={'262'} for d in p)
+          c=rows('coverage','coverage')
+          assert len(c)==240 and all(d['scanlines']=={'262':1} for d in c)
+          for style in ['visibility','aggressive','patient','evasive']:
+              a=rows(style,'visibility_summary');assert len(a)==1
+              print(style, json.dumps(a[0]))
+          print('Bounded HUD and renderer assertions executed; universal graphics and timing NOT PASS')
+          PY
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dynamic-${{ matrix.edge }}
+          path: ${{ runner.temp }}/dynamic/
