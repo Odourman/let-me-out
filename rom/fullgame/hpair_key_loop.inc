@@ -22,7 +22,11 @@ HKeyNoShot:
  nop
  lda (HPairPtr),y
  sta GRP1
+ IF UNIFIED
+ lda HPairActor
+ ELSE
  lda #KeyColor
+ ENDIF
  sta COLUP1
  iny
  cpy HPairEnd

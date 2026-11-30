@@ -8,6 +8,12 @@ PF_LATE_HMOVE=0
  IFNCONST PF_PAIR_COPY
 PF_PAIR_COPY=0
  ENDIF
+ IFNCONST BOOT_ONLY
+BOOT_ONLY=0
+ ENDIF
+ IFNCONST UNIFIED
+UNIFIED=0
+ ENDIF
  IFNCONST HPAIR
 HPAIR=0
  ENDIF
@@ -189,7 +195,13 @@ AUDV0=$19
  IF LOGIC_MAP
  IF PROGRESSION
  include "room_pf_offsets.inc"
+ IF UNIFIED
+ include "unified_planner.inc"
+ ENDIF
  include "progression_collision.inc"
+ IF UNIFIED
+ include "unified_tables.inc"
+ ENDIF
  ELSE
  include "logic_rooms.inc"
  ENDIF
@@ -747,6 +759,18 @@ PositionCoarse:
 
  ; Collect non-overlapping visible slots in increasing Y each frame.
  ; Simulation X/Y are read only; omitted actors continue normal updates.
+ IF ROOM_VIDEO && UNIFIED
+Schedule:
+ jmp $ffb0
+ include "unified_triple.inc"
+ ; Preserve remaining bank-3 code/graphics addresses and page timing.
+ IF TOP_DOOR
+ ORG $f361
+ ELSE
+ ORG $f35f
+ ENDIF
+ ELSE
+
 Schedule:
  lda #2
  sta OrderEnd
@@ -880,6 +904,8 @@ SetShape:
  sta OrderEnd
  inc SortI
  jmp PlanNext
+ ENDIF
+
 EndPlan:
  IF ROOM_VIDEO && HPAIR
  jsr PlanHorizontalPair
@@ -1100,9 +1126,38 @@ StartBank:
  ELSE
  jmp StartBank
  ENDIF
+ IF LOGIC && BOOT_ONLY
+ ORG $ffb0
+ sta $fff7
+ jmp UnifiedSchedule
+ sta $fff9
+ ds 3,0
+ ENDIF
+ IF LOGIC && UNIFIED
+ ORG $ffa1
+ sta $fff8
+ jmp UnifiedPlanner
+UnifiedReturn:
+ sta $fff9
+ rts
+ ENDIF
  IF LOGIC = 0
  IF ROOM_VIDEO && HPAIR
+ IF UNIFIED
+CacheCapPlayer = AssistReturn
+PlanHorizontalPair:
+ sta $fff8
+ ds 3,0
+ sta $fff9
+ rts
+ ORG $ffb0
+ sta $fff7
+ ds 3,0
+ sta $fff9
+ jmp EndPlan
+ ELSE
  include "hpair_plan.inc"
+ ENDIF
  ELSE
  IF ROOM_VIDEO && PF_PAIR_COPY
  include "pair_copy.inc"

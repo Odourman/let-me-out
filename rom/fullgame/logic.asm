@@ -101,6 +101,14 @@ NoRandomTap:
  sta RandomState
  rts
 
+ IF BOOT_ONLY
+; Bank 1: InitBank enters InitGame and runtime GameBank switches
+; target bank 2. Keep init and R2 predecoded kernel at original addresses.
+LogicUpdate = $f07c
+ include "unified_schedule.inc"
+ ORG BOOT_SPAWN_ORG
+ include "boot_spawns.inc"
+ ELSE
 LogicUpdate:
  jsr Random
  lda SWCHB
@@ -676,3 +684,4 @@ Dy:
  byte 0,255,1,0,0,255,1,0,0,255,1,0,0,255,1,0
 
  include "collision.inc"
+ ENDIF

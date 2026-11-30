@@ -8,5 +8,10 @@ HPairExit:
  ENDIF
  lda (P0Ptr),y
  sta GRP0
+ IF UNIFIED
+ inx
+ lda QueueY,x
+ sta NextQueueY
+ ENDIF
  iny
  jmp RoomQueueCheck
