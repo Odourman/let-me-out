@@ -56,7 +56,11 @@ jobs:
           sudo apt-get install -y libsdl2-dev libgl1-mesa-dev libx11-dev libxcursor-dev libxrandr-dev libxinerama-dev libxi-dev stella python3-pil
           sudo mkdir -p /workspace/.g5ar-env01/bin
           sudo chown "$USER" /workspace/.g5ar-env01/bin
-          GOBIN=/workspace/.g5ar-env01/bin go install github.com/jetsetilly/gopher2600@v0.57.2
+          git clone --depth 1 --branch v0.57.2 https://github.com/JetSetIlly/Gopher2600.git "$RUNNER_TEMP/gopher2600"
+          cd "$RUNNER_TEMP/gopher2600"
+          git rev-parse HEAD
+          go build -o /workspace/.g5ar-env01/bin/gopher2600 .
+          /workspace/.g5ar-env01/bin/gopher2600 -version || true
       - name: Compare actual emulator outcomes
         shell: bash
         run: |
