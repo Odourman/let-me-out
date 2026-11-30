@@ -3,7 +3,13 @@
  ORG $f100
 
 UnifiedSchedule:
+ IF GENERAL && TOP_DOOR
+ ; Setup rows below 10 are behind the border dispatcher. A stale
+ ; first slot would block every subsequent P1 event in this frame.
+ lda #10
+ ELSE
  lda #2
+ ENDIF
  sta OrderEnd
  lda #0
  sta SortI

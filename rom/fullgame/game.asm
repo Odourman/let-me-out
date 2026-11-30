@@ -11,6 +11,9 @@ PF_PAIR_COPY=0
  IFNCONST BOOT_ONLY
 BOOT_ONLY=0
  ENDIF
+ IFNCONST GENERAL
+GENERAL=0
+ ENDIF
  IFNCONST FIVE
 FIVE=0
  ENDIF
@@ -795,7 +798,11 @@ Schedule:
  ELSE
 
 Schedule:
+ IF GENERAL && TOP_DOOR
+ lda #10
+ ELSE
  lda #2
+ ENDIF
  sta OrderEnd
  lda #0
  sta SortI

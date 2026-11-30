@@ -2,10 +2,14 @@
 ; All scratch is dead after Schedule; do not touch simulation or call stack.
 ; Pair an already queued white NPC with an omitted live NPC or visible key.
 ; Range and PF-stability are ROM lookup predicates, not new movement limits.
+ IF GENERAL
+ ORG $f690
+ ELSE
  IF FIVE
  ORG $f6a0
  ELSE
  ORG $f700
+ ENDIF
  ENDIF
 UnifiedPlanner:
  lda #255
@@ -215,6 +219,29 @@ UnifiedTryPair:
  lda MinSetup
  and TX
  bne UnifiedGeometry
+ IF GENERAL
+ ; A medium white pair can use the calibrated triple path with
+ ; an explicitly blank third copy. Do not steal shot/key ownership.
+ lda MinSetup
+ and #8
+ beq UnifiedPairReject
+ lda TX
+ cmp #2
+ bne UnifiedPairReject
+ lda HPairActor
+ cmp #5
+ beq UnifiedPairReject
+ lda Shot
+ bne UnifiedPairReject
+ lda KeyState
+ and #$7f
+ cmp #1
+ beq UnifiedPairReject
+ lda #$46
+ sta TX
+ bne UnifiedGeometry
+UnifiedPairReject:
+ ENDIF
  jmp UnifiedSlot
 UnifiedGeometry:
  ldy QueueY,x
@@ -265,7 +292,12 @@ UnifiedCheckFollowing:
  cpx SortI
  beq UnifiedAccept
  cmp QueueY,x
+ IF GENERAL
+ bcc UnifiedAccept
+ jmp UnifiedPrevSlot
+ ELSE
  bcs UnifiedPrevSlot
+ ENDIF
 UnifiedAccept:
  dex
  stx HPairSlot
@@ -276,6 +308,17 @@ UnifiedAccept:
  sta HPairX
  cmp #6
  bne UnifiedSecond
+ IF GENERAL
+ lda TX
+ and #$40
+ beq UnifiedActualThird
+ lda UnifiedBlankPtr
+ sta TriplePtr
+ lda UnifiedBlankPtr+1
+ sta TriplePtr+1
+ jmp UnifiedSecond
+UnifiedActualThird:
+ ENDIF
  lda TX
  bmi UnifiedThirdOuter
  ldy Tile

@@ -57,6 +57,10 @@ FinishHorizontal:
  lda #0
  sta ENAM1
  sta NUSIZ1
+ IF ROOM_VIDEO && GENERAL
+ ; Clear inherited P0 copies even if a previous packet was skipped.
+ sta NUSIZ0
+ ENDIF
  lda CapStart
  beq FinishMove
  lda #$20
