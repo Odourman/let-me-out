@@ -13,33 +13,29 @@ FiveEarlyNo:
 FiveModeOK:
  lda AssistColor
  cmp #$0e
- bne FivePlanNo
+ bne FiveEarlyNo
  lda AssistRow
- beq FivePlanNo
- lda Shot
- bne FivePlanNo
+ beq FiveEarlyNo
+ ; Human-first assist already excludes a shot in the lower P0 band.
  lda KeyState
  and #$7f
  cmp #1
- beq FivePlanNo
+ beq FiveEarlyNo
  bit $0285
  bmi FivePlanNo
  lda INTIM
  cmp #12
  bcc FivePlanNo
  lda AssistX
- cmp #31
+ cmp #19
  bcc FivePlanNo
  cmp #36
  bcs FivePlanNo
- clc
- adc #61
- sta SortJ
  ldx HPairSlot
  lda QueueY,x
  cmp AssistRow
  bcc FivePlanNo
- beq FivePlanNo
+ beq FiveEarlyNo
  sec
  sbc #79
  sta OrderEnd
@@ -63,7 +59,7 @@ FivePrimaryFound:
  bcc FivePlanNo
  cmp MinSetup
  bcc FivePrimaryOK
- bne FivePlanNo
+ bne FiveEarlyNo
 FivePrimaryOK:
  ldx #4
 FiveCandidate:
@@ -73,8 +69,21 @@ FiveCandidate:
  bit Rendered
  bne FiveNext
  lda NX,x
- cmp SortJ
+ sec
+ sbc AssistX
+ cmp #61
+ beq FiveWide
+ cmp #29
  bne FiveNext
+ lda AssistX
+ cmp #25
+ bcc FiveNext
+ lda #$82
+ bne FiveMode
+FiveWide:
+ lda #$84
+FiveMode:
+ sta SortJ
  lda NY,x
  cmp OrderEnd
  bcc FiveNext
@@ -103,7 +112,7 @@ FiveInstall:
  lda UnifiedSchedHi,y
  sbc #0
  sta FivePtr+1
- lda #$8e
+ lda SortJ
  sta HPairActor
  jmp FiveReturn
  IF * > $f400

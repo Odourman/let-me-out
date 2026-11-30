@@ -3,7 +3,7 @@
 ; Pair an already queued white NPC with an omitted live NPC or visible key.
 ; Range and PF-stability are ROM lookup predicates, not new movement limits.
  IF FIVE
- ORG $f6e0
+ ORG $f6a0
  ELSE
  ORG $f700
  ENDIF
@@ -124,6 +124,33 @@ UnifiedMode:
  sta MinSetup
  and #8
  beq UnifiedTryPair
+ ; Triple mode requires no shot in its own band. A visible key must
+ ; already own a separate queue slot; hidden blink sentinel needs none.
+ IF FIVE
+ lda HPairActor
+ cmp #5
+ beq UnifiedTryPair
+ lda KeyState
+ cmp #1
+ bne UnifiedThirdShot
+ lda Rendered
+ and #32
+ beq UnifiedTryPair
+UnifiedThirdShot:
+ lda Shot
+ beq UnifiedThirdBudget
+ lda BY
+ clc
+ adc #81
+ cmp QueueY,x
+ bcc UnifiedThirdBudget
+ sec
+ sbc #1
+ cmp TY
+ bcc UnifiedTryPair
+ beq UnifiedTryPair
+UnifiedThirdBudget:
+ ELSE
  ; A three-copy packet owns bridge scratch only with no key/shot.
  lda Shot
  bne UnifiedTryPair
@@ -131,6 +158,7 @@ UnifiedMode:
  and #$7f
  cmp #1
  beq UnifiedTryPair
+ ENDIF
  IF FIVE
  bit $0285
  bmi UnifiedTryPair

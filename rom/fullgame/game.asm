@@ -635,7 +635,8 @@ AssistInstallRegisters:
  IF ROOM_VIDEO && FIVE
  bit HPairActor
  bpl FiveNoP0Copies
- lda #4
+ lda HPairActor
+ and #7
  sta NUSIZ0
 FiveNoP0Copies:
  ENDIF
