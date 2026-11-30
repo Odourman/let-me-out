@@ -1,5 +1,8 @@
 HPairExit:
  sta WSYNC
+ IF FIVE
+FiveExitSynced:
+ ENDIF
  lda #0
  sta NUSIZ1
  sta GRP1

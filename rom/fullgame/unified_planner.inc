@@ -2,12 +2,20 @@
 ; All scratch is dead after Schedule; do not touch simulation or call stack.
 ; Pair an already queued white NPC with an omitted live NPC or visible key.
 ; Range and PF-stability are ROM lookup predicates, not new movement limits.
+ IF FIVE
+ ORG $f6e0
+ ELSE
  ORG $f700
+ ENDIF
 UnifiedPlanner:
  lda #255
  sta HPairSlot
  ; Keep a conservative timer reserve for the existing assist planner,
  ; positioning lines and FinishHorizontal. No partial event is installed.
+ IF FIVE
+ bit $0285
+ bmi UnifiedDoneEarly
+ ENDIF
  lda INTIM
  cmp #25
  bcc UnifiedDoneEarly
@@ -41,6 +49,10 @@ UnifiedTryKey:
 UnifiedDoneEarly:
  jmp UnifiedReturn
 UnifiedNextActor:
+ IF FIVE
+ bit $0285
+ bmi UnifiedDoneEarly
+ ENDIF
  lda INTIM
  cmp #20
  bcc UnifiedDoneEarly
@@ -80,6 +92,12 @@ UnifiedSlot:
  bpl UnifiedSlotBody
  jmp UnifiedResume
 UnifiedSlotBody:
+ IF FIVE
+ bit $0285
+ bpl UnifiedTimerOK
+ jmp UnifiedReturn
+UnifiedTimerOK:
+ ENDIF
  lda INTIM
  cmp #20
  bcs UnifiedSlotBudget
@@ -113,6 +131,10 @@ UnifiedMode:
  and #$7f
  cmp #1
  beq UnifiedTryPair
+ IF FIVE
+ bit $0285
+ bmi UnifiedTryPair
+ ENDIF
  lda INTIM
  cmp #24
  bcc UnifiedTryPair
@@ -245,10 +267,10 @@ UnifiedThirdBuild:
  sec
  lda UnifiedLo,y
  sbc HPairY
- sta BridgeOld
+ sta TriplePtr
  lda UnifiedHi,y
  sbc #0
- sta BridgeX
+ sta TriplePtr+1
  lda TX
  bpl UnifiedSecond
  ldy Tile

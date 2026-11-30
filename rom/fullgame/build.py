@@ -194,7 +194,10 @@ def main():
     parser.add_argument("--horizontal-retrigger",action="store_true")
     parser.add_argument("--horizontal-key",action="store_true")
     parser.add_argument("--unified-renderer",action="store_true")
+    parser.add_argument("--five-renderer",action="store_true")
     a=parser.parse_args()
+    if a.five_renderer:
+        a.unified_renderer=True
     if a.unified_renderer:
         if a.horizontal_key or a.horizontal_pair or a.horizontal_retrigger:
             parser.error("unified is a separate architecture")
@@ -259,7 +262,7 @@ def main():
     assert len(service)==4096
     if a.progression:
         subprocess.run([a.dasm, "game.asm", "-DLOGIC_BANK2=1", "-DLOGIC_MAP=0",
-                        "-DPROGRESSION=1", "-DROOM_VIDEO=1", "-DLOGIC=0", f"-DPF_SKIP_ZERO_HMOVE={int(a.pf_skip_zero_hmove)}",f"-DPF_LATE_HMOVE={int(a.pf_late_hmove)}",f"-DPF_PAIR_COPY={int(a.pf_pair_copy)}",f"-DHPAIR={int(a.horizontal_pair)}",f"-DHRETRIG={int(a.horizontal_retrigger)}",f"-DHKEY={int(a.horizontal_key)}",f"-DUNIFIED={int(a.unified_renderer)}",
+                        "-DPROGRESSION=1", "-DROOM_VIDEO=1", "-DLOGIC=0", f"-DPF_SKIP_ZERO_HMOVE={int(a.pf_skip_zero_hmove)}",f"-DPF_LATE_HMOVE={int(a.pf_late_hmove)}",f"-DPF_PAIR_COPY={int(a.pf_pair_copy)}",f"-DHPAIR={int(a.horizontal_pair)}",f"-DHRETRIG={int(a.horizontal_retrigger)}",f"-DHKEY={int(a.horizontal_key)}",f"-DUNIFIED={int(a.unified_renderer)}",f"-DFIVE={int(a.five_renderer)}",
                         f"-DR2_EVENT={a.event}", "-DCAP_KERNEL=0", f"-DBLINK_ON={a.blink}",
                         f"-DTOP_DOOR={int(a.edge=='top')}", "-f3", "-oroom-video.bank",
                         "-sroom-video.sym", "-lroom-video.lst"], cwd=HERE, check=True)
@@ -285,10 +288,10 @@ def main():
             first=[m[r] if 0<=r<len(m) else 0 for m in mask_rows for r in range(-8,8)]
             (HERE/'unified_schedule_data.inc').write_text(' ORG $f400\n'+emit('UnifiedFirstRows',first)+' ORG $f500\n'+emit('UnifiedAllowedSetup',allowed)+emit('UnifiedSchedLo',[v&255 for v in ptrs])+emit('UnifiedSchedHi',[v>>8 for v in ptrs])+emit('UnifiedSchedBits',[1,2,4,8,16,32])+emit('UnifiedSchedLeading',[0,0,2,2])+emit('UnifiedSchedLast',[10,10,9,9,9,7]))
             boot_labels={parts[0]:parts[1] for line in (HERE/'logic.sym').read_text().splitlines() if len(parts:=line.split())>=2}
-            subprocess.run([a.dasm,'game.asm','-DLOGIC_BANK2=1','-DPROGRESSION=1','-DROOM_VIDEO=0','-DLOGIC_MAP=0','-DMAP_COLLISION=0',f'-DR2_EVENT={a.event}',f'-DBLINK_ON={a.blink}',f'-DTOP_DOOR={int(a.edge=="top")}','-DLOGIC=1','-DDOOR_PLAYER_FIRST=0','-DCAP_KERNEL=0','-DBOOT_ONLY=1',f'-DBOOT_SPAWN_ORG=${boot_labels["SpawnX"]}','-f3','-ologic.bank','-slogic.sym','-llogic.lst'],cwd=HERE,check=True)
+            subprocess.run([a.dasm,'game.asm','-DLOGIC_BANK2=1','-DPROGRESSION=1','-DROOM_VIDEO=0','-DLOGIC_MAP=0','-DMAP_COLLISION=0',f'-DR2_EVENT={a.event}',f'-DBLINK_ON={a.blink}',f'-DTOP_DOOR={int(a.edge=="top")}','-DLOGIC=1','-DDOOR_PLAYER_FIRST=0','-DCAP_KERNEL=0','-DBOOT_ONLY=1',f'-DFIVE={int(a.five_renderer)}',f'-DBOOT_SPAWN_ORG=${boot_labels["SpawnX"]}','-f3','-ologic.bank','-slogic.sym','-llogic.lst'],cwd=HERE,check=True)
             banks[1]=(HERE/'logic.bank').read_bytes()
             assert len(banks[1])==4096
-            subprocess.run([a.dasm,'game.asm','-DLOGIC_BANK2=1','-DLOGIC_MAP=1','-DPROGRESSION=1','-DROOM_VIDEO=0','-DMAP_COLLISION=0','-DLOGIC=1','-DR2_EVENT=0','-DCAP_KERNEL=0','-DUNIFIED=1',f'-DBLINK_ON={a.blink}',f'-DTOP_DOOR={int(a.edge=="top")}','-f3','-omap-service.bank','-smap-service.sym','-lmap-service.lst'],cwd=HERE,check=True)
+            subprocess.run([a.dasm,'game.asm','-DLOGIC_BANK2=1','-DLOGIC_MAP=1','-DPROGRESSION=1','-DROOM_VIDEO=0','-DMAP_COLLISION=0','-DLOGIC=1','-DR2_EVENT=0','-DCAP_KERNEL=0','-DUNIFIED=1',f'-DFIVE={int(a.five_renderer)}',f'-DBLINK_ON={a.blink}',f'-DTOP_DOOR={int(a.edge=="top")}','-f3','-omap-service.bank','-smap-service.sym','-lmap-service.lst'],cwd=HERE,check=True)
             service=(HERE/'map-service.bank').read_bytes()
         reserve = (HERE/"room-video.bank").read_bytes()
         assert len(reserve)==4096

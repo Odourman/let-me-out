@@ -202,4 +202,7 @@ SetShape:
  IF * > $f400
  ERR
  ENDIF
+ IF FIVE
+ include "five_plan.inc"
+ ENDIF
  include "unified_schedule_data.inc"

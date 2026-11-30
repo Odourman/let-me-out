@@ -11,6 +11,9 @@ PF_PAIR_COPY=0
  IFNCONST BOOT_ONLY
 BOOT_ONLY=0
  ENDIF
+ IFNCONST FIVE
+FIVE=0
+ ENDIF
  IFNCONST UNIFIED
 UNIFIED=0
  ENDIF
@@ -134,6 +137,12 @@ CapWallColor=AssistPtr
 AssistObject=$f5       ; pending NPC index+1 during planning, render bit afterward
 BridgeOld=$f6
 BridgeX=$f7
+ IF FIVE
+TriplePtr=QueueFirst+5
+FivePtr=QueueHi+5
+ ELSE
+TriplePtr=BridgeOld
+ ENDIF
 NextQueueY=$a5           ; Actor is dead after frame planning
 SplitY=$ee
 SplitLow=$8e
@@ -623,6 +632,13 @@ AssistInstallRegisters:
  sta P0Ptr+1
  lda #0
  sta HMP0
+ IF ROOM_VIDEO && FIVE
+ bit HPairActor
+ bpl FiveNoP0Copies
+ lda #4
+ sta NUSIZ0
+FiveNoP0Copies:
+ ENDIF
  ldx AssistQueue
  iny
  iny
@@ -695,6 +711,9 @@ PlanFrame:
  lda #0
  sta AssistObject
  sta CapStart
+ IF ROOM_VIDEO && FIVE
+ sta HPairActor
+ ENDIF
  jsr PrepareKeyAssist
  jsr Schedule
  IF BLINK_ON
@@ -737,6 +756,9 @@ OrdinaryAssistPlan:
  beq AssistPlanDone
  jsr ScheduleAssist
 AssistPlanDone:
+ IF ROOM_VIDEO && FIVE
+ jsr FivePlan
+ ENDIF
  lda QueueY
  sta NextQueueY
  rts
@@ -1132,6 +1154,14 @@ StartBank:
  jmp UnifiedSchedule
  sta $fff9
  ds 3,0
+ IF FIVE
+ ORG $ffc0
+ sta $fff7
+ jmp FivePlanBody
+FiveReturn:
+ sta $fff9
+ ds 1,0
+ ENDIF
  ENDIF
  IF LOGIC && UNIFIED
  ORG $ffa1
@@ -1155,6 +1185,14 @@ PlanHorizontalPair:
  ds 3,0
  sta $fff9
  jmp EndPlan
+ IF FIVE
+ ORG $ffc0
+FivePlan:
+ sta $fff7
+ ds 3,0
+ sta $fff9
+ rts
+ ENDIF
  ELSE
  include "hpair_plan.inc"
  ENDIF

@@ -42,6 +42,19 @@ HTripleFirst:
  sta WSYNC
  sta HMOVE
  iny
+ IF FIVE
+ bit HPairActor
+ bmi FiveFirst
+ ; Triple never has an active shot. Replace the first-line ENAM0 clear
+ ; with the mode dispatch, keeping subsequent GRP1 write windows.
+ lda (P0Ptr),y
+ sta GRP0
+ lda (P1Ptr),y
+ sta GRP1
+ bit PX
+ nop
+ jmp HTripleMiddle
+ ENDIF
 HTripleBody:
  lda (P0Ptr),y
  sta GRP0
@@ -53,12 +66,54 @@ HTripleBody:
  nop
  nop
  nop
+HTripleMiddle:
  lda (HPairPtr),y
  sta GRP1
  nop
- lda (BridgeOld),y
+ lda (TriplePtr),y
  sta GRP1
  iny
  cpy HPairEnd
  bne HTripleLoop
  jmp HPairExit
+
+ IF FIVE
+FiveLoop:
+ sta WSYNC
+ nop
+ jmp FiveBody
+FiveFirst:
+ ; First line starts six cycles later than recurrent loop.
+ lda (P0Ptr),y
+ sta GRP0
+ lda (P1Ptr),y
+ sta GRP1
+ jmp FiveMiddle
+FiveBody:
+ lda (P0Ptr),y
+ sta GRP0
+ lda (P1Ptr),y
+ sta GRP1
+ nop
+ nop
+ nop
+ nop
+FiveMiddle:
+ ; Rewrite P0 while both P1 copies still have their first data.
+ ; This removes one indirect fetch from the tight second-to-third P1 gap.
+ lda (FivePtr),y
+ sta GRP0
+ lda (HPairPtr),y
+ sta GRP1
+ lda (TriplePtr),y
+ sta GRP1
+ iny
+ cpy HPairEnd
+ bne FiveLoop
+ jmp FiveExit
+FiveExit:
+ sta WSYNC
+ lda #0
+ sta NUSIZ0
+ jmp FiveExitSynced
+ ENDIF
