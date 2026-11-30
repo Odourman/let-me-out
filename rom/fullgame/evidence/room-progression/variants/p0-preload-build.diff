@@ -1,0 +1,12 @@
+--- build.py
++++ build.py
+@@ -142,6 +142,9 @@
+                                    else transition_slots.get(y, pack(bits[y//8][:4],range(4,8))>>1) if y in transitions else 0 for y in range(176)])))
+     masks=json.loads((ROOT/"design/NPC_REFERENCE_8x9_masks.json").read_text())["sprites"]
+     video.append(' IF R2_EVENT && ROOM_VIDEO=0\nR2EventOrigin:\n include "predecoded_event.inc"\n ds R2EventOrigin+148-*,0\n include "event_switch.inc"\n ds R2EventOrigin+175-*,0\n ELSE\n ds 175,0\n ENDIF\n',)
++    if extra:
++        video[-1] = ('PreloadQueuedPlayer:\n lda (P0Ptr),y\n sta GRP0\n lda QueueX,x\n jmp NpcRasterSync\n'
++                     + ' ds 175-9,0\n')
+     for i,key in enumerate(("large_male","large_female","small_male","small_female")):
+         video.extend((emit(f"Mask{i}",[int(b,2) for b in masks[key]])," ds 175,0\n"))
+     (HERE/"video.inc").write_text("".join(video))

@@ -32,6 +32,10 @@ SpawnModulo:
  adc #7
  tay
  ldx #0
+ IF PROGRESSION && LOGIC_MAP
+ lda RoomNumber
+ bne InitLaterSpawns
+ ENDIF
 SpawnLoop:
  lda SpawnX,y
  sta NX,x
@@ -53,6 +57,7 @@ SpawnNext:
  inx
  cpx #5
  bcc SpawnLoop
+ChooseCarrier:
  jsr Random
  sec
 CarrierModulo:
@@ -61,6 +66,31 @@ CarrierModulo:
  adc #5
  sta Carrier
  rts
+
+ IF PROGRESSION && LOGIC_MAP
+InitLaterSpawns:
+ lda LaterSpawnX,y
+ sta NX,x
+ lda LaterSpawnY,y
+ sta NY,x
+ lda NDir,x
+ and #$0c
+ ora SpawnDir,y
+ sta NDir,x
+ lda #0
+ sta Blocked,x
+ lda #255
+ sta Life,x
+ iny
+ cpy #7
+ bcc LaterSpawnNext
+ ldy #0
+LaterSpawnNext:
+ inx
+ cpx #5
+ bcc InitLaterSpawns
+ jmp ChooseCarrier
+ ENDIF
 
 Random:
  lda RandomState
@@ -79,6 +109,9 @@ LogicUpdate:
  lda #0
  sta Points
  sta PointsHi
+ IF PROGRESSION && LOGIC_MAP
+ sta RoomNumber
+ ENDIF
  lda #3
  sta Lives
  jsr InitRoom
@@ -88,7 +121,25 @@ NotReset:
  lda Lives
  beq SkipUpdate
  lda RoomDone
+ IF PROGRESSION && LOGIC_MAP
+ beq ActiveRoom
+ lda RoomNumber
+ cmp #3
+ bcs SkipUpdate
+ inc RoomNumber
+ jsr InitRoom
+ jsr InitForms
+ jmp SkipUpdate
+ActiveRoom:
+ lda RoomNumber
+ clc
+ adc #>CollisionA_OPEN_01
+ sta MapPtr+1
+ lda #0
+ sta MapPtr
+ ELSE
  bne SkipUpdate
+ ENDIF
  lda AudioTicks
  beq VolumeReady
  dec AudioTicks
@@ -104,6 +155,14 @@ VolumeReady:
  jsr MoveNPC
  jsr Touch
 SkipUpdate:
+ IF PROGRESSION && LOGIC_MAP
+ ldx RoomNumber
+ beq ReturnRoomA
+ lda RoomPFOffset,x
+ sta RoomPFBase
+ jmp RoomVideoBank
+ReturnRoomA:
+ ENDIF
  jmp VideoBank
 
 Gameplay:
@@ -560,6 +619,21 @@ HitPoint:
  lda ColumnByte,x
  clc
  adc RowOffset,y
+ IF PROGRESSION && LOGIC_MAP
+ sty MapSavedY
+ tay
+ lda ColumnMask,x
+ and (MapPtr),y
+ beq IndexedOpen
+IndexedWall:
+ ldy MapSavedY
+ sec
+ rts
+IndexedOpen:
+ ldy MapSavedY
+ clc
+ rts
+ ELSE
  sta Tile
  lda ColumnMask,x
  IF LOGIC_MAP
@@ -588,6 +662,7 @@ ReadRoomA:
  and Collision,x
 HitTest:
  beq Open
+ ENDIF
 Wall:
  sec
  rts

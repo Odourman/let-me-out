@@ -30,3 +30,26 @@ initial bank. For Stella run `stella_play.sh ROM OUT DISPLAY record` with
 `STELLA_STARTBANK` set to the desired numeric bank. The bank-2 map test
 takes `prove_map_service.py ROM --whole-symbols map-service.sym` after assembly.
 The `--banked-collision` flag builds the rejected per-point-switch architecture.
+
+## Four-room progression candidate
+
+Build one 16 KiB ROM containing A_OPEN_01 → B_OPEN_02 → C_OPEN_01 →
+D_OPEN_01. The edge argument selects the provisional door edge for all
+four rooms, with the opening centered at X64–95.
+
+```bash
+python build.py --edge top --blink 8 --logic-bank2 --progression
+python build.py --edge bottom --blink 8 --logic-bank2 --progression
+sha256sum -c PROGRESSION_SHA256SUMS
+python prove_progression.py let-me-out-v02-brown-door-top.bin /tmp/lmo-top-longplay top
+python prove_progression.py let-me-out-v02-brown-door-top.bin /tmp/lmo-top-soak top --fixture
+python trace_room_video.py let-me-out-v02-brown-door-top.bin room-video.sym /tmp/lmo-top-trace top
+python prove_map_service.py let-me-out-v02-brown-door-top.bin --whole-symbols map-service.sym --progression
+```
+
+DASM rewrites the symbol files on each build. Run the trace with symbols
+from the matching edge. The longplay uses read-only debugger sampling and
+joystick events. The fixture mode preloads a key and the player position
+at the door to isolate room initialization, timing and progression.
+The frozen checkpoints under `results/top` and `results/bottom` still
+rebuild byte-for-byte using the original command without `--progression`.

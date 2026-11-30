@@ -15,10 +15,10 @@ ScheduleAssist:
 AssistLower:
  cpx #135
  bcs AssistSetSplit
- lda #136
+ lda #SplitMid
  cpx #107
  bcc AssistSetSplit
- lda #104
+ lda #SplitLower
 AssistSetSplit:
  sta SplitY
  sec

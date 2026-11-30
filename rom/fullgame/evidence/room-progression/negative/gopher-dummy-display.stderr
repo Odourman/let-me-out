@@ -1,0 +1,7 @@
+panic: font: Couldn't get DPI
+
+goroutine 1 [running, locked to thread]:
+github.com/jetsetilly/gopher2600/gui/sdlimgui.(*SdlImgui).Service(0x3e3552b54008)
+	github.com/jetsetilly/gopher2600/gui/sdlimgui/service.go:44 +0x18dd
+main.main()
+	github.com/jetsetilly/gopher2600/gopher2600.go:203 +0x550

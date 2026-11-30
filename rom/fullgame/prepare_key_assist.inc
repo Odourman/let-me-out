@@ -34,6 +34,9 @@ KeyAssistRejected:
 ; The mirrored graphics banks share addresses. When M1 is scheduled,
 ; use the kernel that keeps the player's latch order and manages M1.
 SelectDoorKernel:
+ IF ROOM_VIDEO
+ rts
+ ELSE
  lda CapStart
  beq SelectNormalDoor
 CapKernelSelected:
@@ -48,6 +51,7 @@ SelectNormalDoor:
  sta $fff6
 DoorKernelSelected:
  rts
+ ENDIF
 
 FinishHorizontal:
  lda #0

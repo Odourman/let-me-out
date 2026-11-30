@@ -1,13 +1,14 @@
-"""Build the isolated A_OPEN_01 prototype as a standard 16 KiB F6 cartridge."""
+"""Build the frozen single-room configuration or the four-room F6 candidate."""
 import argparse
 from collections import deque
 import json
 from pathlib import Path
 import subprocess
-from map_bank import write_maps
+from map_bank import load_maps, write_maps
 
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parent.parent
+LATER_SPAWNS=((79,20),(84,40),(68,55),(111,86),(88,112),(70,137),(101,153))
 SPAWNS=((79,20),(90,40),(71,62),(111,86),(95,111),(70,137),(101,153))
 
 
@@ -17,7 +18,7 @@ def emit(name,values):
 
 DOOR_ROWS=(0x0f,0xef,0x2f,0x2f,0x6f,0x6f,0xef,0x0f)
 
-def generate(edge):
+def generate(edge, extra=False):
     border = range(0,8) if edge=='top' else range(168,176)
     data=json.loads((ROOT/"design/OPEN_ROOMS_V019_40x22_CANDIDATES.json").read_text())
     grid=next(m["grid"] for m in data["maps"] if m["id"]=="A_OPEN_01")
@@ -70,24 +71,62 @@ def generate(edge):
                 upper+=' include "cap_late_delay.inc"\n'
                 reject=''
             upper+=f" ds PFData{i}+112-*,0\n"+emit(f"MapColumn{i}Middle",values[32:65])
-            data=(upper+f' include "{module}"\n'+reject+f' ds PFData{i}+192-*,0\n'
+            if extra and i == 1:
+                upper = upper[:upper.index("MapColumn1Middle:")]
+                upper += ' include "shared_pf1.inc"\n'
+                module = None
+            if extra and i == 2:
+                module = None
+            body = f' include "{module}"\n' if module else ''
+            if extra and i == 2:
+                body = ' include "first_interior.inc"\n'
+            data=(upper+body+reject+f' ds PFData{i}+192-*,0\n'
                   +emit(f"MapColumn{i}Lower",values[112:121])
                   +(f' include "cap_pointer.inc"\n' if i==1 else ' include "wall_x.inc"\n')
                   +f" ds PFData{i}+224-*,0\n"+emit(f"MapColumn{i}Bottom",values[144:145])
                   +(' include "cap_resp1.inc"\n' if i==1 else ' include "cap_glyph.inc"\n')
                   +f" ds PFData{i}+248-*,0\n"+emit(f"MapColumn{i}End",values[168:]))
         else:
-            data=emit("MapColumn0",[pack(bits[0][:4],range(4,8))])+' include "prepare_key_assist.inc"\n include "cap_finish.inc"\n'
+            data=emit("MapColumn0",[pack(bits[0][:4],range(4,8))])+' include "prepare_key_assist.inc"\n'
+            data += (' include "shared_pf2.inc"\n' if extra
+                     else ' include "cap_finish.inc"\n')
+            if extra:
+                data += ' include "bridge_color.inc"\n'
         video.extend((" ALIGN 256\n",f"PFData{i}:\n",padding,data))
     # Hold the PF registers across identical tiles. Keep the two P1 setup
     # lines and the preceding dispatcher clear of actual PF state changes.
-    transitions={y for y in range(8,176,8) if grid[y//8].replace("D","#")!=grid[y//8-1].replace("D","#")}
-    assert not transitions.intersection(range(9,32))
-    assert not transitions.intersection(range(65,112))
-    assert not transitions.intersection(range(121,144))
-    assert not transitions.intersection(range(145,168))
-    protected=transitions | {104}
-    split_rows={69,129,136,156}
+    room_grids = list(load_maps(ROOT, HERE).values())[1:] if extra else [grid]
+    transitions = {y for y in range(8, 168 if extra else 176, 8)
+                   if any(rows[y//8] != rows[y//8-1] for rows in room_grids)}
+    if extra:
+        # The 6507 bank-3 wall path needs page-local PF loads.
+        assert all(rows[1] == '#' + '.'*38 + '#' for rows in room_grids)
+        assert all(row == row[::-1] and row[:4] == '#...' for rows in room_grids for row in rows[1:-1])
+        # $90-$9f signals a wall update to the fast dispatcher. Row eight
+        # has its own path because it also changes PF0 after the border.
+        shared_rows = sorted(transitions - {8})
+        transition_slots = {y: 144+i for i, y in enumerate(shared_rows)}
+        assert len(shared_rows) <= 16
+        table = []
+        for i, (lo, hi, order) in enumerate(((4,12,range(7,-1,-1)), (12,20,range(8))), 1):
+            values = [pack([cell == '#' for cell in rows[y//8][lo:hi]], order)
+                              for rows in room_grids for y in shared_rows]
+            table.append(emit(f'SharedPF{i}', values))
+        for i, entries in enumerate(table, 1):
+            (HERE/f'shared_pf{i}.inc').write_text(entries)
+        # 144 + 112 wraps to zero. Each room adds one packed slice.
+        offsets = [0] + [112 + i * len(shared_rows) for i in range(3)]
+        (HERE/'room_pf_offsets.inc').write_text(emit('RoomPFOffset', offsets))
+    else:
+        transition_slots = {}
+    assert extra or not transitions.intersection(range(9,32))
+    assert extra or not transitions.intersection(range(65,112))
+    assert extra or not transitions.intersection(range(121,144))
+    assert extra or not transitions.intersection(range(145,168))
+    split_rows = {69, 106, 129, 138, 156} if extra else {69, 129, 136, 156}
+    protected = transitions | ({104, 168, *split_rows} if extra else {104})
+    if extra:
+        assert not transitions.intersection(y + offset for y in split_rows for offset in range(3))
     recommended=[]
     for y in range(176):
         candidate=y
@@ -96,11 +135,13 @@ def generate(edge):
         recommended.append(candidate)
     (HERE/"schedule.inc").write_text(" ALIGN 256\n"+emit("AllowedSetup",recommended))
     video.extend((" ALIGN 256\nRoomFlags:\n include \"key_assist_raster.inc\"\n ds RoomFlags+80-*,0\n",
-                  emit("MapFlags",[128 if y in border
-                                   else 129 if y in split_rows
-                                   else pack(bits[y//8][:4],range(4,8))>>1 if y in transitions else 0 for y in range(176)])))
+                  emit("MapFlags",[((2 if edge == "top" else 1) if extra else 128) if y in border
+                                   else (3 if extra else 129) if y in split_rows
+                                   else 4 if extra and y == 8
+                                   else 5 if extra and y == 168
+                                   else transition_slots.get(y, pack(bits[y//8][:4],range(4,8))>>1) if y in transitions else 0 for y in range(176)])))
     masks=json.loads((ROOT/"design/NPC_REFERENCE_8x9_masks.json").read_text())["sprites"]
-    video.append(' IF R2_EVENT\nR2EventOrigin:\n include "predecoded_event.inc"\n ds R2EventOrigin+148-*,0\n include "event_switch.inc"\n ds R2EventOrigin+175-*,0\n ELSE\n ds 175,0\n ENDIF\n',)
+    video.append(' IF R2_EVENT && ROOM_VIDEO=0\nR2EventOrigin:\n include "predecoded_event.inc"\n ds R2EventOrigin+148-*,0\n include "event_switch.inc"\n ds R2EventOrigin+175-*,0\n ELSE\n ds 175,0\n ENDIF\n',)
     for i,key in enumerate(("large_male","large_female","small_male","small_female")):
         video.extend((emit(f"Mask{i}",[int(b,2) for b in masks[key]])," ds 175,0\n"))
     (HERE/"video.inc").write_text("".join(video))
@@ -110,6 +151,12 @@ def generate(edge):
            emit("ColumnMask",[1<<(x//4%8) for x in range(160)]),
            emit("SpawnX",[x for x,_ in SPAWNS]), emit("SpawnY",[y for _,y in SPAWNS]),
            emit("SpawnDir",[i%4 for i in range(len(SPAWNS))]))
+    if extra:
+        assert all(not any(rows[py//8][px//4]=='#' for py in (y,y+8) for px in (x,x+4,x+7))
+                   for rows in room_grids for x,y in ((12,82), *LATER_SPAWNS))
+        with (HERE/'room_pf_offsets.inc').open('a') as f:
+            f.write(emit('LaterSpawnX', [x for x,_ in LATER_SPAWNS]))
+            f.write(emit('LaterSpawnY', [y for _,y in LATER_SPAWNS]))
     (HERE/"collision.inc").write_text("".join(logic))
 
 
@@ -121,7 +168,10 @@ def main():
     parser.add_argument("--event", type=int, choices=(0, 14), default=14)
     parser.add_argument("--banked-collision", action="store_true")
     parser.add_argument("--logic-bank2", action="store_true")
+    parser.add_argument("--progression", action="store_true")
     a=parser.parse_args()
+    if a.progression and not a.logic_bank2:
+        parser.error("--progression requires --logic-bank2")
     if a.logic_bank2 and a.banked_collision:
         parser.error("select only one collision architecture")
     generate(a.edge)
@@ -129,7 +179,7 @@ def main():
     banks=[]
     mirrors=[]
     for bank,name in enumerate(("video","logic","player-video","cap-video")):
-        subprocess.run([a.dasm,"game.asm",f"-DLOGIC_BANK2={int(a.logic_bank2)}","-DLOGIC_MAP=0",f"-DMAP_COLLISION={int(a.banked_collision)}",f"-DR2_EVENT={a.event}",f"-DBLINK_ON={a.blink}",f"-DTOP_DOOR={int(a.edge=='top')}",f"-DLOGIC={int(bank==1)}",f"-DDOOR_PLAYER_FIRST={int(bank>=2)}",f"-DCAP_KERNEL={0}","-f3",f"-o{name}.bank",
+        subprocess.run([a.dasm,"game.asm",f"-DLOGIC_BANK2={int(a.logic_bank2)}",f"-DPROGRESSION={int(a.progression)}","-DROOM_VIDEO=0","-DLOGIC_MAP=0",f"-DMAP_COLLISION={int(a.banked_collision)}",f"-DR2_EVENT={a.event}",f"-DBLINK_ON={a.blink}",f"-DTOP_DOOR={int(a.edge=='top')}",f"-DLOGIC={int(bank==1)}",f"-DDOOR_PLAYER_FIRST={int(bank>=2)}",f"-DCAP_KERNEL={0}","-f3",f"-o{name}.bank",
                         f"-s{name}.sym",f"-l{name}.lst"],cwd=HERE,check=True)
         data=(HERE/f"{name}.bank").read_bytes()
         assert len(data)==4096
@@ -152,8 +202,10 @@ def main():
                    cwd=HERE, check=True)
     reserve = (HERE/"reserve.bank").read_bytes()
     assert len(reserve)==4096
+    if a.progression:
+        generate(a.edge, extra=True)
     if a.logic_bank2:
-        subprocess.run([a.dasm,"game.asm","-DLOGIC_BANK2=1","-DLOGIC_MAP=1",
+        subprocess.run([a.dasm,"game.asm","-DLOGIC_BANK2=1","-DLOGIC_MAP=1",f"-DPROGRESSION={int(a.progression)}","-DROOM_VIDEO=0",
                         "-DMAP_COLLISION=0","-DLOGIC=1","-DR2_EVENT=0","-DCAP_KERNEL=0",
                         f"-DBLINK_ON={a.blink}",f"-DTOP_DOOR={int(a.edge=='top')}",
                         "-f3","-omap-service.bank","-smap-service.sym"],cwd=HERE,check=True)
@@ -162,6 +214,16 @@ def main():
                        cwd=HERE, check=True)
     service = (HERE/"map-service.bank").read_bytes()
     assert len(service)==4096
+    if a.progression:
+        subprocess.run([a.dasm, "game.asm", "-DLOGIC_BANK2=1", "-DLOGIC_MAP=0",
+                        "-DPROGRESSION=1", "-DROOM_VIDEO=1", "-DLOGIC=0",
+                        f"-DR2_EVENT={a.event}", "-DCAP_KERNEL=0", f"-DBLINK_ON={a.blink}",
+                        f"-DTOP_DOOR={int(a.edge=='top')}", "-f3", "-oroom-video.bank",
+                        "-sroom-video.sym", "-lroom-video.lst"], cwd=HERE, check=True)
+        reserve = (HERE/"room-video.bank").read_bytes()
+        assert len(reserve)==4096
+        for b in (service, reserve):
+            assert b[0xf76:0xf79] == bytes((0x8d, 0xf9, 0xff))
     banks[2:] = [service, reserve]
     for bank in banks:
         assert bank[0xf80:0xf83]==bytes((0x8d, 0xf6, 0xff))

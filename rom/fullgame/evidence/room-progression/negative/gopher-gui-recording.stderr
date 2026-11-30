@@ -1,0 +1,11 @@
+panic: runtime error: integer divide by zero
+
+goroutine 1 [running, locked to thread]:
+github.com/jetsetilly/gopher2600/gui/sdlimgui.newPlatform(0x3400719f4008)
+	github.com/jetsetilly/gopher2600/gui/sdlimgui/platform.go:222 +0x1331
+github.com/jetsetilly/gopher2600/gui/sdlimgui.NewSdlImgui(0x34007196c008)
+	github.com/jetsetilly/gopher2600/gui/sdlimgui/sdlimgui.go:174 +0x4d2
+main.emulate.func1.1()
+	github.com/jetsetilly/gopher2600/gopher2600.go:419 +0x17
+main.main()
+	github.com/jetsetilly/gopher2600/gopher2600.go:177 +0x404

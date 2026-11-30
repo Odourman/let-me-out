@@ -1,0 +1,19 @@
+{"event": "launch", "unix_ns": 1796028577752360390, "name": "top", "argv": ["/workspace/.g5ar-env01/bin/gopher2600", "HEADLESS", "/tmp/lmo-v8-top/let-me-out-v02-brown-door-top.bin"], "isolated_home": true}
+{"event": "started", "unix_ns": 1796028577754442455, "pid": 24957}
+{"event": "room_audit", "unix_ns": 1796028585538055320, "room": "A_OPEN_01", "phase": "room-1", "missing_pf": 20, "extra_pf": 0, "forms": [1, 0, 1, 2, 1], "npc_pixels": [[38, 38], [14, 28], [38, 38], [20, 20], [38, 38]], "missing_pf_rows": {"141": 4, "111": 4, "153": 4, "62": 4, "84": 4}, "border": {"locked_door": [0, 0], "opposite_wall": [0, 0]}, "tv": [29, 242]}
+{"event": "open_aperture", "unix_ns": 1796028586127241633, "room": "A_OPEN_01", "black_pixels": 256, "expected": 256}
+{"event": "room_exit", "unix_ns": 1796028587276807861, "room": "A_OPEN_01", "mode": "preloaded key", "score": 175, "lives": 3, "scanlines": {"262": 12}, "state": [[74, 0], [[67, 62, 255], [111, 82, 255], [96, 113, 255], [70, 140, 255], [98, 153, 255]], 4, 2, [0, 0], 1, 1]}
+{"event": "room_transition", "unix_ns": 1796028587452382421, "room": "B_OPEN_02", "scanlines": {"262": 13}}
+{"event": "room_audit", "unix_ns": 1796028587733164191, "room": "B_OPEN_02", "phase": "room-2", "missing_pf": 20, "extra_pf": 0, "forms": [1, 2, 3, 2, 1], "npc_pixels": [[38, 38], [20, 20], [22, 22], [20, 20], [38, 38]], "missing_pf_rows": {"135": 4, "88": 4, "111": 4, "39": 4, "55": 4}, "border": {"locked_door": [0, 0], "opposite_wall": [0, 0]}, "tv": [29, 242]}
+{"event": "open_aperture", "unix_ns": 1796028588173804630, "room": "B_OPEN_02", "black_pixels": 256, "expected": 256}
+{"event": "room_exit", "unix_ns": 1796028589178621100, "room": "B_OPEN_02", "mode": "preloaded key", "score": 350, "lives": 3, "scanlines": {"262": 12}, "state": [[74, 0], [[84, 41, 255], [67, 55, 255], [111, 85, 255], [88, 113, 255], [70, 138, 255]], 4, 2, [0, 0], 1, 1]}
+{"event": "room_transition", "unix_ns": 1796028589333531151, "room": "C_OPEN_01", "scanlines": {"262": 13}}
+{"event": "room_audit", "unix_ns": 1796028589677182466, "room": "C_OPEN_01", "phase": "room-3", "missing_pf": 20, "extra_pf": 0, "forms": [0, 0, 1, 2, 0], "npc_pixels": [[15, 28], [28, 28], [38, 38], [20, 20], [28, 28]], "missing_pf_rows": {"86": 4, "39": 4, "55": 4, "20": 4, "151": 4}, "border": {"locked_door": [0, 0], "opposite_wall": [0, 0]}, "tv": [29, 242]}
+{"event": "open_aperture", "unix_ns": 1796028590258897623, "room": "C_OPEN_01", "black_pixels": 256, "expected": 256}
+{"event": "room_exit", "unix_ns": 1796028591154052681, "room": "C_OPEN_01", "mode": "preloaded key", "score": 525, "lives": 3, "scanlines": {"262": 12}, "state": [[74, 0], [[99, 153, 255], [80, 20, 255], [84, 41, 255], [67, 55, 255], [111, 85, 255]], 1, 2, [0, 0], 1, 1]}
+{"event": "room_transition", "unix_ns": 1796028591248043431, "room": "D_OPEN_01", "scanlines": {"262": 13}}
+{"event": "room_audit", "unix_ns": 1796028591531577438, "room": "D_OPEN_01", "phase": "room-4", "missing_pf": 20, "extra_pf": 0, "forms": [3, 0, 0, 3, 1], "npc_pixels": [[22, 22], [28, 28], [28, 28], [22, 22], [38, 38]], "missing_pf_rows": {"135": 4, "86": 4, "111": 4, "39": 4, "55": 4}, "border": {"locked_door": [0, 0], "opposite_wall": [0, 0]}, "tv": [29, 242]}
+{"event": "open_aperture", "unix_ns": 1796028591961220372, "room": "D_OPEN_01", "black_pixels": 256, "expected": 256}
+{"event": "room_exit", "unix_ns": 1796028592542312055, "room": "D_OPEN_01", "mode": "preloaded key", "score": 700, "lives": 3, "scanlines": {"262": 12}, "state": [[74, 0], [[84, 41, 255], [67, 55, 255], [111, 85, 255], [89, 112, 255], [70, 138, 255]], 0, 2, [0, 0], 1, 1]}
+{"event": "room_transition", "unix_ns": 1796028592764678199, "room": "D_OPEN_01", "scanlines": {"262": 13}}
+{"event": "exit", "unix_ns": 1796028593315848953, "name": "top", "status": -9, "stop": "SIGTERM then SIGKILL", "elapsed_s": 15.563482246994681, "stderr_hex": ""}

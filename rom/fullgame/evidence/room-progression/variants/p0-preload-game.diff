@@ -1,0 +1,33 @@
+--- game.asm
++++ game.asm
+@@ -303,13 +303,16 @@
+  sta PF1
+  lda SharedPF2,x
+  sta PF2
++ lda (P0Ptr),y
++ sta GRP0
+  ldx DoorColor
++ jmp RoomWallP1
+ RoomWallSprites:
+- ; Update P1 on the wall transition before selecting the missile row.
+- lda (P1Ptr),y
+- sta GRP1
+  lda (P0Ptr),y
+  sta GRP0
++RoomWallP1:
++ lda (P1Ptr),y
++ sta GRP1
+  lda #0
+  cpy BLine
+  bne WallNoShot
+@@ -416,6 +419,10 @@
+  lda QueueX,x
+  beq BridgePreSync
+ NpcPreSync:
++ IF ROOM_VIDEO
++ jmp PreloadQueuedPlayer
++ ENDIF
++NpcRasterSync:
+  sta WSYNC
+ NpcSetupFirst:
+  sec

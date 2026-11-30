@@ -5,17 +5,20 @@ from pathlib import Path
 
 MAPS = ("A_OPEN_01","B_OPEN_02","C_OPEN_01","D_OPEN_01")
 
-def write_maps(root: Path, here: Path):
+def load_maps(root: Path, here: Path):
     maps = json.loads((root/"design/OPEN_ROOMS_V019_40x22_CANDIDATES.json").read_text())["maps"]
     by_id = {room["id"]: room["grid"] for room in maps}
     raw = (here/"evidence/B_OPEN_02.json").read_bytes()
     assert sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest() == "c32fc656fb5c60d16a5b73e4cea75f86df3e9621"
     by_id["B_OPEN_02"] = json.loads(raw)["grid"]
+    return {name: [row.replace('D', '#') for row in by_id[name]] for name in MAPS}
+
+def write_maps(root: Path, here: Path):
+    by_id = load_maps(root, here)
     asm = []
     for page, name in enumerate(MAPS, 0xf2):
         rows = by_id[name]
         assert len(rows)==22 and all(len(row)==40 for row in rows)
-        rows = [row.replace("D","#") for row in rows]
         packed = [sum((cell=="#")<<k for k,cell in enumerate(row[x:x+8]))
                   for row in rows for x in range(0,40,8)]
         assert ["".join("#" if v&(1<<i) else "." for v in packed[y:y+5] for i in range(8))
@@ -27,5 +30,8 @@ def write_maps(root: Path, here: Path):
     first_other = asm.index(" ORG $f300")
     replacements = {" ORG $f300":" ORG $fa00", " ORG $f400":" ORG $fb00",
                     " ORG $f500":" ORG $fc00"}
+    progression_pages = {f" ORG ${page:02x}00": f" ORG ${page+7:02x}00" for page in range(0xf2, 0xf6)}
+    (here/"progression_collision.inc").write_text("\n".join(
+        progression_pages.get(line, line) for line in asm) + "\n")
     (here/"logic_rooms.inc").write_text("\n".join(
         replacements.get(line, line) for line in asm[first_other:])+"\n")

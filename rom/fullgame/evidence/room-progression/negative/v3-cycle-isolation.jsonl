@@ -1,0 +1,18 @@
+{"event": "launch", "unix_ns": 1796027795259786285, "name": "timing-isolation", "argv": ["/workspace/.g5ar-env01/bin/gopher2600", "HEADLESS", "/tmp/lmo-v3-top/let-me-out-v02-brown-door-top.bin"], "isolated_home": true}
+{"event": "started", "unix_ns": 1796027795261826184, "pid": 22650}
+{"event": "trace", "unix_ns": 1796027889034114018, "frame": 491, "label": "RoomFinishAfterSync", "beam": "FR=0490 SL=219 CL=089", "cpu": "PC=f1d9 A=00 X=04 Y=00 SP=ff SR=sv-BdIZC", "timer": "INTIM=0x86 remn=0x00 intv=TIM64T TIMINT=true"}
+{"event": "trace", "unix_ns": 1796027889070166021, "frame": 491, "label": "Overscan", "beam": "FR=0490 SL=251 CL=034", "cpu": "PC=f200 A=70 X=01 Y=7e SP=ff SR=sv-BdIzc", "timer": "INTIM=0x07 remn=0x25 intv=TIM64T TIMINT=false"}
+{"event": "trace", "unix_ns": 1796027889077865050, "frame": 491, "label": "Frame", "beam": "FR=0490 SL=257 CL=-32", "cpu": "PC=f028 A=00 X=01 Y=7e SP=ff SR=sv-BdIZc", "timer": "INTIM=0x00 remn=0x33 intv=TIM64T TIMINT=false"}
+{"event": "trace", "unix_ns": 1796027889152961068, "frame": 491, "label": "BlankWait", "beam": "FR=0491 SL=039 CL=046", "cpu": "PC=f072 A=00 X=02 Y=5e SP=ff SR=sv-BdIZC", "timer": "INTIM=0x00 remn=0x05 intv=TIM64T TIMINT=false"}
+{"event": "trace_frame", "unix_ns": 1796027889269463877, "frame": 491, "tv": "top: 29, bottom: 242, total: 263"}
+{"event": "trace", "unix_ns": 1796027889363339077, "frame": 492, "label": "RoomFinishAfterSync", "beam": "FR=0492 SL=220 CL=089", "cpu": "PC=f1d9 A=00 X=04 Y=00 SP=ff SR=sv-BdIZC", "timer": "INTIM=0x3a remn=0x00 intv=TIM64T TIMINT=true"}
+{"event": "trace", "unix_ns": 1796027889372766285, "frame": 492, "label": "Overscan", "beam": "FR=0492 SL=251 CL=019", "cpu": "PC=f200 A=70 X=01 Y=97 SP=ff SR=sv-BdIzc", "timer": "INTIM=0x08 remn=0x36 intv=TIM64T TIMINT=false"}
+{"event": "trace", "unix_ns": 1796027889377346810, "frame": 492, "label": "Frame", "beam": "FR=0492 SL=258 CL=-32", "cpu": "PC=f028 A=00 X=01 Y=97 SP=ff SR=sv-BdIZc", "timer": "INTIM=0x00 remn=0x33 intv=TIM64T TIMINT=false"}
+{"event": "trace", "unix_ns": 1796027889435072719, "frame": 492, "label": "BlankWait", "beam": "FR=0493 SL=039 CL=046", "cpu": "PC=f072 A=00 X=02 Y=5e SP=ff SR=sv-BdIZC", "timer": "INTIM=0x00 remn=0x05 intv=TIM64T TIMINT=false"}
+{"event": "trace_frame", "unix_ns": 1796027889637074572, "frame": 492, "tv": "top: 29, bottom: 242, total: 263"}
+{"event": "trace", "unix_ns": 1796027889819751017, "frame": 493, "label": "RoomFinishAfterSync", "beam": "FR=0494 SL=220 CL=089", "cpu": "PC=f1d9 A=00 X=04 Y=00 SP=ff SR=sv-BdIZC", "timer": "INTIM=0x3a remn=0x00 intv=TIM64T TIMINT=true"}
+{"event": "trace", "unix_ns": 1796027889842490585, "frame": 493, "label": "Overscan", "beam": "FR=0494 SL=251 CL=079", "cpu": "PC=f200 A=70 X=01 Y=a0 SP=ff SR=sv-BdIzc", "timer": "INTIM=0x08 remn=0x22 intv=TIM64T TIMINT=false"}
+{"event": "trace", "unix_ns": 1796027889849823964, "frame": 493, "label": "Frame", "beam": "FR=0494 SL=258 CL=-26", "cpu": "PC=f028 A=00 X=01 Y=a0 SP=ff SR=sv-BdIZc", "timer": "INTIM=0x00 remn=0x31 intv=TIM64T TIMINT=false"}
+{"event": "trace", "unix_ns": 1796027889931755089, "frame": 493, "label": "BlankWait", "beam": "FR=0495 SL=039 CL=046", "cpu": "PC=f072 A=00 X=02 Y=5e SP=ff SR=sv-BdIZC", "timer": "INTIM=0x00 remn=0x05 intv=TIM64T TIMINT=false"}
+{"event": "trace_frame", "unix_ns": 1796027890149758292, "frame": 493, "tv": "top: 29, bottom: 242, total: 263"}
+{"event": "exit", "unix_ns": 1796027890717247748, "name": "timing-isolation", "status": -9, "stop": "SIGTERM then SIGKILL", "elapsed_s": 95.45744865199958, "stderr_hex": ""}

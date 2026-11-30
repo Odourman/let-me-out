@@ -70,6 +70,16 @@ KeyX=$b0
 KeyY=$b1
 Unlocked=$b2
 RoomDone=$b3
+MapPtr=$d9             ; planner scratch until the next video call
+MapSavedY=$db
+RoomPFBase=$dd          ; aliases logic scratch Sound after the bank-2 update
+ IF ROOM_VIDEO
+SplitMid=138
+SplitLower=106
+ ELSE
+SplitMid=136
+SplitLower=104
+ ENDIF
 RoomNumber=$ba           ; reserved slot after the five live objects and key
 QueueY=$b4              ; seven entries, including sentinel
 QueueX=$bb
@@ -152,7 +162,12 @@ AUDV0=$19
  include "predecoded_kernel.inc"
  ENDIF
  IF LOGIC_MAP
+ IF PROGRESSION
+ include "room_pf_offsets.inc"
+ include "progression_collision.inc"
+ ELSE
  include "logic_rooms.inc"
+ ENDIF
  ENDIF
  include "init_forms.inc"
  IF MAP_COLLISION
@@ -201,6 +216,10 @@ Frame:
  sta WSYNC
  lda #0
  sta VSYNC
+ IF ROOM_VIDEO
+ ; Give the bank-3 planner one more line, replacing a black top row.
+ sta WSYNC
+ ENDIF
  ; Three former top blank rows give the six-object planner more time.
  lda #48
  sta TIM64T
@@ -235,10 +254,12 @@ PositionDone:
  sta PF2
  sta GRP0
  sta ENAM0
+ IF ROOM_VIDEO = 0
  IF R2_EVENT
  jsr PrepareR2Event
  ELSE
  jsr SelectDoorKernel
+ ENDIF
  ENDIF
 BlankWait:
  lda INTIM
@@ -246,7 +267,11 @@ BlankWait:
  sta WSYNC
  sta VBLANK
  ldy #80
+ IF ROOM_VIDEO
+ ldx #4
+ ELSE
  ldx #5
+ ENDIF
 Top:
  sta WSYNC
  dex
@@ -265,13 +290,63 @@ Top:
  iny
  jmp NextRoom
  ENDIF
+ IF ROOM_VIDEO
+; Put the wall path within one branch of the scanline dispatcher.
+WallScanline:
+ ; Negative RoomFlags entries index a shared wall-transition plan.
+ ; PF0 has already been initialized by FirstInteriorRow.
+ stx DoorColor
+ clc
+ adc RoomPFBase
+ tax
+ lda SharedPF1,x
+ sta PF1
+ lda SharedPF2,x
+ sta PF2
+ ldx DoorColor
+RoomWallSprites:
+ ; Update P1 on the wall transition before selecting the missile row.
+ lda (P1Ptr),y
+ sta GRP1
+ lda (P0Ptr),y
+ sta GRP0
+ lda #0
+ cpy BLine
+ bne WallNoShot
+ lda #2
+WallNoShot:
+ IF CAP_KERNEL
+ stx HMP0
+ ELSE
+ sta ENAM0
+ ENDIF
+ iny
+ jmp NextRoom
+ ENDIF
 NextRoom:
  sta WSYNC
 Room:
  lda RoomFlags,y
+ IF ROOM_VIDEO
+ beq RoomSprites
+ bmi WallScanline
+ IF TOP_DOOR
+ cmp #4
+ bcc DoorScanline
+ jmp FirstInteriorRow
+ ELSE
+ lsr
+ beq BorderDoor
+ bcs SharedSpecial
+ jmp FirstInteriorRow
+SharedSpecial:
+ jmp SpecialScanline
+ ENDIF
+ ELSE
  beq RoomSprites
  bmi DoorScanline
  jmp WallScanline
+ ENDIF
 RoomSprites:
  DrawSprites
  IF CAP_KERNEL
@@ -290,10 +365,12 @@ UsualRoomTail:
  include "left_encode.inc"
 RejectNearLeftHere = RejectNearLeft
  ENDIF
+ IF ROOM_VIDEO = 0 || TOP_DOOR
 DoorScanline:
  lsr
  bcc BorderDoor
  jmp SpecialScanline
+ ENDIF
 BorderDoor:
  lda #$f0
  sta PF0
@@ -388,7 +465,7 @@ GlyphP1:
 RoomEnd:
  jmp RoomFinish
 BridgePreSync:
- IF R2_EVENT && CAP_KERNEL=0
+ IF R2_EVENT && CAP_KERNEL=0 && ROOM_VIDEO=0
  cpy R2Start
  bne R2OrdinaryBridge
  jmp R2EnterSwitch
@@ -476,6 +553,7 @@ AssistInstallRegisters:
  iny
  iny
  jmp NextRoom
+ IF ROOM_VIDEO = 0
 WallScanline:
  ; The dispatcher stores PF0 shifted right so its flags stay positive.
  asl
@@ -501,6 +579,7 @@ WallNoShot:
  ENDIF
  iny
  jmp NextRoom
+ ENDIF
 RoomFinish:
  sta WSYNC
 RoomFinishAfterSync:
@@ -740,7 +819,9 @@ SetShape:
  jmp PlanNext
 EndPlan:
  jsr BridgeFloorKey
+ IF ROOM_VIDEO = 0
  jsr PlanSmallOverlap
+ ENDIF
  ldx SortI
  lda #<(PlayerShape-255)
  sta P1Ptr
@@ -778,7 +859,9 @@ LastPlusTwo:
 PlayerShape:
  byte $3c,$7e,$18,$7e,$1e,$3c,$18,$24,$42
  ds 159,0             ; the upper solid tile keeps the player at Y >= 8
+ IF ROOM_VIDEO = 0
  include "bridge_color.inc"
+ ENDIF
  include "video.inc"
 DeathShape:
  byte $00,$42,$24,$18,$a5,$18,$24,$42,$00
@@ -893,6 +976,17 @@ AssistSetColor:
 
  IF BLINK_ON
  include "blink.inc"
+ ENDIF
+ ENDIF
+
+ IF PROGRESSION
+ ORG $ff76
+RoomVideoBank:
+ sta $fff9
+ IF LOGIC = 0
+ jmp Overscan
+ ELSE
+ jmp RoomVideoBank
  ENDIF
  ENDIF
 
