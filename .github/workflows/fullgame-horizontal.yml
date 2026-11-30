@@ -1,0 +1,74 @@
+name: Fullgame horizontal evidence
+on:
+  push:
+    branches: [rom-dev/fullgame-v-renderer]
+    paths:
+      - '.github/workflows/fullgame-horizontal.yml'
+      - 'rom/fullgame/hpair*.inc'
+      - 'rom/fullgame/probe_h*.py'
+      - 'rom/fullgame/probe_retrigger_v.py'
+permissions:
+  contents: read
+jobs:
+  evidence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y dasm python3-pil libsdl2-2.0-0 libgl1 ffmpeg
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl --fail --location --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+      - name: Build and verify actual binaries
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd rom/fullgame
+          mkdir -p "$RUNNER_TEMP/horizontal"
+          for edge in top bottom; do
+            for mode in base pair retrigger key; do
+              d="$RUNNER_TEMP/horizontal/$mode/$edge"
+              mkdir -p "$d"
+              flag=()
+              if [ "$mode" != base ]; then flag=("--horizontal-$mode"); fi
+              python3 build.py --dasm /usr/bin/dasm --edge "$edge" --blink 8 --logic-bank2 --progression "${flag[@]}" >"$d/build.log" 2>&1
+              cp "let-me-out-v02-brown-door-$edge.bin" "$d/"
+              cp room-video.sym room-video.lst map-service.sym "$d/"
+              if [ "$mode" = base ]; then cmp "let-me-out-v02-brown-door-$edge.bin" "results/room-progression/$edge/let-me-out-v02-brown-door-$edge.bin"; fi
+            done
+          done
+          cd "$RUNNER_TEMP/horizontal"
+          sha256sum */*/*.bin | tee ROM_SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: horizontal-native-builds
+          path: ${{ runner.temp }}/horizontal/
+      - name: Directed Gopher pixel tests and complete joystick replay
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd rom/fullgame
+          r="$RUNNER_TEMP/horizontal"
+          for edge in top bottom; do
+            for mode in pair retrigger key; do
+              d="$r/$mode/$edge"
+              rom="$d/let-me-out-v02-brown-door-$edge.bin"
+              case "$mode" in
+                pair) python3 probe_hpair_v.py "$rom" "$d/fixture" "$edge" --sweep >"$d/fixture.log" 2>&1 ;;
+                retrigger) python3 probe_retrigger_v.py "$rom" "$d/fixture" "$edge" >"$d/fixture.log" 2>&1 ;;
+                key) python3 probe_hkey_v.py "$rom" "$d/fixture" "$edge" >"$d/fixture.log" 2>&1 ;;
+              esac
+              python3 prove_boot.py "$rom" "$d/boot" >"$d/boot.log" 2>&1
+              python3 prove_map_service.py "$rom" --whole-symbols "$d/map-service.sym" --progression >"$d/map.log" 2>&1
+              python3 prove_progression.py "$rom" "$d/open" "$edge" --fixture --soak 0 >"$d/open.log" 2>&1
+              python3 prove_progression.py "$rom" "$d/joystick" "$edge" >"$d/joystick.log" 2>&1
+            done
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: horizontal-emulator-evidence
+          path: ${{ runner.temp }}/horizontal/
