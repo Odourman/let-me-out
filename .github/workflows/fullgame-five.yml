@@ -1,0 +1,96 @@
+name: Unified and five NPC native evidence
+on:
+  push:
+    branches: [rom-dev/fullgame-v-renderer]
+    paths:
+      - '.github/workflows/fullgame-five.yml'
+      - 'rom/fullgame/game.asm'
+      - 'rom/fullgame/build.py'
+      - 'rom/fullgame/unified*.inc'
+      - 'rom/fullgame/five*.inc'
+      - 'rom/fullgame/probe_five*.py'
+      - 'rom/fullgame/stack_replay_v.py'
+permissions:
+  contents: read
+jobs:
+  evidence:
+    strategy:
+      fail-fast: false
+      matrix:
+        edge: [top, bottom]
+        mode: [unified, five]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      EDGE: ${{ matrix.edge }}
+      MODE: ${{ matrix.mode }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y dasm python3-pil libsdl2-2.0-0 libgl1
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl --fail --location --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+      - name: Native build and inventory
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd rom/fullgame
+          r="$RUNNER_TEMP/five"
+          mkdir -p "$r"
+          python3 build.py --dasm /usr/bin/dasm --edge "$EDGE" --blink 8 --logic-bank2 --progression >"$r/baseline-build.log" 2>&1
+          cmp "let-me-out-v02-brown-door-$EDGE.bin" "results/room-progression/$EDGE/let-me-out-v02-brown-door-$EDGE.bin"
+          python3 build.py --dasm /usr/bin/dasm --edge "$EDGE" --blink 8 --logic-bank2 --progression "--$MODE-renderer" >"$r/build.log" 2>&1
+          cp "let-me-out-v02-brown-door-$EDGE.bin" video.lst video.sym logic.lst logic.sym map-service.lst map-service.sym room-video.lst room-video.sym unified_tables.inc unified_schedule_data.inc "$r/"
+          sha256sum "$r"/*.bin | tee "$r/ROM_SHA256SUMS"
+          python3 rom_inventory.py "$r" --details >"$r/inventory.json"
+          gzip -dc "evidence/room-progression/$EDGE/joystick.ndjson.gz" >"$r/replay.jsonl"
+      - name: Physical graphics, gameplay, stack and raster
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd rom/fullgame
+          r="$RUNNER_TEMP/five"
+          rom="$r/let-me-out-v02-brown-door-$EDGE.bin"
+          status=0
+          run(){ name="$1"; shift; "$@" >"$r/$name.log" 2>&1 || status=1; }
+          run triple python3 probe_unified_triple_v.py "$rom" "$r/triple" "$EDGE"
+          if [ "$MODE" = five ]; then
+            run five python3 probe_five_v.py "$rom" "$r/five" "$EDGE"
+            run wide python3 probe_five_wide_v.py "$rom" "$r/wide" "$EDGE"
+            run r2 python3 probe_triple_r2_v.py "$rom" "$r/r2" "$EDGE"
+            run physical python3 trace_five_v.py "$rom" "$r" "$EDGE"
+            run stack python3 stack_replay_v.py "$rom" "$r/replay.jsonl"
+          fi
+          run boot python3 prove_boot.py "$rom" "$r/boot"
+          run map python3 prove_map_service.py "$rom" --whole-symbols "$r/map-service.sym" --progression
+          run key python3 probe_hkey_v.py "$rom" "$r/key" "$EDGE"
+          run timing python3 compare_timing.py "$r/replay.jsonl" "$rom"
+          run joystick python3 prove_progression.py "$rom" "$r/joystick" "$EDGE"
+          run keyreplay python3 trace_progression_key.py "$rom" "$r/replay.jsonl" "$r/keyreplay"
+          run soak python3 prove_progression.py "$rom" "$r/soak" "$EDGE" --fixture --soak 600
+          python3 - "$r" "$MODE" <<'PY'
+          import json,sys
+          from pathlib import Path
+          r=Path(sys.argv[1]);mode=sys.argv[2]
+          def rows(name,event):
+              return [d for l in (r/(name+'.log')).open() if l.startswith('{') and (d:=json.loads(l)).get('event')==event]
+          def exact(d,n):
+              return sum(a==b for a,b in d['npc_pixels'])>=n and d['npc_extra']==0 and d['scanlines']=={'262':1}
+          triple=rows('triple','horizontal_pair')
+          assert len(triple)==168 and all(exact(d,4) for d in triple)
+          if mode=='five':
+              f=rows('five','horizontal_pair');w=rows('wide','horizontal_pair')
+              assert len(f)==60 and all(exact(d,5) for d in f)
+              assert len(w)==216 and sum(exact(d,5) for d in w)>=96 and all(exact(d,4) for d in w)
+              print('Bounded five-mask and triple pixel assertions PASS; universal R1/R2 NOT PASS')
+          else: print('Bounded unified triple pixel assertions PASS; universal R1/R2 NOT PASS')
+          PY
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: renderer-${{ matrix.mode }}-${{ matrix.edge }}
+          path: ${{ runner.temp }}/five/
