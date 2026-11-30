@@ -78,8 +78,10 @@ def generate(edge, extra=False):
             if extra and i == 2:
                 module = None
             body = f' include "{module}"\n' if module else ''
+            if extra and i == 1:
+                body = ' IF PF_LATE_HMOVE\n include "late_hmove_setup.inc"\n ENDIF\n IF PF_PAIR_COPY\n include "pair_copy_find.inc"\n ENDIF\n'
             if extra and i == 2:
-                body = ' include "first_interior.inc"\n'
+                body = ' include "first_interior.inc"\n IF PF_LATE_HMOVE\n include "late_hmove_tail.inc"\n ENDIF\n IF PF_PAIR_COPY\n include "pair_copy_install.inc"\n ENDIF\n'
             data=(upper+body+reject+f' ds PFData{i}+192-*,0\n'
                   +emit(f"MapColumn{i}Lower",values[112:121])
                   +(f' include "cap_pointer.inc"\n' if i==1 else ' include "wall_x.inc"\n')
@@ -169,10 +171,14 @@ def main():
     parser.add_argument("--banked-collision", action="store_true")
     parser.add_argument("--logic-bank2", action="store_true")
     parser.add_argument("--progression", action="store_true")
-    parser.add_argument("--pf-skip-zero-hmove", action="store_true", help="experimental bank-3 HMOVE branch; not an accepted fix")
+    parser.add_argument("--pf-skip-zero-hmove",action="store_true")
+    parser.add_argument("--pf-late-hmove",action="store_true")
+    parser.add_argument("--pf-pair-copy",action="store_true")
     a=parser.parse_args()
-    if a.pf_skip_zero_hmove and not a.progression:
-        parser.error("--pf-skip-zero-hmove requires --progression")
+    if sum((a.pf_pair_copy,a.pf_late_hmove,a.pf_skip_zero_hmove))>1:
+        parser.error("separate experiments")
+    if any((a.pf_pair_copy,a.pf_late_hmove,a.pf_skip_zero_hmove)) and not a.progression:
+        parser.error("renderer experiments require --progression")
     if a.progression and not a.logic_bank2:
         parser.error("--progression requires --logic-bank2")
     if a.logic_bank2 and a.banked_collision:
@@ -219,7 +225,7 @@ def main():
     assert len(service)==4096
     if a.progression:
         subprocess.run([a.dasm, "game.asm", "-DLOGIC_BANK2=1", "-DLOGIC_MAP=0",
-                        "-DPROGRESSION=1", "-DROOM_VIDEO=1", "-DLOGIC=0", f"-DPF_SKIP_ZERO_HMOVE={int(a.pf_skip_zero_hmove)}",
+                        "-DPROGRESSION=1", "-DROOM_VIDEO=1", "-DLOGIC=0", f"-DPF_SKIP_ZERO_HMOVE={int(a.pf_skip_zero_hmove)}",f"-DPF_LATE_HMOVE={int(a.pf_late_hmove)}",f"-DPF_PAIR_COPY={int(a.pf_pair_copy)}",
                         f"-DR2_EVENT={a.event}", "-DCAP_KERNEL=0", f"-DBLINK_ON={a.blink}",
                         f"-DTOP_DOOR={int(a.edge=='top')}", "-f3", "-oroom-video.bank",
                         "-sroom-video.sym", "-lroom-video.lst"], cwd=HERE, check=True)

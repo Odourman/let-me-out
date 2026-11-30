@@ -30,8 +30,19 @@ jobs:
             cp room-video.lst "$RUNNER_TEMP/lmo-build/variant/$edge-room-video.lst"
             cp room-video.sym "$RUNNER_TEMP/lmo-build/variant/$edge-room-video.sym"
           done
+          for mode in late3 pair; do
+            mkdir -p "$RUNNER_TEMP/lmo-build/$mode"
+            flag=--pf-late-hmove
+            if [ "$mode" = pair ]; then flag=--pf-pair-copy; fi
+            for edge in top bottom; do
+              python3 build.py --dasm /usr/bin/dasm --edge "$edge" --blink 8 --logic-bank2 --progression "$flag"
+              cp "let-me-out-v02-brown-door-$edge.bin" "$RUNNER_TEMP/lmo-build/$mode/"
+              cp room-video.lst "$RUNNER_TEMP/lmo-build/$mode/$edge-room-video.lst"
+              cp room-video.sym "$RUNNER_TEMP/lmo-build/$mode/$edge-room-video.sym"
+            done
+          done
           cd "$RUNNER_TEMP/lmo-build"
-          sha256sum baseline/*.bin variant/*.bin | tee SHA256SUMS
+          sha256sum baseline/*.bin variant/*.bin late3/*.bin pair/*.bin | tee SHA256SUMS
       - uses: actions/upload-artifact@v4
         if: always()
         with:

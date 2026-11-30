@@ -2,6 +2,12 @@
  IFNCONST PF_SKIP_ZERO_HMOVE
 PF_SKIP_ZERO_HMOVE=0
  ENDIF
+ IFNCONST PF_LATE_HMOVE
+PF_LATE_HMOVE=0
+ ENDIF
+ IFNCONST PF_PAIR_COPY
+PF_PAIR_COPY=0
+ ENDIF
 VSYNC=$00
 VBLANK=$01
 WSYNC=$02
@@ -22,6 +28,7 @@ ENAM0=$1d
 ENAM1=$1e
 HMP0=$20
 HMP1=$21
+HMM0=$22
 RESP1=$11
 HMOVE=$2a
 HMCLR=$2b
@@ -365,7 +372,12 @@ RoomSprites:
 UsualRoomTail:
  jmp RoomTail
  IF CAP_KERNEL = 0
+ IF ROOM_VIDEO && PF_LATE_HMOVE
+ ; The CAP wall-bridge encoder is unreachable in the ordinary room kernel.
+EncodeNearLeft = RejectNearLeft
+ ELSE
  include "left_encode.inc"
+ ENDIF
 RejectNearLeftHere = RejectNearLeft
  ENDIF
  IF ROOM_VIDEO = 0 || TOP_DOOR
@@ -414,10 +426,22 @@ RoomTail:
 RoomQueueCheck:
  cpy NextQueueY
  bne NextRoom
+ IF ROOM_VIDEO && PF_PAIR_COPY
+ lda QueueColor,x
+ and #1
+ sta NUSIZ1
+ ENDIF
  ; The dedicated RESP1 line holds PF/P0 until the first glyph line.
  ; AllowedSetup excludes the actual playfield transitions.
  lda QueueX,x
  beq BridgePreSync
+ IF ROOM_VIDEO && PF_LATE_HMOVE
+ cmp #75
+ bcc NpcPreSync
+ cmp #82
+ bcs NpcPreSync
+ jmp LateSetup
+ ENDIF
 NpcPreSync:
  sta WSYNC
 NpcSetupFirst:
@@ -436,9 +460,7 @@ NpcSetupSync:
  sta WSYNC
 GlyphStart:
  IF ROOM_VIDEO && PF_SKIP_ZERO_HMOVE
- ; ASL left Z set iff the fine-motion register value is zero.
- ; STA RESP1/WSYNC preserve flags. Taken BEQ costs the same 3 cycles
- ; as the omitted HMOVE. Nonzero path costs +2; measure its deadlines.
+ ; ASL leaves Z set iff the fine-motion register value is zero.
  beq GlyphBody
  ENDIF
  sta HMOVE
@@ -468,6 +490,9 @@ GlyphP1:
  inx
  lda QueueY,x
  sta NextQueueY
+ IF ROOM_VIDEO && PF_LATE_HMOVE
+ sta HMCLR
+ ENDIF
  iny
  beq RoomEnd
  jmp NextRoom
@@ -827,6 +852,9 @@ SetShape:
  inc SortI
  jmp PlanNext
 EndPlan:
+ IF ROOM_VIDEO && PF_PAIR_COPY
+ jsr PlanNearCopy
+ ENDIF
  jsr BridgeFloorKey
  IF ROOM_VIDEO = 0
  jsr PlanSmallOverlap
@@ -1041,7 +1069,11 @@ StartBank:
  jmp StartBank
  ENDIF
  IF LOGIC = 0
+ IF ROOM_VIDEO && PF_PAIR_COPY
+ include "pair_copy.inc"
+ ELSE
  include "wall_bridge.inc"
+ ENDIF
  ENDIF
  IF * > $fff6
  ERR
