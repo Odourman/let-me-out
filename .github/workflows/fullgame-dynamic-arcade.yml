@@ -58,7 +58,7 @@ jobs:
           run five python3 probe_five_v.py "$rom" "$r/five" "$EDGE"
           run triple python3 probe_unified_triple_v.py "$rom" "$r/triple" "$EDGE"
           run coverage python3 probe_general_v.py "$rom" "$r/coverage" "$EDGE" --per-stratum 20
-          run hud python3 probe_arcade_v.py "$rom" "$r/hud" "$EDGE"
+          run hud python3 probe_arcade_v.py "$rom" "$r/hud"
           run play python3 play_arcade_v.py "$rom" "$r/play" "$EDGE"
           run visibility python3 trace_visibility_v.py "$rom" "$r/visibility" --inputs "$r/play.log"
           run stack python3 stack_replay_v.py "$rom" "$r/play.log"
