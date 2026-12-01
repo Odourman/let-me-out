@@ -1,0 +1,34 @@
+name: HEALTH recovery binary preservation
+on:
+  push:
+    branches: [experiment/health1-total-technical-audit-20261201-recovery]
+    paths: ['.github/workflows/health-preserve-rom.yml']
+permissions:
+  contents: read
+jobs:
+  preserve:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          git clone https://github.com/dasm-assembler/dasm.git /tmp/health-dasm
+          git -C /tmp/health-dasm checkout e629d260b92dd8d2b5c2ff11cbbc6265ebb46946
+          make -C /tmp/health-dasm -j2
+      - name: Hash-checked bytes for connector recovery
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd rom/fullgame
+          for edge in top bottom; do
+            HEALTH_DASM=/tmp/health-dasm/bin/dasm python3 build.py --dasm ../../health1/dasm-final --edge "$edge" --blink 8 --logic-bank2 --progression --dynamic-arcade > "/tmp/build-$edge.log" 2>&1
+            python3 - "$edge" <<'PY'
+          import sys,hashlib,base64
+          from pathlib import Path
+          edge=sys.argv[1];b=Path('let-me-out-v02-brown-door-'+edge+'.bin').read_bytes()
+          expected={'top':'38a11144c5dcccc2630e76fe2b6865db8fd570cab9122f3eb4afe4370ea95278','bottom':'56f7c760b342968c26e9b0d2d2b037d06d6e85f193599adfed3a0958bd95691c'}
+          assert len(b)==16384 and hashlib.sha256(b).hexdigest()==expected[edge]
+          print('PRESERVED_ROM_SHA256',edge,expected[edge])
+          print('PRESERVED_ROM_BASE64',edge,base64.b64encode(b).decode())
+          PY
+          done
