@@ -59,7 +59,9 @@ jobs:
               b=(r/n).read_bytes();assert len(b)==16384 and hashlib.sha256(b).hexdigest()==h
               print(e,n,len(b),h)
           PY
-          python3 rom_inventory.py "$r" --details > "$r/ROM_INVENTORY.json"
+          mkdir -p "$r/inventory"
+          cp "$r/candidate.bin" "$r/"*.lst "$r/"*.sym "$r/inventory/"
+          python3 rom_inventory.py "$r/inventory" --details > "$r/ROM_INVENTORY.json"
       - name: Actual emulator, CPU and adversarial checks
         run: |
           python3 health1/recover_checks.py "$EDGE" "$RUNNER_TEMP/health-$EDGE"
