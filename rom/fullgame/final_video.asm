@@ -1,4 +1,7 @@
  processor 6502
+ IFNCONST POLISH
+POLISH=0
+ ENDIF
  IFNCONST FINAL_ARCADE
 FINAL_ARCADE=0
  ENDIF
@@ -63,6 +66,15 @@ Frame:
  lda #0
  sta FrameClock
 ClockOK:
+ IF POLISH
+ lda CapStart
+ bmi PolishMenuSwitch
+ lda Lives
+ bne PolishPlay
+PolishMenuSwitch:
+ jmp $ffb5
+PolishPlay:
+ ENDIF
  lda #0
  sta NUSIZ0
  sta NUSIZ1
@@ -140,6 +152,14 @@ NoFirst:
  txa
  and #1
  tax
+ IF POLISH
+ lda #1
+ cpx #0
+ beq TileIndexReady
+ lda #23
+TileIndexReady:
+ sta RoomPFBase
+ ELSE
  lda PF1Lo,x
  sta PF1Ptr
  lda PF1Hi,x
@@ -148,6 +168,7 @@ NoFirst:
  sta PF2Ptr
  lda PF2Hi,x
  sta PF2Ptr+1
+ ENDIF
  lda #$ff
  ldx Unlocked
  beq DoorMaskReady
@@ -166,7 +187,7 @@ WaitBlank:
  bne WaitBlank
  sta WSYNC
  sta VBLANK
- IF FINAL_ARCADE
+ IF FINAL_ARCADE && POLISH=0
  lda CapStart
  bmi ShowMenu
  lda Lives
@@ -176,6 +197,11 @@ ShowMenu:
 MenuDoneCheck:
  ENDIF
  ldy #0
+ IF POLISH
+ lda RoomNumber
+ and #1
+ tax
+ ENDIF
  ; eight top border scanlines, followed by 160 interior and eight bottom.
 TopBorder:
  sta WSYNC
@@ -183,11 +209,22 @@ TopBorder:
  sta PF0
  lda #$ff
  sta PF1
+ IF POLISH
+ cpx #0
+ bne TopSolid
+ lda DoorRows,y
+ and DoorMask
+ jmp TopPFReady
+TopSolid:
+ lda #$ff
+TopPFReady:
+ ELSE
  IF TOP_DOOR
  lda DoorRows,y
  and DoorMask
  ELSE
  lda #$ff
+ ENDIF
  ENDIF
  sta PF2
  lda (P0Ptr),y
@@ -196,8 +233,16 @@ TopBorder:
  cpy #8
  bne TopBorder
  ; First interior line changes PF0. The leftmost PF1 bit is zero.
+ IF POLISH
+ ldx RoomPFBase
+ lda PF2Compact,x
+ sta P0Setup
+ lda PF1Compact,x
+ tax
+ ELSE
  lda (PF1Ptr),y
  tax
+ ENDIF
  lda #0
  cpy BLine
  bne FirstLineSync
@@ -212,14 +257,30 @@ FirstLineSync:
  sta GRP0
  lda (P1Ptr),y
  sta GRP1
+ IF POLISH
+ lda P0Setup
+ ELSE
  lda (PF2Ptr),y
+ ENDIF
  sta PF2
  iny
  jmp NextInterior
 
 PrepareLine:
+ IF POLISH
+ tya
+ and #7
+ bne PlainLine
+ inc RoomPFBase
+ ldx RoomPFBase
+ lda PF1Compact,x
+ sta P0Setup
+ lda PF2Compact,x
+ tax
+ ELSE
  lda (PF1Ptr),y
  tax
+ ENDIF
  lda #0
  cpy BLine
  bne SyncLine
@@ -231,13 +292,44 @@ SyncLine:
  sta GRP0
  lda (P1Ptr),y
  sta GRP1
+ IF POLISH
+ lda P0Setup
+ sta PF1
+ stx PF2
+ ELSE
  stx PF1
  lda (PF2Ptr),y
  sta PF2
+ ENDIF
  iny
+ IF POLISH
+ jmp NextInterior
+PlainLine:
+ lda #0
+ cpy BLine
+ bne PlainSync
+ lda #2
+PlainSync:
+ sta WSYNC
+ sta ENAM0
+ lda (P0Ptr),y
+ sta GRP0
+ lda (P1Ptr),y
+ sta GRP1
+ iny
+ ENDIF
 NextInterior:
  cpy #168
+ IF POLISH
+ bne InteriorNotBottom
+ lda RoomNumber
+ and #1
+ tax
+ jmp BottomBorder
+InteriorNotBottom:
+ ELSE
  beq BottomBorder
+ ENDIF
  cpy NextSetup
  beq SetupPre
  jmp PrepareLine
@@ -326,11 +418,22 @@ BottomBorder:
  sta PF0
  lda #$ff
  sta PF1
+ IF POLISH
+ cpx #0
+ beq BottomSolid
+ lda DoorRows-168,y
+ and DoorMask
+ jmp BottomPFReady
+BottomSolid:
+ lda #$ff
+BottomPFReady:
+ ELSE
  IF TOP_DOOR
  lda #$ff
  ELSE
  lda DoorRows-168,y
  and DoorMask
+ ENDIF
  ENDIF
  sta PF2
  lda (P0Ptr),y
@@ -433,7 +536,7 @@ PrepareEvent0:
  rts
 
  include "final_data.inc"
- IF FINAL_ARCADE
+ IF FINAL_ARCADE && POLISH=0
  include "final_menu.inc"
  ENDIF
  IF * > $ff76
@@ -466,5 +569,9 @@ FinalPlanCall:
  rts
  ORG $ffb4
  rts
+ IF POLISH
+ ORG $ffb5
+ sta $fff7
+ ENDIF
  ORG $fffa
  word Reset,Reset,Reset

@@ -20,12 +20,20 @@ PlanMeasureNext:
  sta Candidates+5
  ldx FrameClock
  lda PriorityTable,x
+ IF POLISH
+ and #7
+ ENDIF
  sta Priority
  lda KeyState
  cmp #1
  bne ReservePriority
+ IF POLISH
+ lda PriorityTable,x
+ bpl ReservePriority
+ ELSE
  lda BlinkTable,x
  beq ReservePriority
+ ENDIF
  ldy KeyY
  lda SetupTable,y
  sta Candidates+5
@@ -116,13 +124,27 @@ SortSkip:
  sta QueueColor,y
  lda Life,x
  bmi SortLive
+ IF POLISH
+ cmp #13
+ bcc SortDeathLate
+ lda #10
+ bne SortShape
+SortDeathLate:
+ ENDIF
  lda #4
  bne SortShape
 SortLive:
  lda NDir,x
  lsr
  lsr
+ IF POLISH
+ and #7
+ cmp #4
+ bcc SortShape
+ adc #1
+ ELSE
  and #3
+ ENDIF
  bpl SortShape
 SortKey:
  lda KeyY

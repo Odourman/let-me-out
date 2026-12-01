@@ -2,6 +2,9 @@
 AssistPlan:
  ldx FrameClock
  lda PriorityTable,x
+ IF POLISH
+ and #7
+ ENDIF
  clc
  adc #2
  cmp #5
@@ -51,7 +54,15 @@ AssistLower:
  lda NDir,x
  lsr
  lsr
+ IF POLISH
+ and #7
+ cmp #4
+ bcc .GaitReady
+ adc #1
+.GaitReady:
+ ELSE
  and #3
+ ENDIF
  tay
  lda ShapeLo,y
  sec
@@ -102,7 +113,15 @@ AssistUpperInstall:
  lda NDir,x
  lsr
  lsr
+ IF POLISH
+ and #7
+ cmp #4
+ bcc .GaitReadyUpper
+ adc #1
+.GaitReadyUpper:
+ ELSE
  and #3
+ ENDIF
  tay
  lda ShapeLo,y
  sec

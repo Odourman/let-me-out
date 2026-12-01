@@ -1,4 +1,7 @@
  processor 6502
+ IFNCONST POLISH
+POLISH=0
+ ENDIF
  IFNCONST FINAL_OVERSCAN
 FINAL_OVERSCAN=0
  ENDIF
@@ -191,6 +194,11 @@ HPairX=$f3
 HPairY=$ed
 AudioTicks=$df
 Blocked=$e0     ; five retry flags, persistent across NPC update slots
+ IF POLISH
+Best0=QueueLo+6
+Best1=QueueHi+6
+Best2=QueueColor+6
+ ENDIF
  IF ARCADE
 ScoreBCD0=$e0
 ScoreBCD1=$e1
@@ -239,7 +247,11 @@ AUDV0=$19
  ORG $f000
  include "logic.asm"
  IF R2_EVENT
+ IF POLISH && BOOT_ONLY
+ include "polish_menu.inc"
+ ELSE
  include "predecoded_kernel.inc"
+ ENDIF
  ENDIF
  IF LOGIC_MAP
  IF PROGRESSION
@@ -1230,7 +1242,12 @@ StartBank:
  ELSE
  jmp StartBank
  ENDIF
- IF LOGIC && BOOT_ONLY
+ IF LOGIC && BOOT_ONLY && POLISH
+ ORG $ffb5
+ sta $fff7
+ jmp PolishMenu
+ ENDIF
+ IF LOGIC && BOOT_ONLY && POLISH=0
  ORG $ffb0
  sta $fff7
  jmp UnifiedSchedule

@@ -201,7 +201,13 @@ LogicUpdate = $f07c
  IF ARCADE
  include "arcade_hud_setup.inc"
  ENDIF
+ IF POLISH
+ include "arcade_hud_rows012.inc"
+ include "arcade_hud_lives.inc"
+ include "arcade_hud_rows34.inc"
+ ELSE
  include "unified_schedule.inc"
+ ENDIF
  ORG BOOT_SPAWN_ORG
  include "boot_spawns.inc"
  ELSE
@@ -305,6 +311,9 @@ VolumeReady:
  jsr MoveNPC
  jsr Touch
 SkipUpdate:
+ IF POLISH
+ jsr PolishBest
+ ENDIF
  IF PROGRESSION && LOGIC_MAP
  ldx RoomNumber
  IF FINAL_GAME
@@ -379,13 +388,29 @@ MoveY:
  ldx Tmp
  lda Dy,x
  beq StepShot
+ IF POLISH
+ bmi PolishMoveUp
+ lda RoomNumber
+ and #1
+ beq PolishOrdinaryY
+ bne PolishDoorY
+PolishMoveUp:
+ lda RoomNumber
+ and #1
+ bne PolishOrdinaryY
+PolishDoorY:
+ ELSE
  IF TOP_DOOR
  bpl MoveOrdinaryY
  ELSE
  bmi MoveOrdinaryY
  ENDIF
+ ENDIF
  jsr VerticalDoor
  bcs DoneGameplay
+ IF POLISH
+PolishOrdinaryY:
+ ENDIF
  ldx Tmp
  lda Dy,x
 MoveOrdinaryY:
@@ -428,6 +453,20 @@ VerticalDoor:
  bcc OrdinaryDoorWall
  cmp #89
  bcs OrdinaryDoorWall
+ IF POLISH
+ lda RoomNumber
+ and #1
+ bne PolishBottomCheck
+ lda PY
+ cmp #9
+ bcs OrdinaryDoorWall
+ bcc PolishDoorCheckDone
+PolishBottomCheck:
+ lda PY
+ cmp #159
+ bcc OrdinaryDoorWall
+PolishDoorCheckDone:
+ ELSE
  lda PY
  IF TOP_DOOR
  cmp #9
@@ -435,6 +474,7 @@ VerticalDoor:
  ELSE
  cmp #159
  bcc OrdinaryDoorWall
+ ENDIF
  ENDIF
  lda KeyState
  cmp #2
@@ -449,6 +489,20 @@ VerticalDoor:
  sec
  rts
 CrossDoor:
+ IF POLISH
+ lda RoomNumber
+ and #1
+ bne PolishCrossBottom
+ dec PY
+ bne DoorHandled
+ beq PolishCrossDone
+PolishCrossBottom:
+ inc PY
+ lda PY
+ cmp #168
+ bcc DoorHandled
+PolishCrossDone:
+ ELSE
  IF TOP_DOOR
  dec PY
  bne DoorHandled
@@ -457,6 +511,7 @@ CrossDoor:
  lda PY
  cmp #168
  bcc DoorHandled
+ ENDIF
  ENDIF
  inc RoomDone
  IF ARCADE
@@ -556,7 +611,11 @@ TargetLoop:
  sbc NY,x
  cmp #9
  bcs NextTarget
+ IF POLISH
+ lda #24
+ ELSE
  lda #8
+ ENDIF
  sta Life,x
  lda #0
  sta Shot
@@ -617,6 +676,9 @@ DeathNext:
 ; One actor budget per update. Patrol and hunt use the same four cardinal
 ; steps and the same full-box wall and inter-actor collision.
 MoveNPC:
+ IF POLISH
+ jmp UpdateNpc
+ ELSE
  lda FrameClock
  and #1
  beq UpdateNpc
@@ -632,6 +694,7 @@ MoveNPC:
 NpcBudgetDone:
  ENDIF
  rts
+ ENDIF
 UpdateNpc:
  ldx Quota
  stx Actor
@@ -724,7 +787,12 @@ NpcOverlapNext:
  lda TY
  sta NY,x
  lda NDir,x
+ IF POLISH
+ eor #$10
+ and #$1c
+ ELSE
  and #$0c
+ ENDIF
  ora TryDir
  sta NDir,x
  IF ARCADE=0
@@ -742,7 +810,11 @@ TryAnother:
  bne TryMove
  ldx Actor
  lda NDir,x
+ IF POLISH
+ and #$1c
+ ELSE
  and #$0c
+ ENDIF
  ora TryDir
  IF ARCADE
  ora #$80

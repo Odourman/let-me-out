@@ -19,6 +19,9 @@ HealthHitColumn:
 HealthColumnOpen:
  clc
  rts
+ IF POLISH
+ include "polish_best.inc"
+ ENDIF
  IF * > $fb00
  ERR
  ENDIF
