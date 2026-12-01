@@ -1,0 +1,64 @@
+name: Arcade Polish P9 native regression
+on:
+  push:
+    branches: [rom-dev/final-gameplay-arcade-polish]
+    paths:
+      - '.github/workflows/arcade-polish.yml'
+      - 'rom/fullgame/**'
+      - 'design/FINAL_POLISH_MAP_EDGES_V1.json'
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y dasm python3-pil libsdl2-2.0-0 libgl1
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl --fail --location --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+      - name: Native reproducibility and directed emulator evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd rom/fullgame
+          r="$RUNNER_TEMP/polish"
+          mkdir -p "$r"
+          python3 build_finish.py --edge top --dasm /usr/bin/dasm --out "$r/v11-top" >"$r/v11-top.log" 2>&1
+          echo "fd8a1fc4c6b963dda13df6207a1e6ad3aff41c9bc94d4a04a8a97bfb9a611bfe  $r/v11-top/let-me-out.bin" | sha256sum -c
+          python3 build_finish.py --edge bottom --dasm /usr/bin/dasm --out "$r/v11-bottom" >"$r/v11-bottom.log" 2>&1
+          echo "cd22a79e8b3b24a22fbabc1e927ac8d1cfab4c4f54c2e00c9ab8c8709f8ff44d  $r/v11-bottom/let-me-out.bin" | sha256sum -c
+          python3 build_finish.py --polish --dasm /usr/bin/dasm --out "$r/p9" >"$r/build.log" 2>&1
+          rom="$r/p9/let-me-out.bin"
+          cmp "$rom" results/arcade-polish-p9/let-me-out.bin
+          echo "4f45c53e3815fa0ebd5ee993e504b557d8b26c93290d1cdba14566324fdf3dba  $rom" | sha256sum -c
+          python3 rom_inventory.py "$r/p9" --details >"$r/inventory.json"
+          python3 probe_polish.py "$rom" "$r/coverage" top --per-stratum 20 >"$r/coverage.log" 2>&1
+          python3 probe_polish_keys_all.py "$rom" "$r/keys" >"$r/keys.log" 2>&1
+          python3 probe_polish_rules.py "$rom" "$r/rules" >"$r/rules.log" 2>&1
+          python3 prove_boot.py "$rom" "$r/boot" >"$r/boot.log" 2>&1
+          python3 probe_finish_lifecycle.py "$rom" "$r/lifecycle" >"$r/lifecycle.log" 2>&1
+          python3 - "$r" <<'PY'
+          import json,sys
+          from pathlib import Path
+          r=Path(sys.argv[1])
+          def rows(name,event):
+              return [d for l in (r/(name+'.log')).open() if l.startswith('{') and (d:=json.loads(l)).get('event')==event]
+          c=rows('coverage','coverage')
+          assert len(c)==240 and sum(a==b for d in c for a,b in d['npc_pixels'])==610
+          assert all(d['scanlines']=={'262':1} and d['pf_missing']==d['pf_extra']==d['player_missing']==d['player_extra']==0 and all(a==0 or a==b for a,b in d['npc_pixels']) for d in c)
+          k=rows('keys','key_all')
+          assert len(k)==80 and all(d['scanlines']=={'262':1} and d['key_visible']==d['key_expected'] and d['shot_visible']==d['shot_expected'] and d['player_missing']==0 for d in k)
+          assert len(rows('rules','door'))==4 and all(d['aperture']==256 and d['wrong_edge_blocked'] and d['physical_exit'] for d in rows('rules','door'))
+          assert len(rows('boot','boot'))==4
+          print('P9 directed reproduction PASS, bounded only; no universal R1/R2 or global cycle proof')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: arcade-polish-p9-evidence
+          path: ${{ runner.temp }}/polish/
