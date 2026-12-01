@@ -37,7 +37,15 @@ Officiellt Drive-arkiv dynamic:52284790byte/9569poster, CRC utan fel, själv omh
 
 Main-status börjar fortfarande med general/ad85 trots den senare dynamic-leveransen. Daterade branchdokument är inte aktuell auktoritet. Senare användarbeslut om fem/randomformer/-30/brun negativ dörr/gul blinknyckel gäller inom sina områden. Ursprunglig spelare/skott är8-riktad;4riktningar avser NPC. Inga kreativa ändringar gjorda.
 
-Arbetsmiljön kopplades bort under paketeringen innan lokal commit9aabfff eller råarkivet hann publiceras. De ursprungliga råfilerna är därför inte tillgängliga från den lokala leveransen. Recoverygrenen återskapar koden; CI kontrollerar uttryckligen de redan uppmätta ROM-hasharna och återskapar native råbevis. Se workflow, dess faktiska status och artefakterna; ett planerat recoveryjobb är inte ett resultat.
+Arbetsmiljön kopplades bort under paketeringen innan lokal commit9aabfff eller råarkivet hann publiceras. De ursprungliga råfilerna är därför inte tillgängliga från den lokala leveransen. Recoverygrenen återskapar koden; CI kontrollerar uttryckligen de redan uppmätta ROM-hasharna och återskapar native råbevis. Återställningskörning 46618096444 är nu faktiskt avslutad: 2/2 matrixjobb SUCCESS. Native bas/kandidat-hashar, 60 femmaskfall/kant, 168 trippelfall/kant, 480 matched coveragefall, 14 HUD-fixturer, åtta bankstarter, båda naturliga A–D-rutter, baseline/kandidat-stack, CPU-exhaustion och båda längre negativa stressvittnena är omkörda. TOP A/A/A/B är också omkörd. SUCCESS betyder att de avgränsade Health-assertionerna, inklusive förväntade FAIL-vittnen, fungerar; det betyder fortfarande LONG_STRESS_FAIL för spelet.
 
 ## Rekommendation
 Granska isolerade optimeringar som integrationskandidater. Behåll fullgame/raster-FAIL öppna. Stäng VBLANK-plannerbudget och overscan/InitRoom/RNG-rejection på sparade stressvittnen, därefter full Stella/RAM/PCM och global bankad stack/liveness. MAIN beslutar integration; ingen merge, release eller oberoende självverifiering.
+
+## Fryst publicerad leverans
+
+Assembler/source commit: 37cb8dcdef9e1a6af9549753abae711437be6991. CI-harnessfix: beba46ea33518bcaa661f8574fa92a648ad458c2; endast inventory valde tidigare fel .bin när bas och kandidat fanns tillsammans. Första körningen46617819494 behålls som negativ verktygsevidens. Den korrekta körningen är https://github.com/Odourman/let-me-out/actions/runs/46618096444 .
+
+ROM-bytena har återskapats i separat native bygge46618319203, hashkontrollerats, sparats i Git och återlästs byteidentiskt via anslutningen. De finns permanent under health1/rom/. Sammanfattningar och artefaktmanifest finns i CI_VERIFIED_SUMMARY.json. Nya råarkiv: TOP16682832byte SHA256 c12305e26c34bc373d3ea889c2765f4ebf26db01d6e2b121fc010d03b897ebe6; BOTTOM12242441byte SHA256 37f303407489654f4c91232009b7c137192c0273e9090080d76fd3f191d23e73. GitHub-artefakterna lagras till2027-03-01. Källor, ROM och denna sammanfattning är permanent Git-historik.
+
+Driveuppladdning av råarkiv/rapporter blockerades av primärmiljöns bortkoppling. Den skapade nya Drive-mappen är inte en full leverans; använd GitHub-källorna och Actions-artefakterna. En ny körmiljö behövs för eventuell senare byteuppladdning till Drive. Ingen automatisk fortsatt bakgrundskörning eller produktionsintegration pågår.

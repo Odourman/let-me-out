@@ -1,0 +1,194 @@
+{
+  "source_commit": "37cb8dcdef9e1a6af9549753abae711437be6991",
+  "ci_commit": "beba46ea33518bcaa661f8574fa92a648ad458c2",
+  "run_id": 46618096444,
+  "top": {
+    "edge": "top",
+    "rom_sha256": "38a11144c5dcccc2630e76fe2b6865db8fd570cab9122f3eb4afe4370ea95278",
+    "baseline_raster": {
+      "262": 321,
+      "263": 16
+    },
+    "candidate_raster": {
+      "262": 337
+    },
+    "five": 60,
+    "triple": 168,
+    "coverage": {
+      "cases": 240,
+      "full_masks": 442,
+      "extra_white": 1913,
+      "extra_yellow": 266,
+      "missing_pf": 2431
+    },
+    "hud": 7,
+    "room_exit_scores": [
+      195,
+      375,
+      555,
+      735
+    ],
+    "boots": 4,
+    "stack": {
+      "event": "stack_replay_end",
+      "unix_ns": 1796117929882273500,
+      "frames": 1155,
+      "min_instruction_sp": 249,
+      "max_observed_bytes": 6,
+      "next_unhit_threshold": 247
+    },
+    "baseline_stack": {
+      "event": "stack_replay_end",
+      "unix_ns": 1796117950253971200,
+      "frames": 1155,
+      "min_instruction_sp": 247,
+      "max_observed_bytes": 8,
+      "next_unhit_threshold": 245
+    },
+    "stress": {
+      "event": "stress_summary",
+      "unix_ns": 1796118020041637400,
+      "completed": 4124,
+      "intended": 10000,
+      "hist": {
+        "262": 4100,
+        "263": 1
+      },
+      "bad": [
+        [
+          4124,
+          263
+        ]
+      ],
+      "active": 4101,
+      "resets": 2
+    },
+    "parity": {
+      "AA_frames_equal": 337,
+      "AB_semantic_equal": 337,
+      "AB_changed_images": [
+        308,
+        309,
+        310,
+        311,
+        312,
+        313,
+        314,
+        315,
+        316,
+        317,
+        318,
+        319,
+        320,
+        321,
+        322,
+        323
+      ]
+    },
+    "disposition": "HEALTH_PARTIAL / MEASURED_BOUNDED_IMPROVEMENT / LONG_STRESS_FAIL / EXPERIMENT_ONLY / NO_PROMOTION / INDEPENDENT_VERIFICATION_NOT_RUN"
+  },
+  "bottom": {
+    "edge": "bottom",
+    "rom_sha256": "56f7c760b342968c26e9b0d2d2b037d06d6e85f193599adfed3a0958bd95691c",
+    "baseline_raster": {
+      "262": 321,
+      "263": 16
+    },
+    "candidate_raster": {
+      "262": 337
+    },
+    "five": 60,
+    "triple": 168,
+    "coverage": {
+      "cases": 240,
+      "full_masks": 448,
+      "extra_white": 1897,
+      "extra_yellow": 263,
+      "missing_pf": 2415
+    },
+    "hud": 7,
+    "room_exit_scores": [
+      195,
+      375,
+      555,
+      735
+    ],
+    "boots": 4,
+    "stack": {
+      "event": "stack_replay_end",
+      "unix_ns": 1796117929269440000,
+      "frames": 906,
+      "min_instruction_sp": 249,
+      "max_observed_bytes": 6,
+      "next_unhit_threshold": 247
+    },
+    "baseline_stack": {
+      "event": "stack_replay_end",
+      "unix_ns": 1796117950279468500,
+      "frames": 906,
+      "min_instruction_sp": 247,
+      "max_observed_bytes": 8,
+      "next_unhit_threshold": 245
+    },
+    "stress": {
+      "event": "stress_summary",
+      "unix_ns": 1796117988321839400,
+      "completed": 1751,
+      "intended": 10000,
+      "hist": {
+        "262": 1727,
+        "263": 1
+      },
+      "bad": [
+        [
+          1751,
+          263
+        ]
+      ],
+      "active": 1728,
+      "resets": 0
+    },
+    "disposition": "HEALTH_PARTIAL / MEASURED_BOUNDED_IMPROVEMENT / LONG_STRESS_FAIL / EXPERIMENT_ONLY / NO_PROMOTION / INDEPENDENT_VERIFICATION_NOT_RUN"
+  },
+  "artifacts": [
+    {
+      "id": 15471632660,
+      "name": "health-recovered-top",
+      "size_in_bytes": 16682832,
+      "url": "https://api.github.com/repos/Odourman/let-me-out/actions/artifacts/15471632660",
+      "archive_download_url": "https://api.github.com/repos/Odourman/let-me-out/actions/artifacts/15471632660/zip",
+      "expired": false,
+      "created_at": "2026-12-01T09:41:17Z",
+      "expires_at": "2027-03-01T09:36:03Z",
+      "updated_at": "2026-12-01T09:41:17Z",
+      "digest": "sha256:c12305e26c34bc373d3ea889c2765f4ebf26db01d6e2b121fc010d03b897ebe6",
+      "workflow_run": {
+        "id": 46618096444,
+        "repository_id": 1458894869,
+        "head_repository_id": 1458894869,
+        "head_branch": "experiment/health1-total-technical-audit-20261201-recovery",
+        "head_sha": "beba46ea33518bcaa661f8574fa92a648ad458c2"
+      }
+    },
+    {
+      "id": 15471383604,
+      "name": "health-recovered-bottom",
+      "size_in_bytes": 12242441,
+      "url": "https://api.github.com/repos/Odourman/let-me-out/actions/artifacts/15471383604",
+      "archive_download_url": "https://api.github.com/repos/Odourman/let-me-out/actions/artifacts/15471383604/zip",
+      "expired": false,
+      "created_at": "2026-12-01T09:40:14Z",
+      "expires_at": "2027-03-01T09:36:03Z",
+      "updated_at": "2026-12-01T09:40:14Z",
+      "digest": "sha256:37f303407489654f4c91232009b7c137192c0273e9090080d76fd3f191d23e73",
+      "workflow_run": {
+        "id": 46618096444,
+        "repository_id": 1458894869,
+        "head_repository_id": 1458894869,
+        "head_branch": "experiment/health1-total-technical-audit-20261201-recovery",
+        "head_sha": "beba46ea33518bcaa661f8574fa92a648ad458c2"
+      }
+    }
+  ],
+  "classification": "HEALTH_OBSERVED; EXPERIMENT_ONLY; NO_PROMOTION; FULL_GAME_STRESS_FAIL; INDEPENDENT_VERIFICATION_NOT_RUN"
+}

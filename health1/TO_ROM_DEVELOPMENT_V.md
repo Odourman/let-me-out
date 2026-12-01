@@ -15,3 +15,5 @@ STOP: långstress fortfarande FAIL, TOP4124 (sen VBLANK), BOTTOM1751 (overscan I
 MAIN måste besluta integration. Inga masker, logiska XY, antal, AI, poäng, RNG-dragsekvens, paletter, flicker, mapper eller PAL får ändras. Ingen merge/release/egen Verification. Granska aktuell ROM DEVELOPMENT-HEAD före portning; HEALTH skriver inte den grenen.
 
 Kör recoveryworkflowens native bygg/hash/assertions/prober; därefter självständigt full Stella/PCM/all-path stack. Full renderer/R2/PF är fortsatt FAIL. Kopiera inga historiska positiva siffror till produkt-PASS.
+
+Källor/verktyg: GitHub och Google Drive. Kontrollera mottagarens åtkomst automatiskt och hämta frysta original via anslutningarna. Faktiskt sourcecommit37cb8dcdef9e1a6af9549753abae711437be6991, verifierad Health-CI46618096444. Dessa överlämningar startar inte mottagarchattar automatiskt.

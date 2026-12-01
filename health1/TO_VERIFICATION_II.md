@@ -11,3 +11,5 @@ Mät HMOVE/HMCLR med riktig Stella och Gopher, start/exit/rejected packets, hela
 Kör extrema same-Y/P0/M0/key/PF, alla bankstarter, reset/död/rumsbyte, negativa oraclekontroller. Basens riktiga263-rader måste underkännas. Återskapa TOP4124 och BOTTOM1751; kandidaten ska FAIL för global stabilitet om de finns kvar. Nuvarande15/480 femmaskcoverage räcker inte för slutprodukt.
 
 Ingen fullgame-PASS, fysisk Atari-PASS, ny flimmerpolicy eller global fysisk omöjlighet har visats. INDEPENDENT_VERIFICATION=NOT_RUN tills en separat auktoriserad granskare faktiskt gör arbetet.
+
+Källor/verktyg: GitHub och Google Drive. Kontrollera mottagarens åtkomst automatiskt och hämta frysta original via anslutningarna. Faktiskt sourcecommit37cb8dcdef9e1a6af9549753abae711437be6991, verifierad Health-CI46618096444. Dessa överlämningar startar inte mottagarchattar automatiskt.
