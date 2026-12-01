@@ -311,9 +311,6 @@ VolumeReady:
  jsr MoveNPC
  jsr Touch
 SkipUpdate:
- IF POLISH
- jsr PolishBest
- ENDIF
  IF PROGRESSION && LOGIC_MAP
  ldx RoomNumber
  IF FINAL_GAME
@@ -529,6 +526,9 @@ Survivors:
 NextSurvivor:
  dex
  bpl Survivors
+ IF POLISH
+ jsr PolishBest
+ ENDIF
 DoorHandled:
  sec
  rts
@@ -560,6 +560,9 @@ KeyPickup:
  jsr ArcadeSound
  lda #50
  jsr AddScore
+ IF POLISH
+ jsr PolishBest
+ ENDIF
  ELSE
  lda #50
  jsr AddScore

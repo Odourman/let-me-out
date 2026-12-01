@@ -54,10 +54,14 @@ Frame:
  sta WSYNC
  lda #0
  sta VSYNC
+ IF POLISH
+ lda #50
+ ELSE
  IF FINAL_ARCADE
  lda #51
  ELSE
  lda #52
+ ENDIF
  ENDIF
  sta TIM64T
  lda FrameClock

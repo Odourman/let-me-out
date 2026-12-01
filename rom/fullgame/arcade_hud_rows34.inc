@@ -51,10 +51,14 @@ HudRow4:
  sta COLUPF
  lda #1
  sta CTRLPF
+ IF POLISH
+ lda #38
+ ELSE
  IF FINAL_OVERSCAN
  lda #37
  ELSE
  lda #35
+ ENDIF
  ENDIF
  bit PX
  nop

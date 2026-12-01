@@ -1,6 +1,6 @@
 ; Standalone menu kernel in the reclaimed bank-1 R2 area.
 ; All dynamic row bytes are transient; Best0..2 are disjoint queue tails.
-MenuDL1=$b4
+MenuDL1=$91 ; inactive menu only, old NPC coordinates discarded by ResetGame
 MenuDL2=$be
 MenuDR0=$e5
 MenuDR1=$ef

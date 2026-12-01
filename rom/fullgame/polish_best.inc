@@ -11,6 +11,7 @@ PolishBest:
  lda ScoreBCD0
  cmp Best0
  bcc BestDone
+ beq BestDone
 BestStore:
  lda ScoreBCD0
  sta Best0
