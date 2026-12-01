@@ -14,7 +14,7 @@ from pixels import PLAYER,WHITE,YELLOW,colored,expected_mask
 from prove_progression import SHAPES
 from replay import peek
 from door_trial import controller
-p=argparse.ArgumentParser();p.add_argument('rom',type=Path);p.add_argument('out',type=Path);p.add_argument('--inputs',type=Path);p.add_argument('--style',choices=('aggressive','patient','evasive'));p.add_argument('--seed',type=int,default=403);p.add_argument('--frames',type=int,default=720);p.add_argument('--video',action='store_true');a=p.parse_args();assert bool(a.inputs)!=bool(a.style);a.out.mkdir(parents=True,exist_ok=False);out=a.out.resolve()
+p=argparse.ArgumentParser();p.add_argument('rom',type=Path);p.add_argument('out',type=Path);p.add_argument('--inputs',type=Path);p.add_argument('--style',choices=('aggressive','patient','evasive'));p.add_argument('--seed',type=int,default=403);p.add_argument('--frames',type=int,default=720);p.add_argument('--video',action='store_true');p.add_argument('--y-offset',type=int,default=15);a=p.parse_args();assert bool(a.inputs)!=bool(a.style);a.out.mkdir(parents=True,exist_ok=False);out=a.out.resolve()
 record('identity',rom_sha256=hashlib.sha256(a.rom.read_bytes()).hexdigest(),input_sha256=hashlib.sha256(a.inputs.read_bytes()).hexdigest() if a.inputs else None,style=a.style,seed=a.seed)
 rng=random.Random(a.seed);prior=None;index=0;current=[0]*5;longest=[0]*5;totals=[Counter() for _ in range(5)];hist=Counter();invalid=[];segments=[];start=[None]*5;last_room=None;last_lives=None
 video=None
@@ -40,7 +40,7 @@ with Session([str(BIN),'HEADLESS',str(a.rom.resolve())],'continuous-visibility',
    record('bad_raster',frame=index,scanlines=total);return
   img=out/f'{index:04d}.png';s.command(f'SCREENSHOT {img}');rgb=native_picture(img,(int(b[1]),int(b[2])))
   if video:video.stdin.write(bytes(c for px in rgb for c in px))
-  white=colored(rgb,WHITE);yellow=colored(rgb,YELLOW);player=expected_mask(PLAYER,v(0x80),v(0x81)+15);shot={(v(0x85),v(0x86)+15)} if v(0x84) else set();key=expected_mask(KEY,v(0xb0),v(0xb1)+15) if (v(0xaf)&127)==1 and v(0x90)%12<8 else set();death=set().union(*(expected_mask((0,0x42,0x24,0x18,0xa5,0x18,0x24,0x42,0),v(0x91+i),v(0x96+i)+15) for i in range(5) if 0<v(0xa0+i)<255));masks={i:expected_mask(SHAPES[(v(0x9b+i)>>2)&3],v(0x91+i),v(0x96+i)+15) for i in range(5) if v(0xa0+i)==255}
+  white=colored(rgb,WHITE);yellow=colored(rgb,YELLOW);player=expected_mask(PLAYER,v(0x80),v(0x81)+a.y_offset);shot={(v(0x85),v(0x86)+a.y_offset)} if v(0x84) else set();key=expected_mask(KEY,v(0xb0),v(0xb1)+a.y_offset) if (v(0xaf)&127)==1 and v(0x90)%12<8 else set();death=set().union(*(expected_mask((0,0x42,0x24,0x18,0xa5,0x18,0x24,0x42,0),v(0x91+i),v(0x96+i)+a.y_offset) for i in range(5) if 0<v(0xa0+i)<255));masks={i:expected_mask(SHAPES[(v(0x9b+i)>>2)&3],v(0x91+i),v(0x96+i)+a.y_offset) for i in range(5) if v(0xa0+i)==255}
   result=[]
   for i in range(5):
    if i not in masks:endrun(i);continue
@@ -58,6 +58,7 @@ with Session([str(BIN),'HEADLESS',str(a.rom.resolve())],'continuous-visibility',
   record('visibility',frame=index,room=room,lives=lives,npc=result,extra_white=len(white-set().union(*masks.values(),death)),player_missing=len(player-yellow),scanlines=total)
  if a.inputs:
   for line in a.inputs.open():
+   if not line.startswith('{'):continue
    row=json.loads(line)
    if row.get('event')!='tx':continue
    cmd=bytes.fromhex(row['hex']).decode().rstrip('\x04')

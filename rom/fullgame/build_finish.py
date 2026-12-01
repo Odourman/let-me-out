@@ -1,0 +1,79 @@
+"""Native F6 build for a fair vertical-multiplex renderer; legacy builds unchanged."""
+import argparse,subprocess,re,json,hashlib
+from pathlib import Path
+from build import HERE,ROOT,emit,DOOR_ROWS
+from map_bank import load_maps
+p=argparse.ArgumentParser();p.add_argument('--edge',choices=['top','bottom'],required=True);p.add_argument('--dasm',default='/workspace/.g5ar-env01/bin/dasm');p.add_argument('--out',type=Path,required=True);p.add_argument('--late',action='store_true',default=True);p.add_argument("--four-room",action="store_true");a=p.parse_args();a.out=a.out.resolve();a.out.mkdir(parents=True,exist_ok=True)
+# Existing dynamic builder generates the exact shared arcade and map data.
+subprocess.run(['python3','build.py','--dasm',str(a.dasm),'--edge',a.edge,'--blink','8','--logic-bank2','--progression','--dynamic-arcade'],cwd=HERE,check=True)
+# Native layout for the health-optimized simulation. Disable the old unused
+# bank-2 rendering planner, but preserve HUD and all simulation routines.
+flags=['-DHEALTH_FAST_COLLISION=1','-DHEALTH_FAST_CARRIER=1','-DHEALTH_FAST_SPAWN=1','-DFINAL_GAME=1',f'-DFINAL_ARCADE={int(not a.four_room)}']
+# Reuse bank 1's actual HUD/init. Its old scheduler is not called by this renderer.
+# Reassemble with FINAL_GAME and original pinned spawn address.
+boot_labels={parts[0]:parts[1] for l in (HERE/'logic.sym').read_text().splitlines() if len(parts:=l.split())>=2}
+# Allocate additional overscan time without changing the historical builds.
+if not a.four_room:
+ subprocess.run([a.dasm,'game.asm','-DLOGIC_BANK2=1','-DPROGRESSION=1','-DROOM_VIDEO=0','-DLOGIC_MAP=0','-DMAP_COLLISION=0','-DR2_EVENT=14','-DBLINK_ON=8',f'-DTOP_DOOR={int(a.edge=="top")}','-DLOGIC=1','-DDOOR_PLAYER_FIRST=0','-DCAP_KERNEL=0','-DBOOT_ONLY=1','-DFIVE=1','-DGENERAL=1','-DEVENTPLAN=0','-DARCADE=1','-DFLEX=1','-DFINAL_OVERSCAN=1',f'-DBOOT_SPAWN_ORG=${boot_labels["SpawnX"]}','-f3','-ologic.bank','-slogic.sym','-llogic.lst'],cwd=HERE,check=True)
+ram=(HERE/'game.asm').read_text();ram=ram[ram.index('VSYNC=$00'):ram.index(' MAC DrawPF')]
+# Directly select the same address aliases as the arcade build.
+(HERE/'final_ram.inc').write_text(ram)
+rows=list(load_maps(ROOT,HERE).values());shapes=json.loads((ROOT/'design/NPC_REFERENCE_8x9_masks.json').read_text())['sprites']
+pack=lambda row,lo,hi,order:sum(1<<b for b,c in zip(order,row[lo:hi]) if c=='#')
+for group,bank in [(0,'video'),(1,'room-video')]:
+ data=[]
+ # Independent P0 and P1 reset paths with late HMOVE at c74.
+ def pad(c):
+  assert c>=0 and c!=1,c
+  return ([' bit PX'] if c%2 else [])+[' nop']*((c-3*(c%2))//2)
+ delays=[5*q if q<10 else 49 for q in range(11)]
+ for channel in (1,0):
+  prefix='Delay' if channel==1 else 'Delay0_'
+  name='Delay' if channel==1 else 'Delay0'
+  labels=[]
+  for q,d in enumerate(delays):
+   labels.append(f'{prefix}{q}')
+   seq=pad(d)+[f' sta RESP{channel}']+pad(74-(22+d)-3)+[' sta HMOVE',' jmp MotionRow' if channel==1 else ' jmp MotionRow0']
+   data.append(f'{prefix}{q}:\n'+'\n'.join(seq)+'\n')
+  data.append(f'{name}Lo:\n byte '+','.join('<'+v for v in labels)+f'\n{name}Hi:\n byte '+','.join('>'+v for v in labels)+'\n')
+ data.append(emit('DoorRows',DOOR_ROWS))
+ data.append('BlankMask:\n ds 176,0\n')
+ for label,mask in [('PlayerMask',[0x3c,0x7e,0x18,0x7e,0x1e,0x3c,0x18,0x24,0x42]),*[(f'Mask{i}',[int(x,2) for x in shapes[k]]) for i,k in enumerate(['large_male','large_female','small_male','small_female'])],('DeathMask',[0,0x42,0x24,0x18,0xa5,0x18,0x24,0x42,0]),('KeyMask',[0,0x70,0x50,0x7e,0x24,0x04,0,0,0])]:
+  data.extend([emit(label,mask),' ds 176,0\n'])
+ for k in range(2):
+  for n,lo,hi,order in [(1,4,12,range(7,-1,-1)),(2,12,20,range(8))]:
+   data.append(emit(f'PF{n}Map{k}',[pack(rows[group*2+k][y//8],lo,hi,order) for y in range(176)]))
+ for n in (1,2): data.append(f'PF{n}Lo:\n byte <PF{n}Map0,<PF{n}Map1\nPF{n}Hi:\n byte >PF{n}Map0,>PF{n}Map1\n')
+ (HERE/'final_data.inc').write_text(''.join(data))
+ subprocess.run([a.dasm,'final_video.asm','-DLOGIC_BANK2=1','-DROOM_VIDEO=1','-DARCADE=1',f'-DFINAL_LATE={int(a.late)}','-DFIVE=0',f'-DFINAL_ARCADE={int(not a.four_room)}','-DBLINK_ON=8',f'-DTOP_DOOR={int(a.edge=="top")}', '-f3',f'-o{bank}.bank',f'-s{bank}.sym',f'-l{bank}.lst'],cwd=HERE,check=True)
+ (a.out/f'{bank}-data.inc').write_bytes((HERE/'final_data.inc').read_bytes())
+# Plan table references must agree in both video banks.
+syms=lambda n:{p[0]:int(p[1],16) for l in (HERE/f'{n}.sym').read_text().splitlines() if len(p:=l.split())>=2 and re.fullmatch('[0-9a-f]{4}',p[1])}
+v0,v3=syms('video'),syms('room-video')
+shape_names=['Mask0','Mask1','Mask2','Mask3','DeathMask','KeyMask']
+assert all(v0[n]==v3[n] for n in shape_names+['PlayerMask'])
+starts=[]
+for y in range(176):
+ s=y-2
+ while s>=9 and (s%8 not in range(1,6)):s-=1
+ starts.append(s if s>=9 else 0)
+plan_data='PlayerMaskAddress = $%04x\n'%v0['PlayerMask']+emit('PriorityTable',[i%5 for i in range(60)])+emit('BlinkTable',[int(i%12<8) for i in range(60)])+emit('ShapeLo',[v0[n]&255 for n in shape_names])+emit('ShapeHi',[v0[n]>>8 for n in shape_names])+emit('ShapeEnd',[9,9,9,9,9,7])+emit('ActorBits',[1,2,4,8,16,32])
+(HERE/'final_plan_data.inc').write_text(plan_data)
+(HERE/'final_setup_table.inc').write_text(' ORG $f800\n'+emit('SetupTable',starts))
+def position_byte(x):
+ q,r=divmod(x+3,15)
+ v=((r-15)^7)&15
+ if v>=8:q+=1;v-=1
+ if q==10:v-=3
+ return (((v^8)&15)<<4)|q
+for name,org,lo in [('Low',0xf8b0,0),('High',0xff26,80)]:
+ (HERE/('final_pos_'+name.lower()+'.inc')).write_text(f' ORG ${org:04x}\n'+emit('Position'+name,[position_byte(x) for x in range(lo,lo+80)]))
+for name,org,lo in [('Low',0xfc6e,0),('Hi',0xfe6d,128)]:
+ (HERE/('final_mod_'+('low' if lo==0 else 'high')+'.inc')).write_text(f' ORG ${org:04x}\n'+emit('FinalMod'+name,[(v%7)|((v%5)<<3)|((v%3)<<6) for v in range(lo,lo+128)]))
+subprocess.run([a.dasm,'game.asm','-DLOGIC_BANK2=1','-DLOGIC_MAP=1','-DMAP_COLLISION=0','-DPROGRESSION=1','-DROOM_VIDEO=0','-DLOGIC=1','-DR2_EVENT=0','-DCAP_KERNEL=0','-DUNIFIED=0','-DFIVE=0','-DGENERAL=0','-DEVENTPLAN=0','-DARCADE=1','-DFLEX=0','-DBLINK_ON=8',f'-DTOP_DOOR={int(a.edge=="top")}',*flags,'-f3','-omap-service.bank','-smap-service.sym','-lmap-service.lst'],cwd=HERE,check=True)
+banks=[(HERE/f'{name}.bank').read_bytes() for name in ['video','logic','map-service','room-video']]
+assert all(len(b)==4096 and b[0xffa:]==bytes.fromhex('80ff80ff80ff') for b in banks)
+rom=b''.join(banks);(a.out/'let-me-out.bin').write_bytes(rom)
+for name in ['video','logic','map-service','room-video']:
+ for ext in ['bank','sym','lst']:(a.out/f'{name}.{ext}').write_bytes((HERE/f'{name}.{ext}').read_bytes())
+print('ROM',len(rom),hashlib.sha256(rom).hexdigest())

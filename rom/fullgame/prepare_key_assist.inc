@@ -72,6 +72,11 @@ FinishHorizontal:
 FinishMove:
  sta WSYNC
  sta HMOVE
+ IF HEALTH_FAST_HMCLR && ARCADE
+ jmp HealthFinishMotion
+ ds 2,0
+ ELSE
  sta WSYNC
  sta HMCLR
  rts
+ ENDIF

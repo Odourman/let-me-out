@@ -13,3 +13,6 @@ ArcadeBCDSubtract:
  sta ScoreBCD2
  cld
  rts
+ IF FINAL_ARCADE
+ include "final_rules.inc"
+ ENDIF

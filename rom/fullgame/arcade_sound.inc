@@ -29,3 +29,7 @@ ArcadeAudioTick:
  sta AUDV0
 ArcadeAudioDone:
  rts
+
+ IF HEALTH_FAST_COLLISION
+ include "health_collision_column.inc"
+ ENDIF

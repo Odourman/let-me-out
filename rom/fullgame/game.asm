@@ -1,4 +1,25 @@
  processor 6502
+ IFNCONST FINAL_OVERSCAN
+FINAL_OVERSCAN=0
+ ENDIF
+ IFNCONST FINAL_ARCADE
+FINAL_ARCADE=0
+ ENDIF
+ IFNCONST FINAL_GAME
+FINAL_GAME=0
+ ENDIF
+ IFNCONST HEALTH_FAST_SPAWN
+HEALTH_FAST_SPAWN=0
+ ENDIF
+ IFNCONST HEALTH_FAST_CARRIER
+HEALTH_FAST_CARRIER=0
+ ENDIF
+ IFNCONST HEALTH_FAST_COLLISION
+HEALTH_FAST_COLLISION=0
+ ENDIF
+ IFNCONST HEALTH_FAST_HMCLR
+HEALTH_FAST_HMCLR=0
+ ENDIF
  IFNCONST PF_SKIP_ZERO_HMOVE
 PF_SKIP_ZERO_HMOVE=0
  ENDIF
@@ -226,7 +247,19 @@ AUDV0=$19
  IF UNIFIED
  include "unified_planner.inc"
  ENDIF
+ IF FINAL_GAME
+ include "final_plan.inc"
+ ENDIF
  include "progression_collision.inc"
+ IF FINAL_ARCADE
+ include "final_mod_low.inc"
+ ENDIF
+ IF FINAL_GAME
+ include "final_plan_tail.inc"
+ ENDIF
+ IF FINAL_ARCADE
+ include "final_mod_high.inc"
+ ENDIF
  IF UNIFIED
  include "unified_tables.inc"
  ENDIF
@@ -235,6 +268,9 @@ AUDV0=$19
  ENDIF
  ENDIF
  include "init_forms.inc"
+ IF FINAL_ARCADE
+ include "final_pos_high.inc"
+ ENDIF
  IF MAP_COLLISION
  ORG $ff30
 MapEnter:
@@ -698,7 +734,22 @@ RoomFinishAfterSync:
  ; Same bottom-band length. Bank 2 dispatches the HUD, then normal update.
  lda #$ff
  jmp GameBank
+ IF HEALTH_FAST_HMCLR
+HealthFinishMotion:
+ ; JMP 3 + LDX 2 + DEX/BNE 14 + BIT 3 + NOP 2 = 24 CPU cycles.
+ ; This replaces a full blank WSYNC, preserving the visible deadline.
+ ldx #3
+HealthMotionWait:
+ dex
+ bne HealthMotionWait
+ bit PX
+ nop
+ sta HMCLR
+ rts
+ ds 23,0
+ ELSE
  ds 34,0
+ ENDIF
  ELSE
  lda #0
  sta PF0
@@ -1193,6 +1244,20 @@ FiveReturn:
  sta $fff9
  ds 1,0
  ENDIF
+ ENDIF
+ IF LOGIC && FINAL_GAME
+ ORG $ffa1
+ sta $fff8
+ jmp Plan
+FinalPlanReturn:
+ lda RoomNumber
+ cmp #2
+ bcs FinalPlanReturn3
+ sta $fff6
+ rts
+FinalPlanReturn3:
+ sta $fff9
+ rts
  ENDIF
  IF LOGIC && UNIFIED
  ORG $ffa1

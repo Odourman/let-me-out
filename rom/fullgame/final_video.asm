@@ -1,0 +1,470 @@
+ processor 6502
+ IFNCONST FINAL_ARCADE
+FINAL_ARCADE=0
+ ENDIF
+ IFNCONST FINAL_LATE
+FINAL_LATE=0
+ ENDIF
+; A simpler one-line renderer. P0 and M0 are owned by the player. P1 is
+; allocated to complete vertical bands with temporal fairness when necessary.
+; All logical actors remain active. No change to sprite masks or collisions.
+ include "final_ram.inc"
+ include "final_alias.inc"
+ ORG $f000
+VideoReset:
+ sei
+ cld
+ ldx #$ff
+ txs
+ lda #0
+ ldx #127
+ClearRAM:
+ sta $80,x
+ dex
+ bpl ClearRAM
+ ldx #$2c
+ClearTIA:
+ sta 0,x
+ dex
+ bpl ClearTIA
+ IF FINAL_ARCADE
+ lda #$80
+ sta CapStart
+ ENDIF
+ jmp InitBank
+VideoStart:
+ lda #1
+ sta CTRLPF
+ lda #$1e
+ sta COLUP0
+ lda #$0e
+ sta COLUP1
+ lda #$26
+ sta COLUPF
+Frame:
+ sta WSYNC
+ lda #2
+ sta VBLANK
+ sta VSYNC
+ sta WSYNC
+ sta WSYNC
+ sta WSYNC
+ lda #0
+ sta VSYNC
+ IF FINAL_ARCADE
+ lda #51
+ ELSE
+ lda #52
+ ENDIF
+ sta TIM64T
+ lda FrameClock
+ cmp #60
+ bcc ClockOK
+ lda #0
+ sta FrameClock
+ClockOK:
+ lda #0
+ sta NUSIZ0
+ sta NUSIZ1
+ sta GRP0
+ sta GRP1
+ sta ENAM0
+ sta ENAM1
+ sta HMCLR
+ lda #$1e
+ sta COLUP0
+ lda #$26
+ sta COLUPF
+ lda #1
+ sta CTRLPF
+ jsr FinalPlanCall
+ lda #255
+ sta BLine
+ lda Shot
+ beq NoShotPosition
+ lda BY
+ sta BLine
+ lda BX
+ sec
+ sbc #2
+ bcs ShotXOK
+ lda #0
+ShotXOK:
+ ldx #2
+ jsr Position
+NoShotPosition:
+ lda P0InitialColor
+ sta COLUP0
+ lda P0InitialX
+ sec
+ sbc #3
+ bcs PlayerXOK
+ lda #0
+PlayerXOK:
+ ldx #0
+ jsr Position
+ lda #<BlankMask
+ sta P1Ptr
+ lda #>BlankMask
+ sta P1Ptr+1
+ lda PlanCount
+ beq NoFirst
+ lda QueueLo
+ sta P1Ptr
+ lda QueueHi
+ sta P1Ptr+1
+ lda QueueColor
+ sta COLUP1
+ lda QueueX
+ sec
+ sbc #3
+ bcs FirstXOK
+ lda #0
+FirstXOK:
+ ldx #1
+ jsr Position
+NoFirst:
+ sta WSYNC
+ sta HMOVE
+ sta WSYNC
+ sta HMCLR
+ IF FINAL_LATE
+ lda #$80
+ sta HMP0
+ sta HMM0
+ ENDIF
+ lda #1
+ sta NextSlot
+ jsr PrepareEvent
+ ldx RoomNumber
+ txa
+ and #1
+ tax
+ lda PF1Lo,x
+ sta PF1Ptr
+ lda PF1Hi,x
+ sta PF1Ptr+1
+ lda PF2Lo,x
+ sta PF2Ptr
+ lda PF2Hi,x
+ sta PF2Ptr+1
+ lda #$ff
+ ldx Unlocked
+ beq DoorMaskReady
+ lda #$0f
+DoorMaskReady:
+ sta DoorMask
+ lda #0
+ sta PF0
+ sta PF1
+ sta PF2
+ sta GRP0
+ sta GRP1
+ sta ENAM0
+WaitBlank:
+ lda INTIM
+ bne WaitBlank
+ sta WSYNC
+ sta VBLANK
+ IF FINAL_ARCADE
+ lda CapStart
+ bmi ShowMenu
+ lda Lives
+ bne MenuDoneCheck
+ShowMenu:
+ jmp MenuKernel
+MenuDoneCheck:
+ ENDIF
+ ldy #0
+ ; eight top border scanlines, followed by 160 interior and eight bottom.
+TopBorder:
+ sta WSYNC
+ lda #$f0
+ sta PF0
+ lda #$ff
+ sta PF1
+ IF TOP_DOOR
+ lda DoorRows,y
+ and DoorMask
+ ELSE
+ lda #$ff
+ ENDIF
+ sta PF2
+ lda (P0Ptr),y
+ sta GRP0
+ iny
+ cpy #8
+ bne TopBorder
+ ; First interior line changes PF0. The leftmost PF1 bit is zero.
+ lda (PF1Ptr),y
+ tax
+ lda #0
+ cpy BLine
+ bne FirstLineSync
+ lda #2
+FirstLineSync:
+ sta WSYNC
+ sta ENAM0
+ lda #$10
+ sta PF0
+ stx PF1
+ lda (P0Ptr),y
+ sta GRP0
+ lda (P1Ptr),y
+ sta GRP1
+ lda (PF2Ptr),y
+ sta PF2
+ iny
+ jmp NextInterior
+
+PrepareLine:
+ lda (PF1Ptr),y
+ tax
+ lda #0
+ cpy BLine
+ bne SyncLine
+ lda #2
+SyncLine:
+ sta WSYNC
+ sta ENAM0
+ lda (P0Ptr),y
+ sta GRP0
+ lda (P1Ptr),y
+ sta GRP1
+ stx PF1
+ lda (PF2Ptr),y
+ sta PF2
+ iny
+NextInterior:
+ cpy #168
+ beq BottomBorder
+ cpy NextSetup
+ beq SetupPre
+ jmp PrepareLine
+
+; The setup and motion scanlines are selected away from all tile transitions.
+; The previous PF values remain valid. P0 and M0 continue drawing.
+SetupPre:
+ bit NextType
+ bpl SetupPre1
+ jmp SetupPre0
+SetupPre1:
+ lda (P0Ptr),y
+ sta P0Setup
+ lda #0
+ cpy BLine
+ bne SetupSync
+ lda #2
+SetupSync:
+ IF FINAL_LATE
+ iny
+ ENDIF
+ sta WSYNC
+ sta ENAM0               ; c3
+ lda P0Setup
+ sta GRP0                ; c9
+ lda #0
+ sta GRP1                ; c14
+ jmp (DelayPtr)          ; c19, timed delay paths reach RESP1 at c22+5q
+ IF FINAL_LATE=0
+ResetP1:
+ sta RESP1
+ iny
+ sta WSYNC
+ ENDIF
+MotionRow:
+ IF FINAL_LATE=0
+ sta HMOVE
+ ENDIF
+ lda #0
+ cpy BLine
+ bne MotionNoShot
+ lda #2
+MotionNoShot:
+ sta ENAM0
+ lda (P0Ptr),y
+ sta GRP0
+ ldx NextSlot
+ lda QueueLo,x
+ sta P1Ptr
+ lda QueueHi,x
+ sta P1Ptr+1
+ lda QueueColor,x
+ sta COLUP1
+ inx
+ stx NextSlot
+ lda QueueY,x
+ sta NextSetup
+ iny
+ lda #0
+ cpy BLine
+ bne PrimeSync
+ lda #2
+PrimeSync:
+ sta WSYNC
+ sta ENAM0
+ lda (P0Ptr),y
+ sta GRP0
+ lda (P1Ptr),y
+ sta GRP1
+ ; Third nontransition line updates the following event's positioning data.
+ ldx NextSlot
+ lda FineQueue,x
+ sta HMP1
+ lda DelayQueue,x
+ tax
+ lda DelayLo,x
+ sta DelayPtr
+ lda DelayHi,x
+ sta DelayPtr+1
+ iny
+ jmp PrepareLine
+
+BottomBorder:
+ sta WSYNC
+ lda #$f0
+ sta PF0
+ lda #$ff
+ sta PF1
+ IF TOP_DOOR
+ lda #$ff
+ ELSE
+ lda DoorRows-168,y
+ and DoorMask
+ ENDIF
+ sta PF2
+ lda (P0Ptr),y
+ sta GRP0
+ lda #0
+ sta GRP1
+ sta ENAM0
+ iny
+ cpy #176
+ bne BottomBorder
+ sta WSYNC
+ lda #$ff
+ jmp GameBank
+
+Overscan:
+ lda INTIM
+ bmi OverscanExpired
+ bne Overscan
+OverscanExpired:
+ jmp Frame
+
+Position:
+ sta WSYNC
+ sec
+PositionCoarse:
+ sbc #15
+ bcs PositionCoarse
+ eor #7
+ asl
+ asl
+ asl
+ asl
+ sta HMP0,x
+ sta RESP0,x
+ rts
+
+SetupPre0:
+ lda (P1Ptr),y
+ sta P0Setup
+ lda #0
+ cpy BLine
+ bne SetupSync0
+ lda #2
+SetupSync0:
+ iny
+ sta WSYNC
+ sta ENAM0
+ lda P0Setup
+ sta GRP1
+ lda #0
+ sta GRP0
+ jmp (DelayPtr)
+MotionRow0:
+ lda #0
+ cpy BLine
+ bne MotionNoShot0
+ lda #2
+MotionNoShot0:
+ sta ENAM0
+ lda (P1Ptr),y
+ sta GRP1
+ ldx NextSlot
+ lda QueueLo,x
+ sta P0Ptr
+ lda QueueHi,x
+ sta P0Ptr+1
+ lda QueueColor,x
+ and #$7f
+ sta COLUP0
+ iny
+ jmp PrepareLine
+
+PrepareEvent:
+ ldx NextSlot
+ lda QueueY,x
+ sta NextSetup
+ lda QueueColor,x
+ sta NextType
+ bmi PrepareEvent0
+ lda FineQueue,x
+ sta HMP1
+ lda DelayQueue,x
+ tax
+ lda DelayLo,x
+ sta DelayPtr
+ lda DelayHi,x
+ sta DelayPtr+1
+ rts
+PrepareEvent0:
+ lda FineQueue,x
+ sta HMP0
+ lda #$80
+ sta HMP1
+ lda DelayQueue,x
+ tax
+ lda Delay0Lo,x
+ sta DelayPtr
+ lda Delay0Hi,x
+ sta DelayPtr+1
+ rts
+
+ include "final_data.inc"
+ IF FINAL_ARCADE
+ include "final_menu.inc"
+ ENDIF
+ IF * > $ff76
+ ERR
+ ENDIF
+ ORG $ff76
+RoomVideoBank:
+ sta $fff9
+ jmp Overscan
+ ORG $ff80
+Reset:
+ sta $fff6
+ jmp VideoReset
+GameBank:
+ sta $fff8
+ jmp GameBank
+VideoBank:
+ sta $fff6
+ jmp Overscan
+InitBank:
+ sta $fff7
+ ds 6,$ea
+StartBank:
+ sta $fff6
+ jmp VideoStart
+ ORG $ffa1
+FinalPlanCall:
+ sta $fff8
+ ORG $ffb0
+ rts
+ ORG $ffb4
+ rts
+ ORG $fffa
+ word Reset,Reset,Reset

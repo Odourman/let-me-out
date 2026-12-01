@@ -8,6 +8,7 @@ from capture import BIN,Session,record
 p=argparse.ArgumentParser();p.add_argument('rom',type=Path);p.add_argument('input_log',type=Path);a=p.parse_args()
 commands=[]
 for line in a.input_log.open():
+ if not line.startswith('{'):continue
  r=json.loads(line)
  if r.get('event')=='tx':
   cmd=bytes.fromhex(r['hex']).decode().rstrip('\x04')

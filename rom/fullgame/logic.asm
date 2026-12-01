@@ -36,12 +36,25 @@ SpawnDraw:
  ELSE
  jsr Random
  ENDIF
+ IF FINAL_ARCADE
+ jsr FinalSpawnModulo
+ ELSE
+ IF HEALTH_FAST_SPAWN && ARCADE && LOGIC_MAP
+ jsr HealthSpawnModulo
+ nop
+ nop
+ nop
+ nop
+ nop
+ ELSE
  sec
 SpawnModulo:
  sbc #7
  bcs SpawnModulo
  adc #7
  tay
+ ENDIF
+ ENDIF
  ldx #0
  IF PROGRESSION && LOGIC_MAP
  lda RoomNumber
@@ -89,6 +102,40 @@ CarrierDrawValid:
  adc RNGHi
  adc #0
  ENDIF
+ IF FINAL_ARCADE
+ jsr FinalCarrierModulo
+ sta Carrier
+ rts
+ ELSE
+ IF HEALTH_FAST_CARRIER && ARCADE && LOGIC_MAP
+HealthCarrierModulo:
+ cmp #160
+ bcc HealthMod80
+ sbc #160
+HealthMod80:
+ cmp #80
+ bcc HealthMod40
+ sbc #80
+HealthMod40:
+ cmp #40
+ bcc HealthMod20
+ sbc #40
+HealthMod20:
+ cmp #20
+ bcc HealthMod10
+ sbc #20
+HealthMod10:
+ cmp #10
+ bcc HealthMod5
+ sbc #10
+HealthMod5:
+ cmp #5
+ bcc HealthModDone
+ sbc #5
+HealthModDone:
+ sta Carrier
+ rts
+ ELSE
  sec
 CarrierModulo:
  sbc #5
@@ -96,6 +143,8 @@ CarrierModulo:
  adc #5
  sta Carrier
  rts
+ ENDIF
+ ENDIF
 
  IF PROGRESSION && LOGIC_MAP
 InitLaterSpawns:
@@ -167,6 +216,7 @@ ArcadeUpdate:
  lda SWCHB
  lsr
  bcs NotReset
+ResetGame:
  lda #0
  sta Points
  sta PointsHi
@@ -180,25 +230,51 @@ ArcadeUpdate:
  ENDIF
  IF PROGRESSION && LOGIC_MAP
  sta RoomNumber
+ IF FINAL_ARCADE
+ sta CapStart
+ jsr Random
+ and #3
+ sta RoomNumber
+ ENDIF
  ENDIF
  lda #3
  sta Lives
  jsr InitRoom
  jsr InitForms
+ IF FINAL_ARCADE
+ lda #1
+ sta Pressed
+ jmp SkipUpdate
+ ELSE
  jmp VideoBank
+ ENDIF
 NotReset:
  IF ARCADE
  jsr ArcadeAudioTick
  ENDIF
+ IF FINAL_ARCADE
+ lda CapStart
+ bmi MenuDispatch
+ lda Lives
+ bne FinalActive
+MenuDispatch:
+ jmp FinalMenuInput
+FinalActive:
+ ELSE
  lda Lives
  beq SkipUpdate
+ ENDIF
  lda RoomDone
  IF PROGRESSION && LOGIC_MAP
  beq ActiveRoom
+ IF FINAL_ARCADE
+ jsr FinalNextRoom
+ ELSE
  lda RoomNumber
  cmp #3
  bcs SkipUpdate
  inc RoomNumber
+ ENDIF
  jsr InitRoom
  jsr InitForms
  jmp SkipUpdate
@@ -231,7 +307,12 @@ VolumeReady:
 SkipUpdate:
  IF PROGRESSION && LOGIC_MAP
  ldx RoomNumber
+ IF FINAL_GAME
+ cpx #2
+ bcc ReturnRoomA
+ ELSE
  beq ReturnRoomA
+ ENDIF
  lda RoomPFOffset,x
  sta RoomPFBase
  jmp RoomVideoBank
@@ -449,6 +530,10 @@ AddScore:
  sta Points
  bcc ScoreDone
  inc PointsHi
+ IF FINAL_ARCADE
+ bne ScoreDone
+ jmp FinalScoreCap
+ ENDIF
 ScoreDone:
  IF ARCADE
  jmp ArcadeLifeCheck
@@ -535,6 +620,17 @@ MoveNPC:
  lda FrameClock
  and #1
  beq UpdateNpc
+ IF FINAL_ARCADE
+ lda CapStart
+ cmp #4
+ bcc NpcBudgetDone
+ cmp #8
+ bcs UpdateNpc
+ lda FrameClock
+ and #2
+ bne UpdateNpc
+NpcBudgetDone:
+ ENDIF
  rts
 UpdateNpc:
  ldx Quota
@@ -699,12 +795,20 @@ TouchLoop:
  jsr ArcadeSound
  lda Lives
  ENDIF
+ IF FINAL_ARCADE
+ lda #1
+ sta Pressed
+ lda #2
+ sta RoomDone
+ rts
+ ELSE
  beq TouchDone
  jsr InitRoom
  IF ARCADE
  jsr InitForms
  ENDIF
  rts
+ ENDIF
 TouchNext:
  dex
  bpl TouchLoop
@@ -718,6 +822,16 @@ CardinalY:
 
 ; Six points cover the 8x9 box in this 4x8 tile grid.
 HitBox:
+ IF HEALTH_FAST_COLLISION && ARCADE && LOGIC_MAP
+ jmp HealthHitBox
+ IF FINAL_ARCADE=0
+ IF HEALTH_FAST_SPAWN
+ include "health_spawn_modulo.inc"
+ ELSE
+ ds 36,0
+ ENDIF
+ ENDIF
+ ELSE
  ldy TY
  jsr HitEdge
  bcs BoxDone
@@ -741,6 +855,7 @@ HitEdge:
 BoxDone:
  rts
 
+ ENDIF
 ; A=x, Y=y. Carry indicates solid. Preserve Y.
 HitPoint:
  IF MAP_COLLISION
