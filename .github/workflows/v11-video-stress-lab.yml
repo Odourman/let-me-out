@@ -1,0 +1,200 @@
+name: V11 isolated video stress lab
+on:
+  push:
+    branches: [test/v11-video-stress-lab]
+    paths: ['.github/workflows/v11-video-stress-lab.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  record:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        edge: [top, bottom]
+    env:
+      EDGE: ${{ matrix.edge }}
+      OUT: ${{ runner.temp }}/v11-lab
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: d578e1800e4dbec667494181dc38eb5a2d32c938
+      - name: Install stock tools
+        run: |
+          mkdir -p "$OUT"
+          sudo apt-get update
+          sudo apt-get install -y dasm python3-pil libsdl2-2.0-0 libgl1 ffmpeg
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl --fail --location --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+      - name: Rebuild and require exact V11 binary
+        working-directory: rom/fullgame
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD | tee "$OUT/source-commit.txt"
+          python3 build_finish.py --edge "$EDGE" --dasm /usr/bin/dasm --out "$OUT/build" >"$OUT/build.log" 2>&1
+          if [ "$EDGE" = top ]; then sha=fd8a1fc4c6b963dda13df6207a1e6ad3aff41c9bc94d4a04a8a97bfb9a611bfe; else sha=cd22a79e8b3b24a22fbabc1e927ac8d1cfab4c4f54c2e00c9ab8c8709f8ff44d; fi
+          echo "$sha  $OUT/build/let-me-out.bin" | sha256sum -c | tee "$OUT/hash-check.txt"
+          sha256sum "$OUT/build/let-me-out.bin" >"$OUT/ROM_SHA256SUMS"
+      - name: Create isolated capture driver
+        working-directory: rom/fullgame
+        run: |
+          cat > lab_capture.py <<'PY'
+          import sys,random,json,hashlib,subprocess
+          from pathlib import Path
+          from collections import Counter
+          from time import monotonic
+          from PIL import Image
+          from capture import Session,BIN,record
+          from aperture_audit import TV,native_picture
+          from replay import peek
+          from door_trial import controller
+          from prove_progression import DIRECTIONS,walkable,aim_for,choose_move
+          from map_bank import load_maps
+          from build import ROOT,HERE
+          rom=Path(sys.argv[1]).resolve();out=Path(sys.argv[2]).resolve()
+          edge,style=sys.argv[3:5];out.mkdir(parents=True,exist_ok=True)
+          seed=403 if edge=='top' else 404
+          rng=random.Random(seed);maps=list(load_maps(ROOT,HERE).values())
+          record('identity',sha256=hashlib.sha256(rom.read_bytes()).hexdigest(),style=style,seed=seed,edge=edge,audio='NOT_RECORDED')
+          proc=subprocess.Popen(['ffmpeg','-hide_banner','-loglevel','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s','160x214','-r','60000/1001','-i','-','-vf','scale=640:856:flags=neighbor,setsar=1','-c:v','libx264','-preset','veryfast','-crf','16','-pix_fmt','yuv420p',str(out/'gameplay.mp4')],stdin=subprocess.PIPE)
+          n=0;hist=Counter();active=0;last=None;direction=None;fire=False;visited=set();exits=0;losses=0
+          def state(s):
+              v=peek(s,[0x80,0x81,0x84,*range(0x91,0x9b),*range(0xa0,0xa5),0xa9,0xaa,0xab,0xac,*range(0xae,0xb4),0xba])
+              return dict(pos=tuple(v[:2]),shot=v[2],npcs=list(zip(v[3:8],v[8:13],v[13:18])),mode=v[18],score=v[19]+256*v[20],lives=v[21],carrier=v[22],key=v[23]&127,keypos=tuple(v[24:26]),unlocked=v[26],done=v[27],room=v[28])
+          def capture(s):
+              global n,active,last,exits,losses
+              s.command('STEP FRAME');n+=1
+              b=TV.fullmatch(s.command('TV FRAME').decode());assert b
+              top,bottom,total=map(int,b.groups());hist[total]+=1
+              img=out/'frame.png';s.command('SCREENSHOT '+str(img))
+              if total!=262 or top>bottom:
+                  (out/f'bad-{n:05d}.png').write_bytes(img.read_bytes())
+                  with Image.open(img) as im: data=im.convert('RGB').resize((160,214),Image.Resampling.NEAREST).tobytes()
+              else:
+                  data=bytes(c for px in native_picture(img,(top,bottom)) for c in px)
+              proc.stdin.write(data)
+              cur=state(s);playing=cur['mode']<128 and cur['lives']>0 and cur['done']==0
+              active+=playing
+              if last:
+                  if cur['lives']<last['lives']:losses+=last['lives']-cur['lives']
+                  if cur['done']==1 and last['done']!=1:exits+=1
+              record('frame',index=n,scanlines=total,playing=playing,**cur)
+              last=cur
+          def policy(q,i):
+              pos=q['pos'];rows=maps[q['room']%len(maps)];living=[p for p in q['npcs'] if p[2]==255]
+              choices=list(DIRECTIONS)
+              legal=[d for d,(dx,dy) in DIRECTIONS.items() if walkable(rows,(pos[0]+dx,pos[1]+dy))]
+              def dist(a,b):return abs(a[0]-b[0])+abs(a[1]-b[1])
+              def nxt(d):return (pos[0]+DIRECTIONS[d][0],pos[1]+DIRECTIONS[d][1])
+              def safety(d):return min((dist(nxt(d),p) for p in living),default=1000)
+              aimed=[(aim_for(rows,pos,p),p) for p in sorted(living,key=lambda p:dist(pos,p))]
+              aimed=[(d,p) for d,p in aimed if d]
+              if style=='novice':return rng.choice(choices+[None,None]),rng.random()<.16
+              if style=='chaos':return rng.choice(choices+[None]),rng.random()<.5
+              if style=='exploit':return choices[(i//30)%4],i%4==0
+              if style=='camper':return (aimed[0][0],True) if aimed else (None,False)
+              if style=='explorer':
+                  d=min(legal,key=lambda d:(nxt(d) in visited,rng.random())) if legal else rng.choice(choices)
+                  visited.add(pos);return d,False
+              if style=='survivor':
+                  return (max(legal,key=safety) if legal else None),False
+              if style=='aggressive' and living:
+                  if aimed:return aimed[0][0],True
+                  target=min(living,key=lambda p:dist(pos,p))
+                  return (min(legal,key=lambda d:dist(nxt(d),target)) if legal else None),True
+              if q['key']==0 and q['carrier']<5 and q['npcs'][q['carrier']][2]==255:
+                  target=q['npcs'][q['carrier']]
+                  aim=aim_for(rows,pos,target)
+                  if aim:return aim,True
+                  goal=lambda p:aim_for(rows,p,target) is not None
+              elif q['key']==1:
+                  target=q['keypos'];goal=lambda p:dist(p,target)<=6
+              elif q['key']==2:
+                  y=8 if edge=='top' else 159
+                  if 64<=pos[0]<=88 and pos[1]==y:return ('UP' if edge=='top' else 'DOWN'),False
+                  goal=lambda p:64<=p[0]<=88 and p[1]==y
+              else:return None,False
+              avoid=[] if style=='speedrunner' else [(p[0],p[1]) for p in living]
+              if style=='scorehunter':avoid += [(p[0]+2,p[1]) for p in living]
+              _,trail=choose_move(rows,pos,goal,avoid)
+              if not trail:_,trail=choose_move(rows,pos,goal,[])
+              return (trail[0] if trail else (max(legal,key=safety) if legal else None)),False
+          try:
+              with Session([str(BIN),'HEADLESS',str(rom)],style,session_limit=720) as s:
+                  s.receive(monotonic()+30)
+                  record('emulator',revision=s.command('VERSION REVISION').decode(),mapper=s.command('CARTRIDGE MAPPER').decode())
+                  if style=='natural':
+                      for line in Path(sys.argv[5]).open():
+                          if not line.startswith('{'):continue
+                          row=json.loads(line)
+                          if row.get('event')!='tx':continue
+                          cmd=bytes.fromhex(row['hex']).decode().rstrip(chr(4))
+                          if cmd.startswith('STICK LEFT '):s.command(cmd)
+                          elif cmd=='STEP FRAME':capture(s)
+                  else:
+                      for _ in range(24):capture(s)
+                      assert last['mode']==128,last
+                      s.command('STICK LEFT FIRE');capture(s);s.command('STICK LEFT NOFIRE');capture(s)
+                      assert last['mode']<128,last
+                      interval={'novice':19,'chaos':2,'exploit':2,'camper':12,'explorer':5,'survivor':3,'aggressive':6,'strategist':8,'speedrunner':5,'scorehunter':10}[style]
+                      for i in range(900):
+                          if i%interval==0:
+                              direction,fire=policy(last,i)
+                              controller(s,direction)
+                              s.command('STICK LEFT FIRE' if fire else 'STICK LEFT NOFIRE')
+                          elif i%interval==1:s.command('STICK LEFT NOFIRE')
+                          if last['lives']==0 and i%30==0:s.command('STICK LEFT FIRE')
+                          capture(s)
+              record('summary',frames=n,active=active,hist=dict(hist),exits=exits,lost_lives=losses,final=last)
+          finally:
+              proc.stdin.close();code=proc.wait()
+              if (out/'frame.png').exists():(out/'frame.png').unlink()
+              assert code==0
+          PY
+      - name: Record actual natural gameplay first
+        working-directory: rom/fullgame
+        run: |
+          set -o pipefail
+          python3 play_finish.py "$OUT/build/let-me-out.bin" "$OUT/natural-play" "$EDGE" --exits 4 >"$OUT/natural-input.log" 2>&1
+          status=$?
+          python3 lab_capture.py "$OUT/build/let-me-out.bin" "$OUT/natural" "$EDGE" natural "$OUT/natural-input.log" >"$OUT/natural.log" 2>&1
+          video_status=$?
+          echo "play=$status capture=$video_status" | tee "$OUT/natural-status.txt"
+          test "$status" = 0 && test "$video_status" = 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v11-natural-${{ matrix.edge }}
+          path: |
+            ${{ env.OUT }}/natural/
+            ${{ env.OUT }}/natural*.log
+            ${{ env.OUT }}/natural-status.txt
+            ${{ env.OUT }}/hash-check.txt
+            ${{ env.OUT }}/ROM_SHA256SUMS
+            ${{ env.OUT }}/build.log
+            ${{ env.OUT }}/source-commit.txt
+      - name: Ten personality stress recordings
+        if: success()
+        working-directory: rom/fullgame
+        run: |
+          status=0
+          for style in novice aggressive strategist speedrunner survivor scorehunter explorer camper chaos exploit; do
+            python3 lab_capture.py "$OUT/build/let-me-out.bin" "$OUT/$style" "$EDGE" "$style" >"$OUT/$style.log" 2>&1 || status=1
+            grep '"event": "summary"' "$OUT/$style.log" >>"$OUT/summary.jsonl" || true
+          done
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v11-stress-${{ matrix.edge }}
+          path: |
+            ${{ env.OUT }}/*.log
+            ${{ env.OUT }}/summary.jsonl
+            ${{ env.OUT }}/*/gameplay.mp4
+            ${{ env.OUT }}/*/bad-*.png
+            ${{ env.OUT }}/ROM_SHA256SUMS
+            ${{ env.OUT }}/source-commit.txt
