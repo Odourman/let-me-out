@@ -16,7 +16,7 @@ jobs:
         edge: [top, bottom]
     env:
       EDGE: ${{ matrix.edge }}
-      OUT: ${{ runner.temp }}/v11-lab
+      OUT: /tmp/v11-lab
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,6 +31,7 @@ jobs:
           curl --fail --location --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
           chmod +x /workspace/.g5ar-env01/bin/gopher2600
       - name: Rebuild and require exact V11 binary
+        id: build
         working-directory: rom/fullgame
         run: |
           set -euo pipefail
@@ -40,6 +41,7 @@ jobs:
           echo "$sha  $OUT/build/let-me-out.bin" | sha256sum -c | tee "$OUT/hash-check.txt"
           sha256sum "$OUT/build/let-me-out.bin" >"$OUT/ROM_SHA256SUMS"
       - name: Create isolated capture driver
+        id: driver
         working-directory: rom/fullgame
         run: |
           cat > lab_capture.py <<'PY'
@@ -159,10 +161,9 @@ jobs:
         working-directory: rom/fullgame
         run: |
           set -o pipefail
-          python3 play_finish.py "$OUT/build/let-me-out.bin" "$OUT/natural-play" "$EDGE" --exits 4 >"$OUT/natural-input.log" 2>&1
-          status=$?
-          python3 lab_capture.py "$OUT/build/let-me-out.bin" "$OUT/natural" "$EDGE" natural "$OUT/natural-input.log" >"$OUT/natural.log" 2>&1
-          video_status=$?
+          status=0; video_status=0
+          python3 play_finish.py "$OUT/build/let-me-out.bin" "$OUT/natural-play" "$EDGE" --exits 4 >"$OUT/natural-input.log" 2>&1 || status=$?
+          python3 lab_capture.py "$OUT/build/let-me-out.bin" "$OUT/natural" "$EDGE" natural "$OUT/natural-input.log" >"$OUT/natural.log" 2>&1 || video_status=$?
           echo "play=$status capture=$video_status" | tee "$OUT/natural-status.txt"
           test "$status" = 0 && test "$video_status" = 0
       - uses: actions/upload-artifact@v4
@@ -178,7 +179,7 @@ jobs:
             ${{ env.OUT }}/build.log
             ${{ env.OUT }}/source-commit.txt
       - name: Ten personality stress recordings
-        if: success()
+        if: always() && steps.build.outcome == 'success' && steps.driver.outcome == 'success'
         working-directory: rom/fullgame
         run: |
           status=0
