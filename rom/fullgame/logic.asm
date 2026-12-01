@@ -763,6 +763,17 @@ StartAttempts:
 TryMove:
  ldx Actor
  ldy TryDir
+ IF POLISH
+ ; One scheduled actor per frame. A two-pixel cardinal displacement is
+ ; safe when its start/end AABBs are valid: the intermediate box is
+ ; contained in their union, and cannot tunnel through an 8x9 actor.
+ ; Quota(5) and the phase period(4 or 2) are coprime.
+ lda CapStart
+ cmp #4
+ bcc NpcStrideReady
+ jsr NpcStride
+NpcStrideReady:
+ ENDIF
  lda NX,x
  clc
  adc CardinalX,y
@@ -892,8 +903,14 @@ TouchDone:
 
 CardinalX:
  byte 1,0,255,0
+ IF POLISH
+ byte 2,0,254,0
+ ENDIF
 CardinalY:
  byte 0,1,0,255
+ IF POLISH
+ byte 0,2,0,254
+ ENDIF
 
 ; Six points cover the 8x9 box in this 4x8 tile grid.
 HitBox:

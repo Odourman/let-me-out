@@ -147,6 +147,29 @@ AssistContinue:
 AssistReturn:
  rts
  include "final_plan_data.inc"
+ IF POLISH
+ ORG $fe4e
+NpcStride:
+ cmp #8
+ bcs NpcFastStride
+ lda FrameClock
+ and #3
+ bne NpcStrideDone
+ beq NpcDoubleStride
+NpcFastStride:
+ lda FrameClock
+ and #1
+ bne NpcStrideDone
+NpcDoubleStride:
+ tya
+ ora #4
+ tay
+NpcStrideDone:
+ rts
+ IF * > $fe6d
+ ERR
+ ENDIF
+ ENDIF
  IF * > $ff00
  ERR
  ENDIF
