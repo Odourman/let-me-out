@@ -1,4 +1,16 @@
  processor 6502
+ IFNCONST HEALTH_FAST_SPAWN
+HEALTH_FAST_SPAWN=0
+ ENDIF
+ IFNCONST HEALTH_FAST_CARRIER
+HEALTH_FAST_CARRIER=0
+ ENDIF
+ IFNCONST HEALTH_FAST_COLLISION
+HEALTH_FAST_COLLISION=0
+ ENDIF
+ IFNCONST HEALTH_FAST_HMCLR
+HEALTH_FAST_HMCLR=0
+ ENDIF
  IFNCONST PF_SKIP_ZERO_HMOVE
 PF_SKIP_ZERO_HMOVE=0
  ENDIF
@@ -698,7 +710,22 @@ RoomFinishAfterSync:
  ; Same bottom-band length. Bank 2 dispatches the HUD, then normal update.
  lda #$ff
  jmp GameBank
+ IF HEALTH_FAST_HMCLR
+HealthFinishMotion:
+ ; JMP 3 + LDX 2 + DEX/BNE 14 + BIT 3 + NOP 2 = 24 CPU cycles.
+ ; This replaces a full blank WSYNC, preserving the visible deadline.
+ ldx #3
+HealthMotionWait:
+ dex
+ bne HealthMotionWait
+ bit PX
+ nop
+ sta HMCLR
+ rts
+ ds 23,0
+ ELSE
  ds 34,0
+ ENDIF
  ELSE
  lda #0
  sta PF0

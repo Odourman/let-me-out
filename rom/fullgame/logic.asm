@@ -36,12 +36,21 @@ SpawnDraw:
  ELSE
  jsr Random
  ENDIF
+ IF HEALTH_FAST_SPAWN && ARCADE && LOGIC_MAP
+ jsr HealthSpawnModulo
+ nop
+ nop
+ nop
+ nop
+ nop
+ ELSE
  sec
 SpawnModulo:
  sbc #7
  bcs SpawnModulo
  adc #7
  tay
+ ENDIF
  ldx #0
  IF PROGRESSION && LOGIC_MAP
  lda RoomNumber
@@ -89,6 +98,35 @@ CarrierDrawValid:
  adc RNGHi
  adc #0
  ENDIF
+ IF HEALTH_FAST_CARRIER && ARCADE && LOGIC_MAP
+HealthCarrierModulo:
+ cmp #160
+ bcc HealthMod80
+ sbc #160
+HealthMod80:
+ cmp #80
+ bcc HealthMod40
+ sbc #80
+HealthMod40:
+ cmp #40
+ bcc HealthMod20
+ sbc #40
+HealthMod20:
+ cmp #20
+ bcc HealthMod10
+ sbc #20
+HealthMod10:
+ cmp #10
+ bcc HealthMod5
+ sbc #10
+HealthMod5:
+ cmp #5
+ bcc HealthModDone
+ sbc #5
+HealthModDone:
+ sta Carrier
+ rts
+ ELSE
  sec
 CarrierModulo:
  sbc #5
@@ -96,6 +134,7 @@ CarrierModulo:
  adc #5
  sta Carrier
  rts
+ ENDIF
 
  IF PROGRESSION && LOGIC_MAP
 InitLaterSpawns:
@@ -718,6 +757,14 @@ CardinalY:
 
 ; Six points cover the 8x9 box in this 4x8 tile grid.
 HitBox:
+ IF HEALTH_FAST_COLLISION && ARCADE && LOGIC_MAP
+ jmp HealthHitBox
+ IF HEALTH_FAST_SPAWN
+ include "health_spawn_modulo.inc"
+ ELSE
+ ds 36,0
+ ENDIF
+ ELSE
  ldy TY
  jsr HitEdge
  bcs BoxDone
@@ -741,6 +788,7 @@ HitEdge:
 BoxDone:
  rts
 
+ ENDIF
 ; A=x, Y=y. Carry indicates solid. Preserve Y.
 HitPoint:
  IF MAP_COLLISION

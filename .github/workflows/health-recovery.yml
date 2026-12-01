@@ -1,0 +1,84 @@
+name: HEALTH I recovered native evidence
+on:
+  push:
+    branches: [experiment/health1-total-technical-audit-20261201-recovery]
+    paths:
+      - '.github/workflows/health-recovery.yml'
+      - 'rom/fullgame/*.asm'
+      - 'rom/fullgame/*.inc'
+      - 'health1/recover*.py'
+      - 'health1/dasm-final'
+permissions:
+  contents: read
+jobs:
+  health:
+    strategy:
+      fail-fast: false
+      matrix:
+        edge: [top, bottom]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      EDGE: ${{ matrix.edge }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pinned native tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential python3-pil libsdl2-2.0-0 libgl1
+          git clone https://github.com/dasm-assembler/dasm.git /tmp/health-dasm
+          git -C /tmp/health-dasm checkout e629d260b92dd8d2b5c2ff11cbbc6265ebb46946
+          make -C /tmp/health-dasm -j2
+          git clone https://github.com/mnaberez/py65.git /tmp/health-py65
+          git -C /tmp/health-py65 checkout f85723378a852b62d2580aec2eb5d7bd5d4111f6
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl --fail --location --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          /workspace/.g5ar-env01/bin/gopher2600 VERSION
+          sha256sum /workspace/.g5ar-env01/bin/gopher2600
+      - name: Reproduce actual baseline and candidate bytes
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd rom/fullgame
+          r="$RUNNER_TEMP/health-$EDGE"
+          mkdir -p "$r"
+          python3 build.py --dasm /tmp/health-dasm/bin/dasm --edge "$EDGE" --blink 8 --logic-bank2 --progression --dynamic-arcade > "$r/baseline-build.log" 2>&1
+          cp "let-me-out-v02-brown-door-$EDGE.bin" "$r/baseline.bin"
+          cp map-service.sym "$r/baseline-map-service.sym"
+          HEALTH_DASM=/tmp/health-dasm/bin/dasm python3 build.py --dasm ../../health1/dasm-final --edge "$EDGE" --blink 8 --logic-bank2 --progression --dynamic-arcade > "$r/candidate-build.log" 2>&1
+          cp "let-me-out-v02-brown-door-$EDGE.bin" "$r/candidate.bin"
+          cp video.lst video.sym logic.lst logic.sym map-service.lst map-service.sym room-video.lst room-video.sym "$r/"
+          python3 - "$r" "$EDGE" <<'PY'
+          import sys,hashlib
+          from pathlib import Path
+          r=Path(sys.argv[1]);e=sys.argv[2]
+          expected={'top':['f206889e76cc6a9a738fb961de8a9d9807904167a5eee02a86337ac0e99e2e69','38a11144c5dcccc2630e76fe2b6865db8fd570cab9122f3eb4afe4370ea95278'],'bottom':['120970e8f5e2fd3659619b423fd0d262345fbf676e295525951f628c57be88ce','56f7c760b342968c26e9b0d2d2b037d06d6e85f193599adfed3a0958bd95691c']}
+          for n,h in zip(['baseline.bin','candidate.bin'],expected[e]):
+              b=(r/n).read_bytes();assert len(b)==16384 and hashlib.sha256(b).hexdigest()==h
+              print(e,n,len(b),h)
+          PY
+          python3 rom_inventory.py "$r" --details > "$r/ROM_INVENTORY.json"
+      - name: Actual emulator, CPU and adversarial checks
+        run: |
+          python3 health1/recover_checks.py "$EDGE" "$RUNNER_TEMP/health-$EDGE"
+      - name: Preserve source, manifests and raw evidence
+        if: always()
+        shell: bash
+        run: |
+          r="$RUNNER_TEMP/health-$EDGE"
+          mkdir -p "$r/source"
+          git archive HEAD rom/fullgame design health1 .github/workflows/health-recovery.yml | tar -x -C "$r/source"
+          python3 - "$r" <<'PY'
+          import sys,hashlib
+          from pathlib import Path
+          r=Path(sys.argv[1])
+          (r/'SHA256SUMS.txt').write_text(''.join(hashlib.sha256(p.read_bytes()).hexdigest()+'  '+str(p.relative_to(r))+'\n' for p in sorted(r.rglob('*')) if p.is_file() and p.name!='SHA256SUMS.txt'))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: health-recovered-${{ matrix.edge }}
+          path: ${{ runner.temp }}/health-${{ matrix.edge }}/
+          retention-days: 90

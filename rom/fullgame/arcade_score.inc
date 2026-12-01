@@ -59,3 +59,7 @@ ArcadeLifeAward:
  jmp ArcadeSound
 ArcadeLifeDone:
  rts
+
+ IF HEALTH_FAST_COLLISION
+ include "health_collision.inc"
+ ENDIF
