@@ -13,7 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 5
       - run: |
           sudo apt-get update
           sudo apt-get install -y python3-pil libsdl2-2.0-0 libgl1
