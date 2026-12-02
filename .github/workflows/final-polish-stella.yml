@@ -1,0 +1,37 @@
+name: Final polish C stock Stella smoke and replay
+on:
+  push:
+    branches: [rom-dev/final-technical-polish]
+    paths: ['.github/workflows/final-polish-stella.yml']
+permissions:
+  contents: read
+jobs:
+  stella:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y dasm stella xvfb xauth xdotool ffmpeg python3-pil
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          ln -sf /usr/bin/Xvfb /workspace/.g5ar-env01/bin/Xvfb
+          ln -sf /usr/bin/xdotool /workspace/.g5ar-env01/bin/xdotool
+      - name: Native candidate and Stella observation
+        run: |
+          set -euxo pipefail
+          cd rom/fullgame
+          r="$RUNNER_TEMP/stella"
+          mkdir -p "$r"
+          python3 build_finish.py --polish --new-gait --aggression 5 --fast-box --animation-polish --curve-audio --music-v4 --fair-key --dual-priority --fast-touch --dasm /usr/bin/dasm --out "$r/build" >"$r/build.log" 2>&1 || { cat "$r/build.log"; exit 1; }
+          echo "90c1b4e55da037e12baa970628b7ef9ba9c345f4d644390003f87806845809a3  $r/build/let-me-out.bin" | sha256sum -c
+          dpkg-query -W stella | tee "$r/version.txt"
+          STELLA_BIN=/usr/bin/stella bash stella_play.sh "$r/build/let-me-out.bin" "$r/visual" 97 record | tee "$r/visual.log"
+          find "$r/visual" -name '*.png' -print
+          test "$(find "$r/visual" -name '*.png' | wc -l)" -ge 5
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: final-c-stella-smoke
+          path: ${{ runner.temp }}/stella/
