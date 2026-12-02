@@ -1,0 +1,28 @@
+{
+  "source_commit": "2b41d206846ea091a326c1787e1186c963ff1df6",
+  "baseline": "5dd5bf5274a0ac1c4138b5b7cd06a9079f4d1a64",
+  "sha256": "02e395768bf66bfb754149f7b341a2ddc7d84f32b11aed27506928d061260334",
+  "size": 16384,
+  "status": "AUDIO_AUDITION_NOT_PROMOTED",
+  "kill_control": [
+    12,
+    12,
+    14
+  ],
+  "kill_divisor": [
+    19,
+    29,
+    3
+  ],
+  "kill_volume": [
+    8,
+    4,
+    1
+  ],
+  "kill_frames": [
+    4,
+    4,
+    4
+  ],
+  "build": "python3 build_finish.py --polish --new-gait --aggression 5 --fast-box --animation-polish --curve-audio --music-v4 --dasm /path/to/dasm --out <dir>"
+}
