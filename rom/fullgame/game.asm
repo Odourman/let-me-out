@@ -1383,7 +1383,7 @@ StartHuntAudio:
  sta AUDF1
  lda #4
  sta AUDC1
- lda #5
+ lda #1
  sta AUDV1
 AlarmStartDone:
  rts
