@@ -1,4 +1,4 @@
-name: V3 TIA audio gameplay preview
+name: V3b native TIA gameplay preview
 on:
   push:
     branches: [rom-dev/v2b-proportions-curve-tia]
@@ -26,7 +26,7 @@ jobs:
           mkdir -p "$r"
           python3 build_finish.py --polish --new-gait --aggression 5 --fast-box --animation-polish --curve-audio --dasm /usr/bin/dasm --out "$r/build" >"$r/build.log" 2>&1 || { cat "$r/build.log"; exit 1; }
           rom="$r/build/let-me-out.bin"
-          echo "236be0e0eafdc5d4b130411e6ab3c362970329c31236e71a1302bcef7b391ead  $rom" | sha256sum -c
+          sha256sum "$rom" | tee "$r/candidate-sha256.txt"
           export LMO_ANIMATION_POLISH=1 LMO_CURVE_AUDIO=1
           python3 play_keyblind.py "$rom" "$r/natural" --limit 1100 --exits 10 >"$r/natural.log" 2>&1
           grep '"event": "finish"' "$r/natural.log"

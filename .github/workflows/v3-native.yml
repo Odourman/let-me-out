@@ -1,4 +1,4 @@
-name: V3 native build and playable trial (layout fix 1)
+name: V3b persistent alarm candidate
 on:
   push:
     branches: [rom-dev/v2b-proportions-curve-tia]
@@ -31,7 +31,7 @@ jobs:
           sha256sum "$r/build/let-me-out.bin"
           python3 rom_inventory.py "$r/build" >"$r/inventory.json"
           cd ../..
-          dest=rom/fullgame/results/proportion-curve-tia-v3
+          dest=rom/fullgame/results/proportion-curve-tia-v3b
           mkdir -p "$dest"
           cp "$r/build/let-me-out.bin" "$dest/let-me-out.bin"
           python3 - "$r" "$dest" "$GITHUB_SHA" <<'PY'
