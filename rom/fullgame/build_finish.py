@@ -49,7 +49,7 @@ for group,bank in [(0,'video'),(1,'room-video')]:
   if a.new_gait:
    phases=json.loads((HERE/'aggression_gait.json').read_text())['phases']
    if a.animation_polish:
-    revised=json.loads((HERE/'animation_polish_v1.json').read_text())
+    revised=json.loads((HERE/'animation_polish_v2.json').read_text())
     phases[0]=revised['large_male']
     masks[0]=('PlayerMask',revised['player'][0])
    for i,(left,right) in enumerate(phases):
@@ -58,10 +58,6 @@ for group,bank in [(0,'video'),(1,'room-video')]:
   masks+=gait+[('DeathEarly',[0,0,0x24,0x18,0x3c,0x18,0x24,0,0])]
  for label,mask in masks:
   data.extend([emit(label,mask),f' ds {168 if label=="PlayerMask" else 160},0\n' if a.polish else ' ds 176,0\n'])
- if a.animation_polish:
-  # Prior DeathEarly has 160 trailing zero bytes. Extend to 168 before the new
-  # player phase: bottom exit Y167 is legal; top/bottom kernel reads stay blank.
-  data.extend([' ds 8,0\n',emit('PlayerWalkMask',revised['player'][1]),' ds 168,0\n'])
  if a.polish:
   for n,lo,hi,order in [(1,4,12,range(7,-1,-1)),(2,12,20,range(8))]:
    data.append(emit(f'PF{n}Compact',[pack(rows[group*2+k][y],lo,hi,order) for k in range(2) for y in range(22)]))
@@ -71,21 +67,20 @@ for group,bank in [(0,'video'),(1,'room-video')]:
     data.append(emit(f'PF{n}Map{k}',[pack(rows[group*2+k][y//8],lo,hi,order) for y in range(176)]))
   for n in (1,2): data.append(f'PF{n}Lo:\n byte <PF{n}Map0,<PF{n}Map1\nPF{n}Hi:\n byte >PF{n}Map0,>PF{n}Map1\n')
  (HERE/'final_data.inc').write_text(''.join(data))
- subprocess.run([a.dasm,'final_video.asm',f'-DPOLISH={int(a.polish)}','-DLOGIC_BANK2=1','-DROOM_VIDEO=1','-DARCADE=1',f'-DFINAL_LATE={int(a.late)}','-DFIVE=0',f'-DFINAL_ARCADE={int(not a.four_room)}','-DBLINK_ON=8',f'-DTOP_DOOR={int(a.edge=="top")}', '-f3',f'-o{bank}.bank',f'-s{bank}.sym',f'-l{bank}.lst'],cwd=HERE,check=True)
+ subprocess.run([a.dasm,'final_video.asm',f'-DPLAYER_WALK={int(a.animation_polish)}',f'-DPOLISH={int(a.polish)}','-DLOGIC_BANK2=1','-DROOM_VIDEO=1','-DARCADE=1',f'-DFINAL_LATE={int(a.late)}','-DFIVE=0',f'-DFINAL_ARCADE={int(not a.four_room)}','-DBLINK_ON=8',f'-DTOP_DOOR={int(a.edge=="top")}', '-f3',f'-o{bank}.bank',f'-s{bank}.sym',f'-l{bank}.lst'],cwd=HERE,check=True)
  (a.out/f'{bank}-data.inc').write_bytes((HERE/'final_data.inc').read_bytes())
 # Plan table references must agree in both video banks.
 syms=lambda n:{p[0]:int(p[1],16) for l in (HERE/f'{n}.sym').read_text().splitlines() if len(p:=l.split())>=2 and re.fullmatch('[0-9a-f]{4}',p[1])}
 v0,v3=syms('video'),syms('room-video')
 shape_names=['Mask0','Mask1','Mask2','Mask3','DeathMask','KeyMask']
 if a.polish: shape_names += ['Gait0','Gait1','Gait2','Gait3','DeathEarly']
-assert all(v0[n]==v3[n] for n in shape_names+['PlayerMask']+(['PlayerWalkMask'] if a.animation_polish else []))
+assert all(v0[n]==v3[n] for n in shape_names+['PlayerMask'])
 starts=[]
 for y in range(176):
  s=y-2
  while s>=9 and (s%8 not in range(1,5 if a.polish else 6)):s-=1
  starts.append(s if s>=9 else 0)
 plan_data='PlayerMaskAddress = $%04x\n'%v0['PlayerMask']+emit('PriorityTable',[(i%5)|(128 if a.polish and i%12<8 else 0) for i in range(60)])+('' if a.polish else emit('BlinkTable',[int(i%12<8) for i in range(60)]))+emit('ShapeLo',[v0[n]&255 for n in shape_names])+emit('ShapeHi',[v0[n]>>8 for n in shape_names])+emit('ShapeEnd',[9,9,9,9,9,7]+([9]*5 if a.polish else []))+emit('ActorBits',[1,2,4,8,16,32])
-if a.animation_polish:plan_data+='PlayerWalkAddress = $%04x\n'%v0['PlayerWalkMask']
 (HERE/'final_plan_data.inc').write_text(plan_data)
 (HERE/'final_setup_table.inc').write_text(' ORG $f800\n'+emit('SetupTable',starts))
 def position_byte(x):

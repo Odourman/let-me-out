@@ -1,4 +1,7 @@
  processor 6502
+ IFNCONST PLAYER_WALK
+PLAYER_WALK=0
+ ENDIF
  IFNCONST POLISH
 POLISH=0
  ENDIF
@@ -110,6 +113,10 @@ ShotXOK:
  jsr Position
 NoShotPosition:
  lda P0InitialColor
+ IF PLAYER_WALK
+ sta REFP0
+ ora #8
+ ENDIF
  sta COLUP0
  lda P0InitialX
  sec
@@ -505,7 +512,13 @@ MotionNoShot0:
  lda QueueHi,x
  sta P0Ptr+1
  lda QueueColor,x
+ IF PLAYER_WALK
+ sta REFP0
+ ENDIF
  and #$7f
+ IF PLAYER_WALK
+ ora #8
+ ENDIF
  sta COLUP0
  iny
  jmp PrepareLine

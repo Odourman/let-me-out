@@ -71,7 +71,11 @@ AssistLower:
  lda ShapeHi,y
  sbc #0
  sta QueueHi+1
+ IF PLAYER_WALK
+ lda #$86 ; NPC P0 assist never reflected
+ ELSE
  lda #$8e
+ ENDIF
  sta QueueColor+1
  jmp AssistAccepted
 AssistUpper:
@@ -104,11 +108,20 @@ AssistUpperInstall:
  sta QueueLo+1
  lda P0Ptr+1
  sta QueueHi+1
+ IF PLAYER_WALK
+ lda P0InitialColor ; retain actual player phase for the return switch
+ ora #$80
+ ELSE
  lda #$9e
+ ENDIF
  sta QueueColor+1
  lda NX,x
  sta P0InitialX
+ IF PLAYER_WALK
+ lda #$06 ; white, no reflection
+ ELSE
  lda #$0e
+ ENDIF
  sta P0InitialColor
  lda NDir,x
  lsr

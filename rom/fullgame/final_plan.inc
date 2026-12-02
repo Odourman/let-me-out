@@ -174,25 +174,17 @@ PlanFinish:
  ; exactly one P1 slot was selected, so no simultaneous reposition event.
  lda PX
  sta P0InitialX
- lda #$1e
- sta P0InitialColor
  IF PLAYER_WALK
+ ; Stage P0-only color: bit 3 is REFP0; real color restored by video.
+ lda #$16
  bit Aim
- bpl PlayerPhaseZero
- lda #<PlayerWalkAddress
- ldx #>PlayerWalkAddress
- bne PlayerPhaseReady
-PlayerPhaseZero:
- lda #<PlayerMaskAddress
- ldx #>PlayerMaskAddress
+ bpl PlayerPhaseReady
+ ora #8
 PlayerPhaseReady:
- sec
- sbc PY
- sta P0Ptr
- txa
- sbc #0
- sta P0Ptr+1
  ELSE
+ lda #$1e
+ ENDIF
+ sta P0InitialColor
  sec
  lda #<PlayerMaskAddress
  sbc PY
@@ -200,7 +192,6 @@ PlayerPhaseReady:
  lda #>PlayerMaskAddress
  sbc #0
  sta P0Ptr+1
- ENDIF
  lda PlanCount
  cmp #1
  bne PlanSentinel
