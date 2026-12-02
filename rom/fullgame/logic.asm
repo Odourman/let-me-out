@@ -16,6 +16,10 @@ InitialSeed:
 InitRoom:
  lda #0
  sta Hunt
+ IF CURVE_AUDIO
+ sta AlarmTicks
+ sta AUDV1
+ ENDIF
  sta Shot
  sta Pressed
  sta RoomDone
@@ -369,8 +373,12 @@ FireNewShot:
  bne StepShot
  ENDIF
  inc Shot
+ IF CURVE_AUDIO
+ jsr StartHuntAudio
+ ELSE
  lda #1
  sta Hunt
+ ENDIF
  lda Aim
  IF PLAYER_WALK
  and #$0f
@@ -941,6 +949,7 @@ TouchNext:
 TouchDone:
  rts
 
+ IF CURVE_AUDIO=0
 CardinalX:
  byte 1,0,255,0
  IF POLISH
@@ -966,6 +975,7 @@ CardinalY:
  ENDIF
  ENDIF
 
+ ENDIF
 ; Six points cover the 8x9 box in this 4x8 tile grid.
 HitBox:
  IF HEALTH_FAST_COLLISION && ARCADE && LOGIC_MAP

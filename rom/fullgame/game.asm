@@ -1,4 +1,7 @@
  processor 6502
+ IFNCONST CURVE_AUDIO
+CURVE_AUDIO=0
+ ENDIF
  IFNCONST PLAYER_WALK
 PLAYER_WALK=0
  ENDIF
@@ -219,6 +222,12 @@ RNGHi=$e4
 AUDC0=$15
 AUDF0=$17
 AUDV0=$19
+AUDC1=$16
+AUDF1=$18
+AUDV1=$1a
+ ; Historical bridge aliases are unused by final renderer; reserve in-bank RIOT only.
+AlarmTicks=BridgeOld
+EffectId=BridgeX
 
  MAC DrawPF
  lda PFData0,y
@@ -290,6 +299,11 @@ AdvancePlayerGait:
  ENDIF
  IF FINAL_ARCADE
  include "final_mod_high.inc"
+ IF CURVE_AUDIO
+ ORG $feed
+CardinalY:
+ byte 0,1,0,255,0,2,0,254,0,3,0,253,0,4,0,252
+ ENDIF
  ENDIF
  IF UNIFIED
  include "unified_tables.inc"
@@ -1357,6 +1371,26 @@ AggressivePatrol:
 AggressiveStrideDone:
  rts
  ENDIF
+ IF CURVE_AUDIO && LOGIC_MAP && FINAL_GAME
+ ORG $ffb5
+StartHuntAudio:
+ lda Hunt
+ bne AlarmStartDone
+ inc Hunt
+ lda #32
+ sta AlarmTicks
+ lda #31
+ sta AUDF1
+ lda #4
+ sta AUDC1
+ lda #5
+ sta AUDV1
+AlarmStartDone:
+ rts
+ IF * > $ffd0
+ ERR
+ ENDIF
+ ENDIF
  IF ARCADE && LOGIC
  ORG $ffd0
  IF BOOT_ONLY
@@ -1368,6 +1402,31 @@ HudEnter:
  ds 3,0
  ENDIF
  ENDIF
+ IF CURVE_AUDIO && LOGIC_MAP && FINAL_GAME
+ ORG $ffd6
+AggressiveStride:
+ lda Hunt
+ beq CurveDone
+ lda CapStart
+ cmp #4
+ bcc CurveOuterJump
+ cmp #8
+ bcs CurveOuterJump
+ lda FrameClock
+ lsr
+ tya
+ bcc CurveDouble
+ ora #8
+ bne CurveSet
+CurveDouble:
+ ora #4
+CurveSet:
+ tay
+CurveDone:
+ rts
+CurveOuterJump:
+ jmp CurveOuter
+ ELSE
  IF AGGRESSION=5 && LOGIC_MAP && FINAL_GAME
  ORG $ffd6
 AggressiveStride:
@@ -1391,6 +1450,7 @@ AggressivePatrol:
  jmp NpcStride
 AggressiveStrideDone:
  rts
+ ENDIF
  ENDIF
  IF * > $fff6
  ERR

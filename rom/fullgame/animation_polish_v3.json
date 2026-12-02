@@ -1,0 +1,53 @@
+{
+  "version": "V3-proportion-curve-TIA",
+  "player_cadence": "Aim high nibble counts successful axis pixels modulo 16; bit 7 selects phase. Freeze when blocked, firing or idle. Reset at room initialization.",
+  "player": [
+    [
+      24,
+      60,
+      24,
+      60,
+      56,
+      56,
+      52,
+      68,
+      4
+    ],
+    [
+      24,
+      60,
+      24,
+      60,
+      28,
+      28,
+      44,
+      34,
+      32
+    ]
+  ],
+  "large_male": [
+    [
+      60,
+      60,
+      120,
+      126,
+      62,
+      60,
+      52,
+      68,
+      4
+    ],
+    [
+      60,
+      60,
+      30,
+      126,
+      124,
+      60,
+      44,
+      34,
+      32
+    ]
+  ],
+  "player_render": "Single explicit asymmetric mask, second phase is its exact TIA REFP0 horizontal reflection; bit3 of P0-only color staging encodes reflection, OR8 restores true color. NPC P0 assist always unreflected."
+}

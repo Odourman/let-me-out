@@ -166,6 +166,20 @@ AssistReturn:
  ELSE
  ORG $fe4e
  ENDIF
+ IF CURVE_AUDIO
+ArcadeAudioTick:
+ jsr TickAlarm
+ lda AudioTicks
+ beq CurveAudioDone
+ dec AudioTicks
+ beq CurveMute
+ jmp AudioEnvelope
+CurveMute:
+ lda #0
+ sta AUDV0
+CurveAudioDone:
+ rts
+ ELSE
 NpcStride:
  cmp #8
  bcs NpcFastStride
@@ -183,6 +197,7 @@ NpcDoubleStride:
  tay
 NpcStrideDone:
  rts
+ ENDIF
  IF * > $fe6d
  ERR
  ENDIF

@@ -35,6 +35,44 @@ HealthBoxWall:
  sec
 HealthBoxDone:
  rts
+ IF CURVE_AUDIO
+ ORG $f9ca
+CurveOuter:
+ ; FrameClock wraps at 60; slots advance mod5, phase mod3 is fair per actor.
+ ldx FrameClock
+ lda FinalModLow,x
+ cmp #$40
+ lda #0
+ rol
+ tax
+ lda CapStart
+ cmp #8
+ txa
+ rol
+ tax
+ tya
+ ora CurveOffsets,x
+ tay
+ ldx Actor
+ rts
+CurveOffsets:
+ byte 0,12,4,8
+TickAlarm:
+ lda AlarmTicks
+ beq TickAlarmDone
+ lda RoomDone
+ beq TickAlarmActive
+ lda #1
+ sta AlarmTicks
+TickAlarmActive:
+ dec AlarmTicks
+ lda AlarmTicks
+ sta AUDF1
+ bne TickAlarmDone
+ sta AUDV1
+TickAlarmDone:
+ rts
+ ENDIF
  IF * > $fa00
  ERR
  ENDIF

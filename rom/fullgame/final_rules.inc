@@ -67,6 +67,11 @@ FinalScoreCap:
  lda #6
  sta ScoreBCD2
  jmp ArcadeLifeCheck
+ IF CURVE_AUDIO
+ ORG $fbed
+CardinalX:
+ byte 1,0,255,0,2,0,254,0,3,0,253,0,4,0,252
+ ENDIF
  IF * > $fc00
  ERR
  ENDIF

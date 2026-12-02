@@ -3,12 +3,12 @@ import argparse,subprocess,re,json,hashlib
 from pathlib import Path
 from build import HERE,ROOT,emit,DOOR_ROWS
 from map_bank import load_maps
-p=argparse.ArgumentParser();p.add_argument('--edge',choices=['top','bottom'],default='top');p.add_argument('--polish',action='store_true');p.add_argument('--dasm',default='/workspace/.g5ar-env01/bin/dasm');p.add_argument('--out',type=Path,required=True);p.add_argument('--late',action='store_true',default=True);p.add_argument("--four-room",action="store_true");p.add_argument("--aggression",type=int,choices=[0,2,3,4,5],default=0);p.add_argument("--new-gait",action="store_true");p.add_argument("--fast-box",action="store_true");p.add_argument("--animation-polish",action="store_true");a=p.parse_args();assert not a.animation_polish or (a.polish and a.new_gait and a.fast_box and a.aggression==5 and not a.four_room);assert not a.fast_box or (a.polish and a.aggression);assert a.polish or not (a.aggression or a.new_gait);a.out=a.out.resolve();a.out.mkdir(parents=True,exist_ok=True)
+p=argparse.ArgumentParser();p.add_argument('--edge',choices=['top','bottom'],default='top');p.add_argument('--polish',action='store_true');p.add_argument('--dasm',default='/workspace/.g5ar-env01/bin/dasm');p.add_argument('--out',type=Path,required=True);p.add_argument('--late',action='store_true',default=True);p.add_argument("--four-room",action="store_true");p.add_argument("--aggression",type=int,choices=[0,2,3,4,5],default=0);p.add_argument("--new-gait",action="store_true");p.add_argument("--fast-box",action="store_true");p.add_argument("--animation-polish",action="store_true");p.add_argument("--curve-audio",action="store_true");a=p.parse_args();assert not a.curve_audio or a.animation_polish;assert not a.animation_polish or (a.polish and a.new_gait and a.fast_box and a.aggression==5 and not a.four_room);assert not a.fast_box or (a.polish and a.aggression);assert a.polish or not (a.aggression or a.new_gait);a.out=a.out.resolve();a.out.mkdir(parents=True,exist_ok=True)
 # Existing dynamic builder generates the exact shared arcade and map data.
 subprocess.run(['python3','build.py','--dasm',str(a.dasm),'--edge',a.edge,'--blink','8','--logic-bank2','--progression','--dynamic-arcade'],cwd=HERE,check=True)
 # Native layout for the health-optimized simulation. Disable the old unused
 # bank-2 rendering planner, but preserve HUD and all simulation routines.
-flags=[f'-DPLAYER_WALK={int(a.animation_polish)}',f'-DFAST_BOX={int(a.fast_box)}',f'-DAGGRESSION={a.aggression}',f'-DPOLISH={int(a.polish)}','-DHEALTH_FAST_COLLISION=1','-DHEALTH_FAST_CARRIER=1','-DHEALTH_FAST_SPAWN=1','-DFINAL_GAME=1',f'-DFINAL_ARCADE={int(not a.four_room)}']
+flags=[f'-DCURVE_AUDIO={int(a.curve_audio)}',f'-DPLAYER_WALK={int(a.animation_polish)}',f'-DFAST_BOX={int(a.fast_box)}',f'-DAGGRESSION={a.aggression}',f'-DPOLISH={int(a.polish)}','-DHEALTH_FAST_COLLISION=1','-DHEALTH_FAST_CARRIER=1','-DHEALTH_FAST_SPAWN=1','-DFINAL_GAME=1',f'-DFINAL_ARCADE={int(not a.four_room)}']
 # Reuse bank 1's actual HUD/init. Its old scheduler is not called by this renderer.
 # Reassemble with FINAL_GAME and original pinned spawn address.
 boot_labels={parts[0]:parts[1] for l in (HERE/'logic.sym').read_text().splitlines() if len(parts:=l.split())>=2}
@@ -49,7 +49,7 @@ for group,bank in [(0,'video'),(1,'room-video')]:
   if a.new_gait:
    phases=json.loads((HERE/'aggression_gait.json').read_text())['phases']
    if a.animation_polish:
-    revised=json.loads((HERE/'animation_polish_v2.json').read_text())
+    revised=json.loads((HERE/('animation_polish_v3.json' if a.curve_audio else 'animation_polish_v2.json')).read_text())
     phases[0]=revised['large_male']
     masks[0]=('PlayerMask',revised['player'][0])
    for i,(left,right) in enumerate(phases):

@@ -1,3 +1,34 @@
+ IF CURVE_AUDIO
+ ORG $fa6e
+ArcadeSound:
+ ; Pickup has priority until its short two-tone envelope completes.
+ tay
+ lda EffectId
+ cmp #2
+ bne CurvePlayEffect
+ lda AudioTicks
+ bne CurveSoundDone
+CurvePlayEffect:
+ sty EffectId
+ lda ArcadeControl,y
+ sta AUDC0
+ lda ArcadeFrequency,y
+ sta AUDF0
+ lda ArcadeVolume,y
+ sta AUDV0
+ lda ArcadeDuration,y
+ sta AudioTicks
+CurveSoundDone:
+ rts
+ArcadeControl:
+ byte 8,8,4,4,4,3,4
+ArcadeFrequency:
+ byte 6,12,12,8,4,30,2
+ArcadeVolume:
+ byte 5,8,8,7,9,10,9
+ArcadeDuration:
+ byte 4,12,12,7,14,18,18
+ ELSE
  ORG $fa6e
 ArcadeSound:
  ; Provisional TIA effects: shot, destruction, pickup, unlock, exit, death, extra life.
@@ -30,6 +61,7 @@ ArcadeAudioTick:
 ArcadeAudioDone:
  rts
 
+ ENDIF
  IF HEALTH_FAST_COLLISION
  include "health_collision_column.inc"
  ENDIF
