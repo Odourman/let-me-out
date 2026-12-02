@@ -1,0 +1,18 @@
+{
+  "source_commit": "b7bca289f3d2d53760a02693fd1d479eb24c4d0d",
+  "baseline": "ee14c4f8ab990ed1c482752107bc20906b572ddc",
+  "sha256": "7c247e277a02b8c14679bda7440b02e7aa76eb67848cfb02499ab9d48a98c054",
+  "size": 16384,
+  "delta": [
+    {
+      "offset": "0x2bfc",
+      "from": "ff",
+      "to": "00"
+    }
+  ],
+  "status": "DEVELOPER_CANDIDATE_NOT_PROMOTED",
+  "build": "python3 build_finish.py --polish --new-gait --aggression 5 --fast-box --animation-polish --curve-audio --music-v4 --fair-key --dual-priority --fast-touch --event-priority --dasm /path/to/dasm --out <dir>",
+  "ci_stress_natural": 46989777585,
+  "ci_directed": 46990992789,
+  "ci_stella": 46990630632
+}
