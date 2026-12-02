@@ -309,11 +309,24 @@ VolumeReady:
  ENDIF
  jsr DeathTicks
  jsr Gameplay
+ IF EVENT_PRIORITY
+ ; Pending exit retains original no-NPC-move crossing, but shot/contact resolve.
+ lda RoomDone
+ cmp #1
+ beq CheckContact
+ jsr MoveNPC
+CheckContact:
+ jsr Touch
+ jmp FinishEvents
+PickupThenReturn:
+ jsr KeyPickup
+ ELSE
  lda RoomDone
  bne SkipUpdate
  jsr KeyPickup
  jsr MoveNPC
  jsr Touch
+ ENDIF
 SkipUpdate:
  IF PROGRESSION && LOGIC_MAP
  ldx RoomNumber
@@ -439,7 +452,11 @@ PolishDoorY:
  ENDIF
  ENDIF
  jsr VerticalDoor
+ IF EVENT_PRIORITY
+ bcs StepShot
+ ELSE
  bcs DoneGameplay
+ ENDIF
  IF POLISH
 PolishOrdinaryY:
  ENDIF
@@ -516,10 +533,16 @@ PolishDoorCheckDone:
  bne OrdinaryDoorWall
  lda Unlocked
  bne CrossDoor
+ IF EVENT_PRIORITY
+ ; Pending unlock, overwritten by Touch on death.
+ lda #3
+ sta RoomDone
+ ELSE
  inc Unlocked
  IF ARCADE
  lda #3
  jsr ArcadeSound
+ ENDIF
  ENDIF
  sec
  rts
@@ -555,6 +578,11 @@ PolishCrossDone:
  ENDIF
  ENDIF
  inc RoomDone
+ IF EVENT_PRIORITY
+ sec
+ rts
+CommitExit:
+ ENDIF
  IF ARCADE
  IF CURVE_AUDIO
  jsr StopAlarm
@@ -575,6 +603,9 @@ NextSurvivor:
  bpl Survivors
  IF POLISH
  jsr PolishBest
+ ENDIF
+ IF EVENT_PRIORITY
+ jmp SkipUpdate
  ENDIF
 DoorHandled:
  sec
@@ -720,7 +751,11 @@ DeathLoop:
  sta KeyX
  lda NY,x
  sta KeyY
+ IF EVENT_PRIORITY
+ lda #3 ; dropped this update, not yet eligible for pickup
+ ELSE
  lda #1
+ ENDIF
  sta KeyState
 DeathNext:
  dex
@@ -922,25 +957,34 @@ NoOverlap:
 Touch:
  lda Hunt
  beq TouchDone
+ IF EVENT_PRIORITY=0
  lda PX
  sta TX
  lda PY
  sta TY
+ ENDIF
  ldx #4
 TouchLoop:
  lda Life,x
  bpl TouchNext
  IF FAST_TOUCH
- ; Identical unsigned modular AABB predicate, inline to avoid JSR/RTS
- ; and the carry normalization in Overlap. TX/TY unchanged.
+ ; Identical unsigned modular AABB predicate, inline to avoid JSR/RTS.
+ IF EVENT_PRIORITY
+ lda PX
+ ELSE
  lda TX
+ ENDIF
  sec
  sbc NX,x
  clc
  adc #7
  cmp #15
  bcs TouchNext
+ IF EVENT_PRIORITY
+ lda PY
+ ELSE
  lda TY
+ ENDIF
  sec
  sbc NY,x
  clc

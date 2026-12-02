@@ -1,4 +1,7 @@
  processor 6502
+ IFNCONST EVENT_PRIORITY
+EVENT_PRIORITY=0
+ ENDIF
  IFNCONST FAST_TOUCH
 FAST_TOUCH=0
  ENDIF
@@ -307,6 +310,26 @@ AdvancePlayerGait:
  include "final_plan_tail.inc"
  ENDIF
  IF FINAL_ARCADE
+ IF EVENT_PRIORITY
+ ; Finalize every logical update before renderer sees it. Fresh key is normalized
+ ; even on death; death cancels pending door events without any earned reward.
+ ORG $fe57
+FinishEvents:
+ lda KeyState
+ cmp #3
+ bne FinishDoor
+ lsr KeyState
+ jmp SkipUpdate
+FinishDoor:
+ lda RoomDone
+ beq FinishPickup
+ jmp CommitPending
+FinishPickup:
+ jmp PickupThenReturn
+ IF * > $fe6d
+ ERR
+ ENDIF
+ ENDIF
  include "final_mod_high.inc"
  IF CURVE_AUDIO
  ORG $feed
@@ -1401,6 +1424,21 @@ StartHuntAudio:
  sta AUDV1
 AlarmStartDone:
  rts
+ ENDIF
+ IF EVENT_PRIORITY
+CommitPending:
+ lsr
+ beq CommitExitJump
+ bcc FinishPending
+ lda #0
+ sta RoomDone
+ inc Unlocked
+ lda #3
+ jsr ArcadeSound
+FinishPending:
+ jmp SkipUpdate
+CommitExitJump:
+ jmp CommitExit
  ENDIF
  IF * > $ffd0
  ERR
