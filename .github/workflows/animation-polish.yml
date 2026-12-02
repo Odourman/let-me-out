@@ -1,0 +1,171 @@
+name: 30-fastbox animation native campaign
+on:
+  push:
+    branches: [rom-dev/30-fastbox-animation-polish]
+    paths:
+      - '.github/workflows/animation-polish.yml'
+      - 'rom/fullgame/*.asm'
+      - 'rom/fullgame/*.inc'
+      - 'rom/fullgame/*.py'
+      - 'rom/fullgame/animation_polish_v1.json'
+permissions:
+  contents: read
+jobs:
+  directed:
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [403, 404]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      SEED: ${{ matrix.seed }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y dasm python3-pil libsdl2-2.0-0 libgl1
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl --fail --location --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+      - name: Native baseline guards and repeat candidate build
+        run: |
+          set -euxo pipefail
+          cd rom/fullgame
+          r="$RUNNER_TEMP/animation"
+          mkdir -p "$r"
+          python3 build_finish.py --polish --dasm /usr/bin/dasm --out "$r/p9" >"$r/p9.log" 2>&1 || { cat "$r/p9.log"; exit 1; }
+          echo "4f45c53e3815fa0ebd5ee993e504b557d8b26c93290d1cdba14566324fdf3dba  $r/p9/let-me-out.bin" | sha256sum -c
+          python3 build_finish.py --polish --new-gait --aggression 5 --fast-box --dasm /usr/bin/dasm --out "$r/base" >"$r/base.log" 2>&1 || { cat "$r/base.log"; exit 1; }
+          echo "e867c45a3d152c925bebd57c2184814512076bd6ac07ee6577b04efe739bf989  $r/base/let-me-out.bin" | sha256sum -c
+          for build in build rebuild; do
+            python3 build_finish.py --polish --new-gait --aggression 5 --fast-box --animation-polish --dasm /usr/bin/dasm --out "$r/$build" >"$r/$build.log" 2>&1 || { cat "$r/$build.log"; exit 1; }
+          done
+          cmp "$r/build/let-me-out.bin" "$r/rebuild/let-me-out.bin"
+          sha256sum "$r/build/let-me-out.bin" | tee "$r/candidate-sha256.txt"
+          python3 rom_inventory.py "$r/build" --details >"$r/inventory.json"
+          grep -E '^(PlayerMask|PlayerWalkMask|PF1Compact|PF2Compact) ' "$r/build/video.sym" || true
+      - name: Stress and original negative witness
+        if: success()
+        run: |
+          set -euo pipefail
+          cd rom/fullgame
+          r="$RUNNER_TEMP/animation"
+          python3 stress_finish.py "$r/build/let-me-out.bin" "$SEED" >"$r/stress.log" 2>&1 || { tail -30 "$r/stress.log"; exit 1; }
+          grep '"event": "stress_summary"' "$r/stress.log"
+          python3 - "$r" <<'PY'
+          import json,sys
+          from pathlib import Path
+          r=Path(sys.argv[1])
+          d=next(x for l in (r/'stress.log').open() if l.startswith('{') and (x:=json.loads(l)).get('event')=='stress_summary')
+          assert d['completed']==10000 and d['hist']=={'262':9977} and not d['bad'],d
+          PY
+      - name: Directed native regression including all player directions
+        if: always() && matrix.seed == 403
+        run: |
+          set -uo pipefail
+          cd rom/fullgame
+          export LMO_ANIMATION_POLISH=1
+          r="$RUNNER_TEMP/animation"
+          rom="$r/build/let-me-out.bin"
+          test -f "$rom" || exit 1
+          failed=0
+          check() { name="$1"; shift; "$@" >"$r/$name.log" 2>&1 || { tail -20 "$r/$name.log"; failed=1; }; }
+          check box python3 probe_fast_box.py "$rom"
+          check map python3 prove_map_service.py "$rom" --whole-symbols "$r/build/map-service.sym" --progression
+          check speed python3 probe_aggression_speed.py "$rom"
+          check gait python3 probe_aggression_gait.py "$rom" "$r/gait" top --per-stratum 5
+          check keys python3 probe_aggression_keys.py "$rom" "$r/keys"
+          check phases python3 probe_gait_phases.py "$rom" "$r/phases"
+          check rules python3 probe_polish_rules.py "$rom" "$r/rules"
+          check boot python3 prove_boot.py "$rom" "$r/boot"
+          check player python3 probe_player_walk.py "$rom" "$r/player"
+          python3 - "$r" <<'PY' || failed=1
+          import json,sys
+          from pathlib import Path
+          r=Path(sys.argv[1])
+          def rows(name,event):return [d for l in (r/(name+'.log')).open() if l.startswith('{') and (d:=json.loads(l)).get('event')==event]
+          checks={}
+          checks['box']=rows('box','geometry_equivalence')[0]['byte_input_pairs']==262144 and rows('box','box_summary')[0]['actual_cpu_cases']==860
+          checks['map']=len(rows('map','wall'))==40
+          c=rows('gait','coverage');k=rows('keys','key_all');g=rows('phases','phase_capture');s=rows('speed','speed_fixture')
+          checks['coverage']=len(c)==60 and all(d['scanlines']=={'262':1} and d['pf_missing']==d['pf_extra']==d['player_missing']==d['player_extra']==0 and all(a==0 or a==b for a,b in d['npc_pixels']) for d in c)
+          checks['key']=len(k)==80 and all(d['scanlines']=={'262':1} and d['key_visible']==d['key_expected'] and d['shot_visible']==d['shot_expected'] and d['player_missing']==0 for d in k)
+          checks['npc_phase']=len(g)==8 and all(d['visible']==d['expected'] and d['extra']==0 and d['scanlines']==262 for d in g)
+          checks['speed']=len(s)==6 and all(not d['bad'] and not d['gait_errors'] for d in s)
+          checks['doors']=len(rows('rules','door'))==4 and all(d['aperture']==256 and d['wrong_edge_blocked'] and d['physical_exit'] for d in rows('rules','door'))
+          checks['boots']=len(rows('boot','boot'))==4
+          checks['player']=len(rows('player','player_walk_summary'))==1
+          print('ANIMATION_DIRECTED',json.dumps(checks))
+          assert all(checks.values())
+          PY
+          exit "$failed"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: animation-directed-${{ matrix.seed }}
+          path: ${{ runner.temp }}/animation/
+  gameplay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y dasm python3-pil ffmpeg xvfb xauth libsdl2-2.0-0 libgl1
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl --fail --location --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+      - name: Natural controller-only candidate gameplay
+        run: |
+          set -euxo pipefail
+          cd rom/fullgame
+          r="$RUNNER_TEMP/gameplay"
+          mkdir -p "$r"
+          python3 build_finish.py --polish --new-gait --aggression 5 --fast-box --animation-polish --dasm /usr/bin/dasm --out "$r/build" >"$r/build.log" 2>&1 || { cat "$r/build.log"; exit 1; }
+          rom="$r/build/let-me-out.bin"
+          sha256sum "$rom" | tee "$r/candidate-sha256.txt"
+          python3 play_keyblind.py results/aggression-compare/30-fastbox/let-me-out.bin "$r/baseline" --limit 1800 --exits 10 >"$r/baseline.log" 2>&1
+          python3 play_keyblind.py "$rom" "$r/candidate" --limit 4200 --exits 12 >"$r/candidate.log" 2>&1
+          python3 play_keyblind.py "$rom" "$r/candidate2" --limit 4200 --exits 12 --menu-wait 53 >"$r/candidate2.log" 2>&1
+          grep '"event": "finish"' "$r/"{baseline,candidate,candidate2}.log
+          python3 audit_keyblind_policy.py "$r/baseline.log" "$r/candidate.log" "$r/candidate2.log" >"$r/policy.log" 2>&1
+          grep '"event": "policy_audit"' "$r/policy.log"
+      - name: Exact identical-input gameplay comparison and native pixel video
+        if: always()
+        run: |
+          set -uo pipefail
+          cd rom/fullgame
+          r="$RUNNER_TEMP/gameplay"
+          rom="$r/build/let-me-out.bin"
+          test -f "$r/candidate.log" || exit 1
+          failed=0
+          python3 verify_keyblind_equivalence.py "$rom" "$r/baseline.log" >"$r/equivalence.log" 2>&1 || { tail -20 "$r/equivalence.log"; failed=1; }
+          grep '"event": "equivalence_summary"' "$r/equivalence.log" || true
+          LMO_ANIMATION_POLISH=1 python3 audit_keyblind_replay.py "$rom" "$r/candidate.log" "$r/video" --new-gait >"$r/video.log" 2>&1 || { tail -20 "$r/video.log"; failed=1; }
+          grep '"event": "video_summary"' "$r/video.log" || true
+          python3 stack_replay_v.py "$rom" "$r/candidate.log" >"$r/stack.log" 2>&1 || { tail -20 "$r/stack.log"; failed=1; }
+          grep '"event": "stack_replay_end"' "$r/stack.log" || true
+          exit "$failed"
+      - name: Native TIA replay audio (separate capture)
+        if: always()
+        run: |
+          set -uo pipefail
+          r="$RUNNER_TEMP/gameplay"
+          test -f "$r/video/polish.playback" || exit 1
+          mkdir -p "$r/audio"
+          cd "$r/audio"
+          export SDL_AUDIODRIVER=dummy HOME="$r/audio" XDG_CONFIG_HOME="$r/audio" XDG_DATA_HOME="$r/audio"
+          timeout 160 xvfb-run -a /workspace/.g5ar-env01/bin/gopher2600 RUN -wav -tv NTSC -fpscap=false -playbackIgnoreDigest "$r/video/polish.playback" >audio.log 2>&1 || { tail -30 audio.log; exit 1; }
+          find . -type f -name '*.wav' -print
+          wav="$(find . -type f -name '*.wav' | head -1)"
+          test -n "$wav" || exit 1
+          ffprobe -v error -show_format -show_streams "$wav" >wav-probe.txt
+          ffmpeg -v error -y -i "$r/video/gameplay-silent.mp4" -i "$wav" -c:v copy -c:a aac "$r/video/gameplay-with-separate-replay-audio.mp4"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: animation-natural-video-and-stack
+          path: ${{ runner.temp }}/gameplay/
