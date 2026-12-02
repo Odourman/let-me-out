@@ -982,6 +982,11 @@ HitPoint:
  IF PROGRESSION && LOGIC_MAP
  sty MapSavedY
  tay
+ IF FAST_BOX
+ txa
+ and #31
+ tax
+ ENDIF
  lda ColumnMask,x
  and (MapPtr),y
  beq IndexedOpen

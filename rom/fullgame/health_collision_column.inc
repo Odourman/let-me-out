@@ -1,5 +1,19 @@
  ORG $faad
 HealthHitColumn:
+ IF FAST_BOX
+ ldy Tile
+ lda (MapPtr),y
+ and MapSavedY
+ bne HealthColumnWall
+ tya
+ clc
+ adc #5
+ tay
+ lda (MapPtr),y
+ and MapSavedY
+ beq HealthColumnOpen
+HealthColumnWall:
+ ELSE
  lda ColumnByte,x
  clc
  adc Tile
@@ -14,6 +28,7 @@ HealthHitColumn:
  ora MapSavedY
  and ColumnMask,x
  beq HealthColumnOpen
+ ENDIF
  sec
  rts
 HealthColumnOpen:

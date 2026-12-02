@@ -4,6 +4,9 @@
 ; Scratch Tile and MapSavedY are dead outside this call; Tmp is preserved.
  ORG $f9c5
 HealthHitBox:
+ IF FAST_BOX
+ jmp FastBoxBody
+ ELSE
  lda TX
  cmp #153
  bcs HealthBoxWall
@@ -27,6 +30,7 @@ HealthHitBox:
  adc #7
  tax
  jmp HealthHitColumn
+ ENDIF
 HealthBoxWall:
  sec
 HealthBoxDone:

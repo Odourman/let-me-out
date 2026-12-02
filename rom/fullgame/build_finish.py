@@ -3,12 +3,12 @@ import argparse,subprocess,re,json,hashlib
 from pathlib import Path
 from build import HERE,ROOT,emit,DOOR_ROWS
 from map_bank import load_maps
-p=argparse.ArgumentParser();p.add_argument('--edge',choices=['top','bottom'],default='top');p.add_argument('--polish',action='store_true');p.add_argument('--dasm',default='/workspace/.g5ar-env01/bin/dasm');p.add_argument('--out',type=Path,required=True);p.add_argument('--late',action='store_true',default=True);p.add_argument("--four-room",action="store_true");p.add_argument("--aggression",type=int,choices=[0,2,3,4,5],default=0);p.add_argument("--new-gait",action="store_true");a=p.parse_args();assert a.polish or not (a.aggression or a.new_gait);a.out=a.out.resolve();a.out.mkdir(parents=True,exist_ok=True)
+p=argparse.ArgumentParser();p.add_argument('--edge',choices=['top','bottom'],default='top');p.add_argument('--polish',action='store_true');p.add_argument('--dasm',default='/workspace/.g5ar-env01/bin/dasm');p.add_argument('--out',type=Path,required=True);p.add_argument('--late',action='store_true',default=True);p.add_argument("--four-room",action="store_true");p.add_argument("--aggression",type=int,choices=[0,2,3,4,5],default=0);p.add_argument("--new-gait",action="store_true");p.add_argument("--fast-box",action="store_true");a=p.parse_args();assert not a.fast_box or (a.polish and a.aggression);assert a.polish or not (a.aggression or a.new_gait);a.out=a.out.resolve();a.out.mkdir(parents=True,exist_ok=True)
 # Existing dynamic builder generates the exact shared arcade and map data.
 subprocess.run(['python3','build.py','--dasm',str(a.dasm),'--edge',a.edge,'--blink','8','--logic-bank2','--progression','--dynamic-arcade'],cwd=HERE,check=True)
 # Native layout for the health-optimized simulation. Disable the old unused
 # bank-2 rendering planner, but preserve HUD and all simulation routines.
-flags=[f'-DAGGRESSION={a.aggression}',f'-DPOLISH={int(a.polish)}','-DHEALTH_FAST_COLLISION=1','-DHEALTH_FAST_CARRIER=1','-DHEALTH_FAST_SPAWN=1','-DFINAL_GAME=1',f'-DFINAL_ARCADE={int(not a.four_room)}']
+flags=[f'-DFAST_BOX={int(a.fast_box)}',f'-DAGGRESSION={a.aggression}',f'-DPOLISH={int(a.polish)}','-DHEALTH_FAST_COLLISION=1','-DHEALTH_FAST_CARRIER=1','-DHEALTH_FAST_SPAWN=1','-DFINAL_GAME=1',f'-DFINAL_ARCADE={int(not a.four_room)}']
 # Reuse bank 1's actual HUD/init. Its old scheduler is not called by this renderer.
 # Reassemble with FINAL_GAME and original pinned spawn address.
 boot_labels={parts[0]:parts[1] for l in (HERE/'logic.sym').read_text().splitlines() if len(parts:=l.split())>=2}
@@ -89,6 +89,13 @@ for name,org,lo in [('Low',0xf8b0,0),('High',0xff26,80)]:
  (HERE/('final_pos_'+name.lower()+'.inc')).write_text(f' ORG ${org:04x}\n'+emit('Position'+name,[position_byte(x) for x in range(lo,lo+80)]))
 for name,org,lo in [('Low',0xfc6e,0),('Hi',0xfe6d,128)]:
  (HERE/('final_mod_'+('low' if lo==0 else 'high')+'.inc')).write_text(f' ORG ${org:04x}\n'+emit('FinalMod'+name,[(v%7)|((v%5)<<3)|((v%3)<<6) for v in range(lo,lo+128)]))
+# Only the final optional bank-2 build uses a compact periodic point mask
+# and a union-of-columns box mask. Historical builds retain all 160 bytes.
+if a.fast_box:
+ collision=(HERE/'collision.inc').read_text()
+ start=collision.index('ColumnMask:');end=collision.index('SpawnX:',start)
+ boxmask=[sum(1<<j for j in range(x//4,min(7,(x+7)//4)+1)) for x in range(32)]
+ (HERE/'collision.inc').write_text(collision[:start]+emit('ColumnMask',[1<<(x//4) for x in range(32)])+emit('BoxMask',boxmask)+' include "fast_box.inc"\n'+collision[end:])
 subprocess.run([a.dasm,'game.asm','-DLOGIC_BANK2=1','-DLOGIC_MAP=1','-DMAP_COLLISION=0','-DPROGRESSION=1','-DROOM_VIDEO=0','-DLOGIC=1','-DR2_EVENT=0','-DCAP_KERNEL=0','-DUNIFIED=0','-DFIVE=0','-DGENERAL=0','-DEVENTPLAN=0','-DARCADE=1','-DFLEX=0','-DBLINK_ON=8',f'-DTOP_DOOR={int(a.edge=="top")}',*flags,'-f3','-omap-service.bank','-smap-service.sym','-lmap-service.lst'],cwd=HERE,check=True)
 banks=[(HERE/f'{name}.bank').read_bytes() for name in ['video','logic','map-service','room-video']]
 assert all(len(b)==4096 and b[0xffa:]==bytes.fromhex('80ff80ff80ff') for b in banks)
