@@ -1,0 +1,56 @@
+name: Animation V2b exact binary checkpoint
+on:
+  push:
+    branches: [rom-dev/30-fastbox-animation-polish]
+    paths: ['.github/workflows/animation-v2b-checkpoint.yml']
+permissions:
+  contents: write
+jobs:
+  checkpoint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: sudo apt-get update && sudo apt-get install -y dasm
+      - name: Native binary checkpoint (not promotion)
+        shell: bash
+        run: |
+          set -euxo pipefail
+          source=7bb12483c3e9a38ef45b649067c170c6c6c42409
+          test -z "$(git diff "$source" HEAD -- rom/fullgame design)"
+          r="$RUNNER_TEMP/animation-checkpoint"
+          mkdir -p "$r"
+          cd rom/fullgame
+          python3 build_finish.py --polish --new-gait --aggression 5 --fast-box --animation-polish --dasm /usr/bin/dasm --out "$r/build" >"$r/build.log" 2>&1 || { cat "$r/build.log"; exit 1; }
+          python3 build_finish.py --polish --new-gait --aggression 5 --fast-box --animation-polish --dasm /usr/bin/dasm --out "$r/rebuild" >"$r/rebuild.log" 2>&1 || { cat "$r/rebuild.log"; exit 1; }
+          cmp "$r/build/let-me-out.bin" "$r/rebuild/let-me-out.bin"
+          test "$(wc -c < "$r/build/let-me-out.bin")" -eq 16384
+          sha256sum "$r/build/let-me-out.bin" | tee "$r/candidate-sha256.txt"
+          cd ../..
+          dest=rom/fullgame/results/animation-polish-v2b
+          mkdir -p "$dest"
+          cp "$r/build/let-me-out.bin" "$dest/let-me-out.bin"
+          python3 - "$r" "$dest" "$source" <<'PY'
+          import hashlib,json,sys
+          from pathlib import Path
+          r,dest,source=sys.argv[1:]
+          b=(Path(r)/'build/let-me-out.bin').read_bytes()
+          data={'source_commit':source,'sha256':hashlib.sha256(b).hexdigest(),'size':len(b),'format':'F6 NTSC','status':'NATIVE_REPRODUCED_TRIAL_NOT_PROMOTED','build':'python3 build_finish.py --polish --new-gait --aggression 5 --fast-box --animation-polish --dasm /usr/bin/dasm --out <dir>'}
+          (Path(dest)/'identity.json').write_text(json.dumps(data,indent=2)+'\n')
+          (Path(r)/'identity.json').write_text(json.dumps(data,indent=2)+'\n')
+          print(json.dumps(data))
+          PY
+          mapfile -t sources < <(git ls-files rom/fullgame design | grep -vE '^rom/fullgame/(results/|evidence/|__pycache__/)')
+          git archive --format=zip --output="$r/source.zip" "$source" "${sources[@]}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f "$dest/let-me-out.bin" "$dest/identity.json"
+          git commit -m "Archive native V2b animation trial ROM, no promotion"
+          git push origin HEAD:refs/heads/rom-dev/30-fastbox-animation-polish
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: animation-v2b-source-and-rom
+          path: ${{ runner.temp }}/animation-checkpoint/
