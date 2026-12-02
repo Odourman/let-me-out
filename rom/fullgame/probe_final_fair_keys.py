@@ -32,7 +32,7 @@ with Session([str(BIN),'HEADLESS',str(a.rom.resolve())],'polish-all-key',session
      if not candidates:break
      xs.append(rng.choice(candidates))
     if len(xs)==7:break
-   for phase in (1,9):
+   for phase in (0,1,2):
     stop_at(s,video['Frame']);d={0xa9:0,0xac:3,0xba:room,0x80:xs[0],0x81:y,0x84:1,0x85:xs[6],0x86:y+4,0x87:8,0x88:0,0x90:phase,0xa6:1,0xae:0,0xaf:1,0xb0:xs[1],0xb1:y,0xb2:0,0xb3:0}
     for base,vals in [(0x91,xs[1:6]),(0x96,[y]*5),(0x9b,[0,4,8,12,0]),(0xa0,[0,255,255,255,255])]:d.update({base+i:v for i,v in enumerate(vals)})
     for addr,val in d.items():s.command(f'POKE 0x{addr:04x} 0x{val:02x}')
