@@ -89,8 +89,14 @@ ReserveNext:
  dex
  bpl ReserveLoop
 StartSort:
+ IF DUAL_PRIORITY
+ jmp PlanRefine
+ nop
+ ELSE
  lda #0
  sta PlanCount
+ ENDIF
+StartSortReady:
  sta PlanEnd
  sta ChosenMask
 SortNext:
