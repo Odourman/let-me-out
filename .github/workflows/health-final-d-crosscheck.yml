@@ -1,0 +1,95 @@
+name: HEALTH Final D independent Stella and axes
+on:
+  push:
+    branches: [audit/health-final-d-20261202]
+    paths: ['.github/workflows/health-final-d-crosscheck.yml']
+permissions:
+  contents: read
+jobs:
+  stella:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y python3-pil dasm stella xvfb xauth xdotool x11-utils libgl1-mesa-dri ffmpeg
+      - name: Native exact D and stock Stella
+        run: |
+          set -euxo pipefail
+          cd rom/fullgame
+          r="$RUNNER_TEMP/stella"
+          mkdir -p "$r/profile" "$r/shots"
+          python3 build_finish.py --polish --new-gait --aggression 5 --fast-box --animation-polish --curve-audio --music-v4 --fair-key --dual-priority --fast-touch --event-priority --dasm /usr/bin/dasm --out "$r/build" >"$r/build.log" 2>&1
+          echo "dc5953da936719b98f941f01c24d02463a18d071d9c59ca1157dab3f09d36edd  $r/build/let-me-out.bin" | sha256sum -c
+          dpkg-query -W stella | tee "$r/version.txt"
+          export SDL_AUDIODRIVER=dummy LIBGL_ALWAYS_SOFTWARE=1 SDL_RENDER_DRIVER=software
+          xvfb-run -a -e "$r/xvfb.log" -s '-screen 0 1600x1200x24 -nolisten tcp' bash -c '
+            set -euxo pipefail
+            r="$1"; export HOME="$r/profile" XDG_CONFIG_HOME="$r/profile" SDL_VIDEODRIVER=x11
+            xdpyinfo >"$r/display.txt"
+            stella -video software -audio.enabled 0 -format NTSC -type F6 -ss1x 1 -sssingle 0 -snapname rom -snapsavedir "$r/shots" "$r/build/let-me-out.bin" >"$r/stella.stdout" 2>"$r/stella.stderr" &
+            p=$!; trap "kill $p 2>/dev/null || true" EXIT
+            window=""
+            for i in $(seq 1 60); do
+              kill -0 "$p" || break
+              window="$(xdotool search --onlyvisible --name . 2>/dev/null | tail -1 || true)"
+              test -z "$window" || break
+              sleep .25
+            done
+            xwininfo -root -tree >"$r/windows.txt"
+            test -n "$window"
+            xdotool windowfocus --sync "$window"; xdotool key F12
+            xdotool keydown space; sleep .3; xdotool keyup space; sleep .5; xdotool key F12
+            for key in Right Up Left Down; do
+              xdotool keydown "$key"; sleep .3; xdotool keyup "$key"; xdotool key F12; sleep .2
+            done
+            xdotool keydown space; sleep .2; xdotool keyup space; sleep .5; xdotool key F12
+          ' _ "$r" | tee "$r/visual.log"
+          find "$r/shots" -name '*.png' -print
+          test "$(find "$r/shots" -name '*.png' | wc -l)" -ge 5
+      - name: Validate and expose native snapshots
+        if: always()
+        run: |
+          python3 - "$RUNNER_TEMP/stella" <<'PY'
+          import sys,base64,json,hashlib
+          from pathlib import Path
+          from PIL import Image
+          root=Path(sys.argv[1])
+          for p in sorted((root/'shots').glob('*.png')):
+            im=Image.open(p).convert('RGB');assert len(im.getcolors(im.width*im.height))>2
+            print('HEALTH_STELLA_IMAGE_BASE64',p.name,base64.b64encode(p.read_bytes()).decode())
+            print('HEALTH_STELLA_IMAGE',json.dumps(dict(name=p.name,size=im.size,sha256=hashlib.sha256(p.read_bytes()).hexdigest())))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: HEALTH-FINAL-D-STELLA
+          path: ${{ runner.temp }}/stella/
+
+  axes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y dasm python3-pil libsdl2-2.0-0 libgl1
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+      - name: Rebuild D and physical partial-axis controls
+        run: |
+          set -euxo pipefail
+          r="$RUNNER_TEMP/axes"
+          mkdir -p "$r"
+          cd rom/fullgame
+          python3 build_finish.py --polish --new-gait --aggression 5 --fast-box --animation-polish --curve-audio --music-v4 --fair-key --dual-priority --fast-touch --event-priority --dasm /usr/bin/dasm --out "$r/build" >"$r/build.log" 2>&1
+          echo "dc5953da936719b98f941f01c24d02463a18d071d9c59ca1157dab3f09d36edd  $r/build/let-me-out.bin" | sha256sum -c
+          cd ../..
+          python3 health-final-d-audit/axes.py "$r/build/let-me-out.bin" >"$r/axes.jsonl" 2>&1 || { tail -25 "$r/axes.jsonl"; exit 1; }
+          grep '"event": "partial_axis_summary"' "$r/axes.jsonl"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: HEALTH-FINAL-D-AXES
+          path: ${{ runner.temp }}/axes/
