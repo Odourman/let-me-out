@@ -60,6 +60,8 @@ with Session([str(BIN),'HEADLESS',str(rom)],'player-walk-directed',session_limit
         input_for();stop_at(s,video['Frame'])
         data={0xa9:0,0xac:3,0xba:room,0x80:pos[0],0x81:pos[1],0x82:8,0x83:0,0x84:0,0x88:0,0xaf:0,0xb2:0,0xb3:0,0xa6:1,0x90:1,**{0xa0+i:0 for i in range(5)}}
         for addr,val in data.items():s.command(f'POKE 0x{addr:04x} 0x{val:02x}')
+        # STEP FRAME first reaches the next frame boundary; drain the pre-fixture raster.
+        s.command('STEP FRAME')
     def one(name,kind,i):
         before=state();bounds=frame(s,counts);after=state()
         assert counts.get(262,0)==sum(counts.values()),counts
