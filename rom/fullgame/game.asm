@@ -307,6 +307,16 @@ AdvancePlayerGait:
  adc #$10
  sta Aim
  rts
+ IF RENDER_AI
+RenderBothBlocked:
+ inc TryDir
+ lda #1
+ sta Retry
+ jmp NormalRetry
+ IF * > $fd00
+ ERR
+ ENDIF
+ ENDIF
  ENDIF
  ENDIF
  IF FINAL_GAME

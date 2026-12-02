@@ -57,6 +57,15 @@ CurveOuter:
  rts
 CurveOffsets:
  byte 0,12,4,8
+ IF RENDER_AI
+ ; Old V3 siren tick is not called in MUSIC_V4. Preserve StopAlarm address.
+RenderSign:
+ byte 0,255,255,0
+RenderAdjust:
+ byte 0,0,1,255
+RenderAlt:
+ byte 1,2,3,0
+ ELSE
 TickAlarm:
  lda AlarmTicks
  beq TickAlarmDone
@@ -67,6 +76,8 @@ TickAlarm:
  sta AUDF1
 TickAlarmDone:
  rts
+ ENDIF
+ ORG $f9f7
 StopAlarm:
  lda #0
  sta AlarmTicks

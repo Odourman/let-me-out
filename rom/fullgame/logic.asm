@@ -850,7 +850,9 @@ RenderXAbs:
  ldy #3
 RenderYAbs:
  cmp Sound
- bcs RenderVertical
+ bcc RenderHorizontalCheck
+ jmp RenderVerticalCheck
+RenderHorizontalCheck:
  cmp #4
  bcc StartAttempts
  dey
@@ -859,24 +861,23 @@ RenderYAbs:
  lda Sound
  cmp #12
  bcc StartAttempts
+RenderPeerStart:
+ sty TryDir
  lda NY,x
  ldx Quota
  sec
  sbc NY,x
- cpy #0
- beq RenderDelta
- eor #255
- adc #0
-RenderDelta:
+ eor RenderSign,y
+ clc
+ adc RenderAdjust,y
  cmp #13
  bcs StartAttempts
  lda Life,x
- bpl StartAttempts
- inc TryDir
+ beq StartAttempts
+ lda RenderAlt,y
+ sta TryDir
  lda #$82
  bne SetRetry
-RenderVertical:
- sty TryDir
  ELSE
  lda PX
  sec

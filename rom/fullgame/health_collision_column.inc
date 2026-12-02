@@ -39,6 +39,22 @@ HealthColumnOpen:
  ENDIF
  IF CURVE_AUDIO
  ORG $fae9
+ IF RENDER_AI
+ ; Unused V3 envelope space in MUSIC_V4. For vertical baseline, allow the
+ ; clockwise horizontal pursuit step first only when both axes progress.
+RenderVerticalCheck:
+ lda Sound
+ cmp #8
+ bcc RenderVerticalSet
+ tya
+ eor #3
+ cmp TryDir
+ bne RenderVerticalSet
+ jmp RenderPeerStart
+RenderVerticalSet:
+ sty TryDir
+ jmp StartAttempts
+ ELSE
 AudioEnvelope:
  lda EffectId
  cmp #2
@@ -53,6 +69,7 @@ EnvelopeFreq:
  sta AUDF0
 EnvelopeDone:
  rts
+ ENDIF
  ENDIF
  IF * > $fb00
  ERR

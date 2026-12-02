@@ -16,15 +16,15 @@ MusicBridge:
  ; the original blocked retry direction when their order was swapped.
 RenderRetry:
  lsr
- bcs RenderBothBlocked
+ bcc RenderFirstBlocked
+ jmp RenderBothBlocked
+RenderFirstBlocked:
  dec Retry
  dec TryDir
+ lda TryDir
+ and #3
+ sta TryDir
  jmp TryMove
-RenderBothBlocked:
- inc TryDir
- lda #1
- sta Retry
- jmp NormalRetry
  IF * > $faad
  ERR
  ENDIF
