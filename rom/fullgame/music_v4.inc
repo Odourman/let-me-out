@@ -39,7 +39,14 @@ MusicTick:
  beq MusicBass
  dec AudioTicks
  beq MusicEffectOff
+ ; GAME OVER menu reuses F6/F7; the only active cue there is death.
+ lda Lives
+ bne MusicLiveEffect
+ lda #5
+ bne MusicEffectIndex
+MusicLiveEffect:
  lda EffectId
+MusicEffectIndex:
  beq MusicShotTail
  asl
  asl
