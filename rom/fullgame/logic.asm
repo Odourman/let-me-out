@@ -338,7 +338,17 @@ Gameplay:
  lda Dx,x
  ora Dy,x
  beq KeepAim
+ IF PLAYER_WALK
+ ; Aim low nibble remains the original direction; high nibble stores
+ ; movement distance, without allocating a new RIOT byte.
+ txa
+ eor Aim
+ and #$0f
+ eor Aim
+ sta Aim
+ ELSE
  stx Aim
+ ENDIF
 KeepAim:
  lda INPT4
  bmi Released
@@ -351,6 +361,9 @@ KeepAim:
  lda #1
  sta Hunt
  lda Aim
+ IF PLAYER_WALK
+ and #$0f
+ ENDIF
  sta Direction
  lda PX
  clc
@@ -381,6 +394,12 @@ NormalX:
  bcs MoveY
  lda TX
  sta PX
+ IF PLAYER_WALK
+ lda Aim
+ clc
+ adc #$10
+ sta Aim
+ ENDIF
 MoveY:
  ldx Tmp
  lda Dy,x
@@ -420,6 +439,12 @@ MoveOrdinaryY:
  bcs StepShot
  lda TY
  sta PY
+ IF PLAYER_WALK
+ lda Aim
+ clc
+ adc #$10
+ sta Aim
+ ENDIF
 StepShot:
  lda Shot
  beq DoneGameplay
@@ -490,10 +515,22 @@ CrossDoor:
  lda RoomNumber
  and #1
  bne PolishCrossBottom
+ IF PLAYER_WALK
+ lda Aim
+ clc
+ adc #$10
+ sta Aim
+ ENDIF
  dec PY
  bne DoorHandled
  beq PolishCrossDone
 PolishCrossBottom:
+ IF PLAYER_WALK
+ lda Aim
+ clc
+ adc #$10
+ sta Aim
+ ENDIF
  inc PY
  lda PY
  cmp #168

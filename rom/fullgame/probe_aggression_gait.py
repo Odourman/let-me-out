@@ -16,7 +16,8 @@ from aperture_audit import native_picture
 from pixels import PLAYER,WHITE,YELLOW,BROWN,colored,expected_mask
 p=argparse.ArgumentParser();p.add_argument('rom',type=Path);p.add_argument('out',type=Path);p.add_argument('edge',choices=('top','bottom'));p.add_argument('--per-stratum',type=int,default=32);p.add_argument('--seed',type=int,default=62913);a=p.parse_args();a.out.mkdir(parents=True,exist_ok=False);out=a.out.resolve()
 rng=random.Random(a.seed)
-GAIT=json.loads((HERE/"aggression_gait.json").read_text())["phases"]
+from animation_oracle import npc_phases,player_mask
+GAIT=npc_phases()
 def gait(mask,phase):
  return GAIT[next(i for i,m in enumerate(SHAPES) if list(m)==list(mask))][int(phase)]
 def separated(pos, others):return all(abs(pos[0]-x)>=8 or abs(pos[1]-y)>=9 for x,y in others)
@@ -49,6 +50,6 @@ with Session([str(BIN),'HEADLESS',str(a.rom.resolve())],'legal-coordinate-covera
    for base,vals in [(0x91,[q[0] for q in actors]),(0x96,[q[1] for q in actors]),(0x9b,[f*4 for f in forms]),(0xa0,[255]*5)]:data.update({base+i:v for i,v in enumerate(vals)})
    for addr,val in data.items():s.command(f'POKE 0x{addr:04x} 0x{val:02x}')
    s.command('STEP FRAME');state=read_state(s);actualdirs=peek(s,range(0x9b,0xa0));actualforms=[(n>>2)&3 for n in actualdirs];counts=Counter();bounds=frame(s,counts);img=out/f'{room}-{kind}-{n}.png';s.command(f'SCREENSHOT {img}');rgb=native_picture(img,bounds)
-   masks=[expected_mask(gait(SHAPES[(v>>2)&3],bool(v&16)),x,y+13) for v,(x,y,life) in zip(actualdirs,state[1]) if life==255];white=colored(rgb,WHITE);yellow=colored(rgb,YELLOW);brown={xy for xy in colored(rgb,BROWN) if 21<=xy[1]<181};pm=expected_mask(PLAYER,*[state[0][0],state[0][1]+13]);union=set().union(*masks)
+   masks=[expected_mask(gait(SHAPES[(v>>2)&3],bool(v&16)),x,y+13) for v,(x,y,life) in zip(actualdirs,state[1]) if life==255];white=colored(rgb,WHITE);yellow=colored(rgb,YELLOW);brown={xy for xy in colored(rgb,BROWN) if 21<=xy[1]<181};pm=expected_mask(player_mask(peek(s,[0x82])[0]),*[state[0][0],state[0][1]+13]);union=set().union(*masks)
    record('coverage',room=MAPS[room],stratum=kind,n=n,seed=a.seed,state=state,forms=actualforms,npc_pixels=[[len(m&white),len(m)] for m in masks],npc_extra=len(white-union),player_missing=len(pm-yellow),player_extra=len(yellow-pm),pf_missing=len(wall-brown),pf_extra=len(brown-wall),scanlines=dict(counts),planned=peek(s,[0xec,0xf4,0xf3,0xf2]))
 

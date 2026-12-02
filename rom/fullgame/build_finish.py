@@ -3,12 +3,12 @@ import argparse,subprocess,re,json,hashlib
 from pathlib import Path
 from build import HERE,ROOT,emit,DOOR_ROWS
 from map_bank import load_maps
-p=argparse.ArgumentParser();p.add_argument('--edge',choices=['top','bottom'],default='top');p.add_argument('--polish',action='store_true');p.add_argument('--dasm',default='/workspace/.g5ar-env01/bin/dasm');p.add_argument('--out',type=Path,required=True);p.add_argument('--late',action='store_true',default=True);p.add_argument("--four-room",action="store_true");p.add_argument("--aggression",type=int,choices=[0,2,3,4,5],default=0);p.add_argument("--new-gait",action="store_true");p.add_argument("--fast-box",action="store_true");a=p.parse_args();assert not a.fast_box or (a.polish and a.aggression);assert a.polish or not (a.aggression or a.new_gait);a.out=a.out.resolve();a.out.mkdir(parents=True,exist_ok=True)
+p=argparse.ArgumentParser();p.add_argument('--edge',choices=['top','bottom'],default='top');p.add_argument('--polish',action='store_true');p.add_argument('--dasm',default='/workspace/.g5ar-env01/bin/dasm');p.add_argument('--out',type=Path,required=True);p.add_argument('--late',action='store_true',default=True);p.add_argument("--four-room",action="store_true");p.add_argument("--aggression",type=int,choices=[0,2,3,4,5],default=0);p.add_argument("--new-gait",action="store_true");p.add_argument("--fast-box",action="store_true");p.add_argument("--animation-polish",action="store_true");a=p.parse_args();assert not a.animation_polish or (a.polish and a.new_gait and a.fast_box and a.aggression==5 and not a.four_room);assert not a.fast_box or (a.polish and a.aggression);assert a.polish or not (a.aggression or a.new_gait);a.out=a.out.resolve();a.out.mkdir(parents=True,exist_ok=True)
 # Existing dynamic builder generates the exact shared arcade and map data.
 subprocess.run(['python3','build.py','--dasm',str(a.dasm),'--edge',a.edge,'--blink','8','--logic-bank2','--progression','--dynamic-arcade'],cwd=HERE,check=True)
 # Native layout for the health-optimized simulation. Disable the old unused
 # bank-2 rendering planner, but preserve HUD and all simulation routines.
-flags=[f'-DFAST_BOX={int(a.fast_box)}',f'-DAGGRESSION={a.aggression}',f'-DPOLISH={int(a.polish)}','-DHEALTH_FAST_COLLISION=1','-DHEALTH_FAST_CARRIER=1','-DHEALTH_FAST_SPAWN=1','-DFINAL_GAME=1',f'-DFINAL_ARCADE={int(not a.four_room)}']
+flags=[f'-DPLAYER_WALK={int(a.animation_polish)}',f'-DFAST_BOX={int(a.fast_box)}',f'-DAGGRESSION={a.aggression}',f'-DPOLISH={int(a.polish)}','-DHEALTH_FAST_COLLISION=1','-DHEALTH_FAST_CARRIER=1','-DHEALTH_FAST_SPAWN=1','-DFINAL_GAME=1',f'-DFINAL_ARCADE={int(not a.four_room)}']
 # Reuse bank 1's actual HUD/init. Its old scheduler is not called by this renderer.
 # Reassemble with FINAL_GAME and original pinned spawn address.
 boot_labels={parts[0]:parts[1] for l in (HERE/'logic.sym').read_text().splitlines() if len(parts:=l.split())>=2}
@@ -48,12 +48,20 @@ for group,bank in [(0,'video'),(1,'room-video')]:
    gait.append((f'Gait{i}',m))
   if a.new_gait:
    phases=json.loads((HERE/'aggression_gait.json').read_text())['phases']
+   if a.animation_polish:
+    revised=json.loads((HERE/'animation_polish_v1.json').read_text())
+    phases[0]=revised['large_male']
+    masks[0]=('PlayerMask',revised['player'][0])
    for i,(left,right) in enumerate(phases):
     masks[i+1]=(f'Mask{i}',left)
     gait[i]=(f'Gait{i}',right)
   masks+=gait+[('DeathEarly',[0,0,0x24,0x18,0x3c,0x18,0x24,0,0])]
  for label,mask in masks:
   data.extend([emit(label,mask),f' ds {168 if label=="PlayerMask" else 160},0\n' if a.polish else ' ds 176,0\n'])
+ if a.animation_polish:
+  # Prior DeathEarly has 160 trailing zero bytes. Extend to 168 before the new
+  # player phase: bottom exit Y167 is legal; top/bottom kernel reads stay blank.
+  data.extend([' ds 8,0\n',emit('PlayerWalkMask',revised['player'][1]),' ds 168,0\n'])
  if a.polish:
   for n,lo,hi,order in [(1,4,12,range(7,-1,-1)),(2,12,20,range(8))]:
    data.append(emit(f'PF{n}Compact',[pack(rows[group*2+k][y],lo,hi,order) for k in range(2) for y in range(22)]))
@@ -70,13 +78,14 @@ syms=lambda n:{p[0]:int(p[1],16) for l in (HERE/f'{n}.sym').read_text().splitlin
 v0,v3=syms('video'),syms('room-video')
 shape_names=['Mask0','Mask1','Mask2','Mask3','DeathMask','KeyMask']
 if a.polish: shape_names += ['Gait0','Gait1','Gait2','Gait3','DeathEarly']
-assert all(v0[n]==v3[n] for n in shape_names+['PlayerMask'])
+assert all(v0[n]==v3[n] for n in shape_names+['PlayerMask']+(['PlayerWalkMask'] if a.animation_polish else []))
 starts=[]
 for y in range(176):
  s=y-2
  while s>=9 and (s%8 not in range(1,5 if a.polish else 6)):s-=1
  starts.append(s if s>=9 else 0)
 plan_data='PlayerMaskAddress = $%04x\n'%v0['PlayerMask']+emit('PriorityTable',[(i%5)|(128 if a.polish and i%12<8 else 0) for i in range(60)])+('' if a.polish else emit('BlinkTable',[int(i%12<8) for i in range(60)]))+emit('ShapeLo',[v0[n]&255 for n in shape_names])+emit('ShapeHi',[v0[n]>>8 for n in shape_names])+emit('ShapeEnd',[9,9,9,9,9,7]+([9]*5 if a.polish else []))+emit('ActorBits',[1,2,4,8,16,32])
+if a.animation_polish:plan_data+='PlayerWalkAddress = $%04x\n'%v0['PlayerWalkMask']
 (HERE/'final_plan_data.inc').write_text(plan_data)
 (HERE/'final_setup_table.inc').write_text(' ORG $f800\n'+emit('SetupTable',starts))
 def position_byte(x):

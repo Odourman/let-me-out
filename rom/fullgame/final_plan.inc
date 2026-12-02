@@ -176,6 +176,23 @@ PlanFinish:
  sta P0InitialX
  lda #$1e
  sta P0InitialColor
+ IF PLAYER_WALK
+ bit Aim
+ bpl PlayerPhaseZero
+ lda #<PlayerWalkAddress
+ ldx #>PlayerWalkAddress
+ bne PlayerPhaseReady
+PlayerPhaseZero:
+ lda #<PlayerMaskAddress
+ ldx #>PlayerMaskAddress
+PlayerPhaseReady:
+ sec
+ sbc PY
+ sta P0Ptr
+ txa
+ sbc #0
+ sta P0Ptr+1
+ ELSE
  sec
  lda #<PlayerMaskAddress
  sbc PY
@@ -183,6 +200,7 @@ PlanFinish:
  lda #>PlayerMaskAddress
  sbc #0
  sta P0Ptr+1
+ ENDIF
  lda PlanCount
  cmp #1
  bne PlanSentinel

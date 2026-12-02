@@ -15,6 +15,7 @@ from phase import symbols,stop_at
 from aperture_audit import native_picture
 from audit import KEY,GOLD
 from pixels import PLAYER,WHITE,YELLOW,BROWN,colored,expected_mask
+from animation_oracle import npc_phases,player_mask
 p=argparse.ArgumentParser();p.add_argument('rom',type=Path);p.add_argument('out',type=Path);a=p.parse_args();a.out.mkdir(parents=True,exist_ok=False);out=a.out.resolve();rng=random.Random(3017);record('identity',sha256=hashlib.sha256(a.rom.read_bytes()).hexdigest())
 with Session([str(BIN),'HEADLESS',str(a.rom.resolve())],'polish-all-key',session_limit=180) as s:
  s.receive(monotonic()+30)
@@ -37,6 +38,6 @@ with Session([str(BIN),'HEADLESS',str(a.rom.resolve())],'polish-all-key',session
     for addr,val in d.items():s.command(f'POKE 0x{addr:04x} 0x{val:02x}')
     s.command('STEP FRAME');state=read_state(s);shot,bx,by,clock=peek(s,[0x84,0x85,0x86,0x90]);dirs=peek(s,range(0x9b,0xa0));counts=Counter();bounds=frame(s,counts);img=out/f'{room}-{n}-{phase}.png';s.command(f'SCREENSHOT {img}');rgb=native_picture(img,bounds)
     def gait(mask,phase):
-     return json.loads((HERE/"aggression_gait.json").read_text())["phases"][next(i for i,m in enumerate(SHAPES) if list(m)==list(mask))][int(phase)]
-    masks=[expected_mask(gait(SHAPES[(v>>2)&3],bool(v&16)),x,z+13) for v,(x,z,life) in zip(dirs,state[1]) if life==255];white=colored(rgb,WHITE);yellow=colored(rgb,YELLOW);gold=colored(rgb,GOLD);brown={xy for xy in colored(rgb,BROWN) if 21<=xy[1]<181};player=expected_mask(PLAYER,state[0][0],state[0][1]+13);key=expected_mask(KEY,state[4][0],state[4][1]+13);missile={(bx,by+13)} if shot else set();expected_key=key if clock%12<8 else set()
+     return npc_phases()[next(i for i,m in enumerate(SHAPES) if list(m)==list(mask))][int(phase)]
+    masks=[expected_mask(gait(SHAPES[(v>>2)&3],bool(v&16)),x,z+13) for v,(x,z,life) in zip(dirs,state[1]) if life==255];white=colored(rgb,WHITE);yellow=colored(rgb,YELLOW);gold=colored(rgb,GOLD);brown={xy for xy in colored(rgb,BROWN) if 21<=xy[1]<181};player=expected_mask(player_mask(peek(s,[0x82])[0]),state[0][0],state[0][1]+13);key=expected_mask(KEY,state[4][0],state[4][1]+13);missile={(bx,by+13)} if shot else set();expected_key=key if clock%12<8 else set()
     record('key_all',room=MAPS[room],n=n,phase=clock,key_expected=len(expected_key),key_visible=len(key&gold),player_missing=len(player-yellow),shot_expected=len(missile),shot_visible=len(missile&yellow),white_extra=len(white-set().union(*masks)),yellow_extra=len(yellow-player-missile),gold_extra=len(gold-expected_key),pf_missing=len(wall-brown),pf_extra=len(brown-wall),scanlines=dict(counts),npc_pixels=[[len(m&white),len(m)] for m in masks])

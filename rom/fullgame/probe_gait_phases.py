@@ -12,7 +12,8 @@ from aperture_audit import native_picture,TV
 from pixels import WHITE,colored,expected_mask
 from PIL import Image,ImageDraw
 p=argparse.ArgumentParser();p.add_argument('rom',type=Path);p.add_argument('out',type=Path);a=p.parse_args();a.out.mkdir(parents=True,exist_ok=False);out=a.out.resolve()
-phases=json.loads((HERE/'aggression_gait.json').read_text())['phases'];rows=list(load_maps(ROOT,HERE).values())[3]
+from animation_oracle import npc_phases
+phases=npc_phases();rows=list(load_maps(ROOT,HERE).values())[3]
 px,py=12,82;x,y=next((x,y) for y in range(90,140) for x in range(80,140) if walkable(rows,(x,y)))
 video=symbols(a.rom.parent/'room-video.sym');imgs=[]
 with Session([str(BIN),'HEADLESS',str(a.rom.resolve())],'gait-phases',session_limit=120) as s:

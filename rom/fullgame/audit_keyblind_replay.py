@@ -18,7 +18,8 @@ p=argparse.ArgumentParser();p.add_argument('rom',type=Path);p.add_argument('inpu
 video=None
 if not a.no_video:video=subprocess.Popen(['ffmpeg','-hide_banner','-loglevel','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s','160x214','-r','60000/1001','-i','-','-vf','scale=640:480:flags=neighbor,setsar=1','-c:v','libx264','-preset','veryfast','-crf','15','-pix_fmt','yuv420p',str(out/'gameplay-silent.mp4')],stdin=subprocess.PIPE)
 
-GAIT=json.loads((HERE/"aggression_gait.json").read_text())["phases"]
+from animation_oracle import npc_phases,player_mask,ENABLED
+GAIT=npc_phases()
 def gait(shape,phase):
  if a.new_gait:return GAIT[next(i for i,m in enumerate(SHAPES) if list(m)==list(shape))][int(phase)]
  m=list(shape)
@@ -53,7 +54,7 @@ with Session([str(BIN),'HEADLESS',str(rom)],'polish-video-natural',session_limit
   last_room=room;last_lives=lives;prior_mode=mode
   if not is_active or total!=262:return
   active+=1
-  white=colored(rgb,WHITE);yellow=colored(rgb,YELLOW);gold=colored(rgb,GOLD);brown=colored(rgb,BROWN);player=expected_mask(PLAYER,v(0x80),v(0x81)+13);shot={(v(0x85),v(0x86)+13)} if v(0x84) else set();key=expected_mask(KEY,v(0xb0),v(0xb1)+13) if v(0xaf)==1 and v(0x90)%12<8 else set();death=set().union(*(expected_mask((0,0,0x24,0x18,0x3c,0x18,0x24,0,0) if v(0xa0+i)>=13 else (0,0x42,0x24,0x18,0xa5,0x18,0x24,0x42,0),v(0x91+i),v(0x96+i)+13) for i in range(5) if 0<v(0xa0+i)<255));masks={i:expected_mask(gait(SHAPES[(v(0x9b+i)>>2)&3],bool(v(0x9b+i)&16)),v(0x91+i),v(0x96+i)+13) for i in range(5) if v(0xa0+i)==255}
+  white=colored(rgb,WHITE);yellow=colored(rgb,YELLOW);gold=colored(rgb,GOLD);brown=colored(rgb,BROWN);player=expected_mask(player_mask(v(0x82)),v(0x80),v(0x81)+13);shot={(v(0x85),v(0x86)+13)} if v(0x84) else set();key=expected_mask(KEY,v(0xb0),v(0xb1)+13) if v(0xaf)==1 and v(0x90)%12<8 else set();death=set().union(*(expected_mask((0,0,0x24,0x18,0x3c,0x18,0x24,0,0) if v(0xa0+i)>=13 else (0,0x42,0x24,0x18,0xa5,0x18,0x24,0x42,0),v(0x91+i),v(0x96+i)+13) for i in range(5) if 0<v(0xa0+i)<255));masks={i:expected_mask(gait(SHAPES[(v(0x9b+i)>>2)&3],bool(v(0x9b+i)&16)),v(0x91+i),v(0x96+i)+13) for i in range(5) if v(0xa0+i)==255}
   result=[]
   for i in range(5):
    if i not in masks:current[i]=0;continue
@@ -71,6 +72,14 @@ with Session([str(BIN),'HEADLESS',str(rom)],'polish-video-natural',session_limit
    if not k<=gold:(out/f'key-miss-{index}.png').write_bytes(img.read_bytes())
   if v(0xaf)==1 and not key:keytot['off']+=1
   pixel['extra_white']+=len(white-set().union(*masks.values(),death));pixel['player_missing']+=len(player-yellow);pixel['extra_yellow']+=len(yellow-player-shot);pixel['shot_expected']+=len(shot-player);pixel['shot_visible']+=len((shot-player)&yellow);pixel['pf_missing']+=len(walls[room]-brown)
+  if ENABLED:
+   phase_count[f'player:{int(bool(v(0x82)&128))}']+=int(player<=yellow)
+   if prior[0x3a]==room and prior[0x33]==0 and prior[0x2c]==lives and prior[0x29]==mode:
+    distance=abs(prior[0]-v(0x80))+abs(prior[1]-v(0x81))
+    if distance<=2:
+     pixel['player_gait_checked']+=1
+     pixel['player_gait_errors']+=int((prior[2]>>4)!=(((v(0x82)>>4)+distance)&15))
+   if not player<=yellow:(out/f'player-miss-{index}.png').write_bytes(img.read_bytes())
   record('pixel_frame',index=index,room=room,life=lives,level=mode,score=v(0xaa)+v(0xab)*256,npc=result,key_expected=len(key),key_visible=len(key&gold),key_exclusive=len(key-player-shot),player_missing=len(player-yellow),shot_visible=len(shot&yellow),scanlines=total)
  # Playback exact original controller log. No developer input in replay part.
  for line in a.input_log.open():
