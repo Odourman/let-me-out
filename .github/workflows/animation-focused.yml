@@ -1,0 +1,43 @@
+name: Animation V2b focused native visual confirmation
+on:
+  push:
+    branches: [rom-dev/30-fastbox-animation-polish]
+    paths: ['.github/workflows/animation-focused.yml']
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y dasm python3-pil libsdl2-2.0-0 libgl1
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl --fail --location --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+      - name: Native gameplay and corrected player frame synchronization
+        run: |
+          set -uo pipefail
+          cd rom/fullgame
+          r="$RUNNER_TEMP/focused"
+          mkdir -p "$r"
+          python3 build_finish.py --polish --new-gait --aggression 5 --fast-box --animation-polish --dasm /usr/bin/dasm --out "$r/build" >"$r/build.log" 2>&1 || { cat "$r/build.log"; exit 1; }
+          rom="$r/build/let-me-out.bin"
+          echo "520a396938d72d4b15e147c6ab76abae03d1c2c70bc359fdc189545b75f6afb8  $rom" | sha256sum -c || exit 1
+          export LMO_ANIMATION_POLISH=1
+          failed=0
+          python3 probe_player_walk.py "$rom" "$r/player" >"$r/player.log" 2>&1 || { tail -18 "$r/player.log"; failed=1; }
+          grep '"event": "player_walk_summary"' "$r/player.log" || true
+          python3 play_keyblind.py "$rom" "$r/natural" --limit 900 --exits 10 >"$r/natural.log" 2>&1 || { tail -18 "$r/natural.log"; failed=1; }
+          grep '"event": "finish"' "$r/natural.log" || true
+          python3 audit_keyblind_replay.py "$rom" "$r/natural.log" "$r/video" --new-gait >"$r/video.log" 2>&1 || { tail -18 "$r/video.log"; failed=1; }
+          grep '"event": "video_summary"' "$r/video.log" || true
+          exit "$failed"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: animation-focused
+          path: ${{ runner.temp }}/focused/
