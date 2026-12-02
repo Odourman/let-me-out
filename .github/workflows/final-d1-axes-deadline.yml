@@ -1,0 +1,42 @@
+name: Final D1 partial axes and validated deadline
+on:
+  push:
+    branches: [rom-dev/final-d1-cardinal]
+    paths: ['.github/workflows/final-d1-axes-deadline.yml']
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y dasm python3-pil python3-numpy libsdl2-2.0-0 libgl1
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+          python3 -m pip install --break-system-packages --target /tmp/health-py65 py65==1.2.0
+      - name: Exact candidate, partial axes and deadline
+        run: |
+          set -euxo pipefail
+          r="$RUNNER_TEMP/health-d"
+          mkdir -p "$r"
+          cd rom/fullgame
+          python3 build_finish.py --polish --new-gait --aggression 5 --fast-box --animation-polish --curve-audio --music-v4 --fair-key --dual-priority --fast-touch --event-priority --dasm /usr/bin/dasm --out "$r/build" >"$r/build.log" 2>&1
+          echo "7c247e277a02b8c14679bda7440b02e7aa76eb67848cfb02499ab9d48a98c054  $r/build/let-me-out.bin" | sha256sum -c
+          cd ../..
+          python3 health-final-d-audit/axes.py "$r/build/let-me-out.bin" >"$r/axes.jsonl" 2>&1
+          grep '"event": "partial_axis_summary"' "$r/axes.jsonl"
+          python3 health-final-d-audit/deadline.py "$r/build/let-me-out.bin" >"$r/deadline.jsonl" 2>&1
+          grep '"event": "deadline_' "$r/deadline.jsonl"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: FINAL-D1-AXES-DEADLINE
+          path: ${{ runner.temp }}/health-d/
