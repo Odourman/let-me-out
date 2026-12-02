@@ -1,7 +1,8 @@
 ; V4 audio-only extension in the unused bank-1 FA88-FBFF gap.
 ; Entry from bank2 FA90: STA $FFF7. Return through FA96 to FA99 RTS.
 ; No extra stack frame. X preserved. Existing audio RAM only:
-; AlarmTicks = modulo-256 musical phase, EffectId = event ID, AudioTicks = envelope.
+; AlarmTicks = modulo-256 musical phase. AudioTicks = event ID high nibble,
+; countdown low nibble. EffectId is not used (room/menu scratch may overwrite it).
  ORG $fa93
  jmp MusicDispatch
 MusicReturn:
@@ -10,22 +11,27 @@ MusicReturn:
 MusicDispatch:
  cmp #$ff
  beq MusicTick
- ; Immediate non-shot cues take priority. Shot cannot interrupt a cue.
+ ; Non-shot cues preempt immediately. A shot cannot interrupt a cue.
  tay
  bne MusicEvent
  lda AudioTicks
- beq MusicShot
- lda EffectId
+ and #$f0
  bne MusicReturn
 MusicShot:
  ldy #0
 MusicEvent:
- sty EffectId
- lda #12
+ tya
+ asl
+ asl
+ asl
+ asl
  cpy #0
  bne MusicDuration
- lda #4
+ ora #4
+ bne MusicDurationReady
 MusicDuration:
+ ora #12
+MusicDurationReady:
  sta AudioTicks
  lda #12
  sta AUDC0
@@ -38,20 +44,17 @@ MusicTick:
  lda AudioTicks
  beq MusicBass
  dec AudioTicks
+ lda AudioTicks
+ and #15
  beq MusicEffectOff
- ; GAME OVER menu reuses F6/F7; the only active cue there is death.
- lda Lives
- bne MusicLiveEffect
- lda #5
- bne MusicEffectIndex
-MusicLiveEffect:
- lda EffectId
-MusicEffectIndex:
+ lda AudioTicks
+ and #$f0
  beq MusicShotTail
- asl
- asl
+ lsr
+ lsr
  tay
  lda AudioTicks
+ and #15
  cmp #8
  beq MusicMiddle
  cmp #4
@@ -70,6 +73,7 @@ MusicShotTail:
  bne MusicBass
 MusicEffectOff:
  lda #0
+ sta AudioTicks
  sta AUDV0
 MusicBass:
  lda CapStart
