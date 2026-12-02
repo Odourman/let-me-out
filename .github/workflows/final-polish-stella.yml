@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           sudo apt-get update
-          sudo apt-get install -y dasm stella xvfb xauth xdotool ffmpeg python3-pil
+          sudo apt-get install -y dasm stella xvfb xauth xdotool ffmpeg python3-pil x11-utils libgl1-mesa-dri
           sudo mkdir -p /workspace/.g5ar-env01/bin
           sudo chown "$USER" /workspace/.g5ar-env01/bin
           ln -sf /usr/bin/Xvfb /workspace/.g5ar-env01/bin/Xvfb
@@ -27,7 +27,30 @@ jobs:
           python3 build_finish.py --polish --new-gait --aggression 5 --fast-box --animation-polish --curve-audio --music-v4 --fair-key --dual-priority --fast-touch --dasm /usr/bin/dasm --out "$r/build" >"$r/build.log" 2>&1 || { cat "$r/build.log"; exit 1; }
           echo "90c1b4e55da037e12baa970628b7ef9ba9c345f4d644390003f87806845809a3  $r/build/let-me-out.bin" | sha256sum -c
           dpkg-query -W stella | tee "$r/version.txt"
-          STELLA_BIN=/usr/bin/stella bash stella_play.sh "$r/build/let-me-out.bin" "$r/visual" 97 record | tee "$r/visual.log"
+          export SDL_AUDIODRIVER=dummy LIBGL_ALWAYS_SOFTWARE=1 SDL_RENDER_DRIVER=software
+          # Retry stock Stella without relying on SDL's optional _NET_WM_PID.
+          mkdir -p "$r/visual/profile" "$r/visual/shots"
+          xvfb-run -a -s '-screen 0 960x720x24' bash -c '
+            set -euxo pipefail
+            r="$1"; export HOME="$r/visual/profile" XDG_CONFIG_HOME="$r/visual/profile" SDL_VIDEODRIVER=x11
+            /usr/bin/stella -video software -audio.enabled 0 -format NTSC -type F6 -ss1x 1 -sssingle 0 -snapname rom -snapsavedir "$r/visual/shots" "$r/build/let-me-out.bin" >"$r/visual/stella.stdout" 2>"$r/visual/stella.stderr" &
+            p=$!; trap "kill $p 2>/dev/null || true" EXIT
+            sleep 3
+            kill -0 "$p"
+            xwininfo -root -tree | tee "$r/visual/windows.txt"
+            window="$(xdotool search --onlyvisible --name Stella | tail -1)"
+            test -n "$window"
+            xdotool windowfocus --sync "$window"
+            xdotool key F12
+            xdotool keydown space; sleep .2; xdotool keyup space; sleep .5
+            xdotool key F12
+            for key in Right Up Left Down; do
+              xdotool keydown "$key"; sleep .3; xdotool keyup "$key"; xdotool key F12; sleep .2
+            done
+            xdotool keydown space; sleep .2; xdotool keyup space; sleep .5
+            xdotool key F12
+            ffmpeg -v error -y -f x11grab -draw_mouse 0 -framerate 30 -window_id "$window" -i "$DISPLAY" -t 3 -c:v libx264 -preset fast -crf 18 -vf "pad=ceil(iw/2)*2:ceil(ih/2)*2" -pix_fmt yuv420p "$r/visual/play.mp4"
+          ' _ "$r" | tee "$r/visual.log"
           find "$r/visual" -name '*.png' -print
           test "$(find "$r/visual" -name '*.png' | wc -l)" -ge 5
       - uses: actions/upload-artifact@v4
