@@ -136,6 +136,12 @@ MusicTone:
  sta AUDV0
  jmp MusicReturn
 MusicSetTone:
+ ; Only kill slot 6 switches to divide-93. Every new event restores AUDC0=12.
+ cpy #6
+ bne MusicSetTonePitch
+ lda #14
+ sta AUDC0
+MusicSetTonePitch:
  lda EffectPitch,y
  sta AUDF0
  lda EffectVolume,y
@@ -147,7 +153,7 @@ MusicNotes:
 ; Event rows: three pitches and one unused pad. F4=14, Ab4=12, C5=9.
 EffectPitch:
  byte 14,14,14,0 ; shot: F4
- byte 9,12,14,0 ; destroy: C5 Ab4 F4
+ byte 19,29,3,0 ; V4c destroy: C4, F3, low divide-93 tail (~F2)
  byte 14,12,9,0 ; pickup: F4 Ab4 C5
  byte 19,14,14,0 ; unlock: C4 F4 F4
  byte 12,9,14,0 ; exit: Ab4 C5 F4
@@ -155,7 +161,7 @@ EffectPitch:
  byte 29,24,19,0 ; extra life: F3 Ab3 C4
 EffectVolume:
  byte 5,0,0,0
- byte 7,5,3,0
+ byte 8,4,1,0 ; hard attack, fast decay, quiet mechanical tail
  byte 6,7,5,0
  byte 5,4,2,0
  byte 7,7,4,0
