@@ -11,6 +11,24 @@ MusicBridge:
  sta $fff7
  ORG $fa99
  rts
+ IF RENDER_AI
+ ; Unused bank2 bytes after the music return; preserve both attempts and
+ ; the original blocked retry direction when their order was swapped.
+RenderRetry:
+ lsr
+ bcs RenderBothBlocked
+ dec Retry
+ dec TryDir
+ jmp TryMove
+RenderBothBlocked:
+ inc TryDir
+ lda #1
+ sta Retry
+ jmp NormalRetry
+ IF * > $faad
+ ERR
+ ENDIF
+ ENDIF
  ELSE
  IF CURVE_AUDIO
  ORG $fa6e

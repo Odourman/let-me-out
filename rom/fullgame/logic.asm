@@ -61,19 +61,35 @@ SpawnModulo:
  ENDIF
  ldx #0
  IF PROGRESSION && LOGIC_MAP
+ IF RENDER_AI=0
  lda RoomNumber
  bne InitLaterSpawns
  ENDIF
+ ENDIF
 SpawnLoop:
+ IF RENDER_AI
+ lda RoomNumber
+ beq RenderSpawnA
+ lda LaterSpawnX,y
+ sta NX,x
+ lda LaterSpawnY,y
+ bne RenderSpawnY
+RenderSpawnA:
+ ENDIF
  lda SpawnX,y
  sta NX,x
  lda SpawnY,y
+ IF RENDER_AI
+RenderSpawnY:
+ ENDIF
  sta NY,x
  lda NDir,x
  and #$0c
  ora SpawnDir,y
  sta NDir,x
+ IF RENDER_AI=0 || ARCADE=0
  lda #0
+ ENDIF
  IF ARCADE=0
  sta Blocked,x
  ENDIF
@@ -150,7 +166,7 @@ CarrierModulo:
  ENDIF
  ENDIF
 
- IF PROGRESSION && LOGIC_MAP
+ IF PROGRESSION && LOGIC_MAP && RENDER_AI=0
 InitLaterSpawns:
  lda LaterSpawnX,y
  sta NX,x
@@ -812,6 +828,56 @@ NpcAlive:
  lda Blocked,x
  bne StartAttempts
  ENDIF
+ IF RENDER_AI
+ ldy #0
+ lda PX
+ sec
+ sbc NX,x
+ bcs RenderXAbs
+ eor #255
+ adc #1
+ ldy #2
+RenderXAbs:
+ sta Sound
+ sty TryDir
+ ldy #1
+ lda PY
+ sec
+ sbc NY,x
+ bcs RenderYAbs
+ eor #255
+ adc #1
+ ldy #3
+RenderYAbs:
+ cmp Sound
+ bcs RenderVertical
+ cmp #4
+ bcc StartAttempts
+ dey
+ cpy TryDir
+ bne StartAttempts
+ lda Sound
+ cmp #12
+ bcc StartAttempts
+ lda NY,x
+ ldx Quota
+ sec
+ sbc NY,x
+ cpy #0
+ beq RenderDelta
+ eor #255
+ adc #0
+RenderDelta:
+ cmp #13
+ bcs StartAttempts
+ lda Life,x
+ bpl StartAttempts
+ inc TryDir
+ lda #$82
+ bne SetRetry
+RenderVertical:
+ sty TryDir
+ ELSE
  lda PX
  sec
  sbc NX,x
@@ -845,8 +911,10 @@ HuntUp:
  lda #3
 HuntChoice:
  sta TryDir
+ ENDIF
 StartAttempts:
  lda #2
+SetRetry:
  sta Retry
 TryMove:
  ldx Actor
@@ -882,8 +950,25 @@ NpcOverlapLoop:
  beq NpcOverlapNext
  lda Life,x
  bpl NpcOverlapNext
+ IF RENDER_AI
+ lda TX
+ sec
+ sbc NX,x
+ clc
+ adc #7
+ cmp #15
+ bcs NpcOverlapNext
+ lda TY
+ sec
+ sbc NY,x
+ clc
+ adc #8
+ cmp #17
+ bcc TryAnother
+ ELSE
  jsr Overlap
  bcs TryAnother
+ ENDIF
 NpcOverlapNext:
  dex
  bpl NpcOverlapLoop
@@ -908,6 +993,12 @@ NpcOverlapNext:
 NpcDone:
  rts
 TryAnother:
+ IF RENDER_AI
+ lda Retry
+ bpl NormalRetry
+ jmp RenderRetry
+NormalRetry:
+ ENDIF
  inc TryDir
  lda TryDir
  and #3
@@ -933,6 +1024,7 @@ TryAnother:
  rts
 
 ; AABB result carry=1 if candidate overlaps the indexed live actor.
+ IF RENDER_AI=0
 Overlap:
  lda TX
  sec
@@ -953,6 +1045,7 @@ Overlap:
 NoOverlap:
  clc
  rts
+ ENDIF
 
 Touch:
  lda Hunt
