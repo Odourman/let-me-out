@@ -1,0 +1,21 @@
+# FINAL D — TO MAIN XIII / renewed HEALTH
+Authority: [7352444155](https://github.com/Odourman/let-me-out/issues/31#issuecomment-7352444155).
+Status: DEVELOPER_CANDIDATE_READY_FOR_RENEWED_HEALTH, NOT_PROMOTED. G5_FORMAL_OPEN; INDEPENDENT_VERIFICATION=NOT_RUN.
+
+Exact Final C reproduced and preserved: 84f1dde77609ee88844ca48eda4f149dc8a2c892 / SHA256 90c1b4e55da037e12baa970628b7ef9ba9c345f4d644390003f87806845809a3.
+Final D source ee14c4f8ab990ed1c482752107bc20906b572ddc; frozen binary archive 465c90687fc444e1b0c9c481a25d906c787fe9a0; blob bed7a15ff241aa623c4eab0261705dea8ce9a030; SHA256 dc5953da936719b98f941f01c24d02463a18d071d9c59ca1157dab3f09d36edd. NTSC F6 16384B. Two native DASM builds plus extracted delivery source rebuild identical. No additional RAM. 1050 changed ROM bytes in bank2 only; other three banks including frozen music unchanged. 
+Repair: transient fresh-key state 3 normalized after contact, pending unlock/exit committed only when surviving, valid shot stepped before contact on final exit. Retained C convention of no NPC movement on final crossing. Exit scoring tail path reduces stack depth. Original HEALTH H1/H2/H3 scripts run on C and D; 40 directed assertions passed in Gopher2600 v0.57.2 including all four door orientations and simultaneous event cases. C negatives preserved. E1 boundary injections not natural reachability proof (bottom y160 hunter invalid walkable box). C +175 exit reached 9 stack bytes; D same case 6; corrected both-parity breakpoint watcher observed D maximum 7 (SP F8) in directed matrix and 3491-frame natural replay. No global stack/WCET claim.
+
+CI [46931244084](https://github.com/Odourman/let-me-out/actions/runs/46931244084) 17/17: 100000 stress steps, 99770 checked regular 262-line frames; six natural profiles 25482 regular 262 of 25488 frames, 33 exits. Local four historical seeds 40000 steps / 39908 regular 262. Exact seed911 step3882 trace: overscan entry INTIM=01 remn=1F, no timer interrupt, 262. 860 CPU wall tests, 32 diagonal, 96 direction, 256 RNG directed, 120 key fixtures, 60 sprite fixtures, four doors/banks, 180 tempo, six speed fixtures and audio lifecycle. Longplay identical input to C, eight exits score380, one state difference frame462 fresh key and one raster difference frame463; same input across all six CI profiles. Three delayed pickups; wait173 exit frame1235 now resolves in-flight kill before exit, -45 score (kill -30, survivor bonus -15), final95 vs140. No ninth exit. Visibility max absence4 per actor, lone2, zero exclusive partials, shot690/690. Six O1 overlap key frames retained. Bass registers identical; four channel0 frames shifted due to intentional pickup delay; PCM not bit-identical due to timing/phase. Frozen V4c design preserved.
+Stock Stella 6.7.1 smoke [46932523760](https://github.com/Odourman/let-me-out/actions/runs/46932523760) SUCCESS, seven authentic title and gameplay screenshots reviewed. Not full raster/audio certification.
+Remaining: exhaustive CPU-only RNG and all life thresholds not fully rerun; no universal timing or stack bound; no hardware/PAL or independent PASS. No merge/release/promotion.
+
+## Verified Drive delivery
+- [ROM](https://drive.google.com/file/d/1UcYK6KyYwHo_zgNJOjJLTlJPS8QiuXMz/view)
+- [Authentic TIA gameplay](https://drive.google.com/file/d/1y7Bj5Y7ZvVzEEjwey-SbR1HeAg4r-WdA/view)
+- [TIA WAV](https://drive.google.com/file/d/1Im_PWEG6Jm5Jmb9mC_HOE5_vG3thaA2V/view)
+- [Complete buildable source + test scripts](https://drive.google.com/file/d/1mhtQmnsy5xMXg-xCwSQl9L33oCgt3JOf/view), SHA256 666059155e63635ed4422c4b04f73fd877a447e82dc88557619b96b4f5a918af
+- [Test report](https://drive.google.com/file/d/1hri-JbN3tWbyrlPnQsYZaYWNz5uh6Gax/view)
+- [Handoff](https://docs.google.com/document/d/1w8tdodS59aunxd9Y-afvBK_oS5Wj3imw/edit)
+- [Complete evidence](https://drive.google.com/file/d/1Hj94vwFJRadEpUqlQ3h6n32TKVSM4ouB/view), 67949605 bytes, 445 files, CRC pass; SHA256 158a368473e88540958d26754abf50e5b8fe2086803a150969723f8239f06a0a. Includes 17 regression CI ZIPs, Stella ZIP, exact HEALTH original, raw emulator logs, native pixel and audio streams, negatives and reproducible source.
+Request MAIN XIII receipt and independent renewed HEALTH against exact frozen D.
