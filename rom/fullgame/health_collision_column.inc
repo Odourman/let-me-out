@@ -39,6 +39,24 @@ HealthColumnOpen:
  ENDIF
  IF CURVE_AUDIO
  ORG $fae9
+ IF RENDER_AI
+ ; Rotate over all four peers across successive five-frame actor slots.
+ ; Quota is (Actor+1) mod 5 and FrameClock mod 4 advances by one per visit.
+ ; Only A is saved; no persistent RIOT state is allocated.
+RenderPeerIndex:
+ pha
+ lda FrameClock
+ and #3
+ clc
+ adc Quota
+ cmp #5
+ bcc PeerIndexReady
+ sbc #5
+PeerIndexReady:
+ tax
+ pla
+ rts
+ ELSE
 AudioEnvelope:
  lda EffectId
  cmp #2
@@ -53,6 +71,7 @@ EnvelopeFreq:
  sta AUDF0
 EnvelopeDone:
  rts
+ ENDIF
  ENDIF
  IF * > $fb00
  ERR

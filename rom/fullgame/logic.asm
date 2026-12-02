@@ -860,7 +860,7 @@ RenderYAbs:
  cmp #12
  bcc StartAttempts
  lda NY,x
- ldx Quota
+ jsr RenderPeerIndex
  sec
  sbc NY,x
  cpy #0
@@ -871,7 +871,7 @@ RenderDelta:
  cmp #13
  bcs StartAttempts
  lda Life,x
- bpl StartAttempts
+ beq StartAttempts
  inc TryDir
  lda #$82
  bne SetRetry
