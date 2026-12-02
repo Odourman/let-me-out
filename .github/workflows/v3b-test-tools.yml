@@ -1,0 +1,55 @@
+name: V3b portable developer test tools
+on:
+  push:
+    branches: [rom-dev/v2b-proportions-curve-tia]
+    paths: ['.github/workflows/v3b-test-tools.yml']
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.0'
+          cache: false
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y dasm python3-pil ffmpeg
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          git clone --depth 1 --branch v0.57.2 https://github.com/JetSetIlly/Gopher2600.git "$RUNNER_TEMP/gopher"
+          cd "$RUNNER_TEMP/gopher"
+          git rev-parse HEAD
+          mkdir -p cmd/lmoheadless
+          cp "$GITHUB_WORKSPACE/rom/fullgame/lmoheadless.go.txt" cmd/lmoheadless/main.go
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('hardware/television/television.go')
+          s=p.read_text()
+          a='// process all pixel renderers\n'
+          assert s.count(a)==1
+          # Flush existing native samples at frame boundary; only observer delivery changes.
+          p.write_text(s.replace(a,'tv.flushAudioSignal()\n\t'+a))
+          PY
+          git diff > "$RUNNER_TEMP/gopher-capture.patch"
+          go build -o /workspace/.g5ar-env01/bin/gopher2600 ./cmd/lmoheadless
+      - name: Preserve exact test tools
+        run: |
+          set -euxo pipefail
+          r="$RUNNER_TEMP/test-tools"
+          mkdir -p "$r"
+          cp /workspace/.g5ar-env01/bin/gopher2600 "$r/gopher-native-observer"
+          cp /usr/bin/dasm "$r/dasm"
+          curl --fail --location --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o "$r/gopher-release"
+          chmod +x "$r/gopher-release"
+          cp "$RUNNER_TEMP/gopher-capture.patch" "$r/"
+          git -C "$RUNNER_TEMP/gopher" rev-parse HEAD >"$r/gopher-source-commit.txt"
+          cd "$r"
+          sha256sum gopher-native-observer gopher-release dasm >SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v3b-portable-test-tools
+          path: ${{ runner.temp }}/test-tools/
