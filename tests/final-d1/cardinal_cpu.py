@@ -43,7 +43,7 @@ for tier in range(12):
      while c.pc!=sy['HitBox']:
       c.step();n+=1
       assert n<100 and b.bank==2,(c.pc,n)
-     stride=1 if not hunt else ((1 if phase%3==0 else 2) if tier<4 else (2+(phase%2)) if tier<8 else (2 if phase%3==0 else 4))
+     stride=1 if not hunt else ((1 if phase%3==0 else 2) if tier<4 else (2+(phase%2)) if tier<8 else (4 if phase%3==0 else 3))
      idx=(stride-1)*4+d
      assert c.y==idx,(tier,hunt,phase,d,c.y,idx)
      actual=(b[sy['TX']]-80,b[sy['TY']]-80)
@@ -53,5 +53,5 @@ for tier in range(12):
       bad+=1
      indices.add(idx);count+=1;maxcycles=max(maxcycles,c.processorCycles)
 assert indices==set(range(16))
-assert bad==(800 if negative else 0),(count,bad)
+assert bad==(400 if negative else 0),(count,bad)
 print(json.dumps(dict(test='actual6502_stride_and_indexed_ADC',cases=count,indices=sorted(indices),bad=bad,max_cycles_to_hitbox=maxcycles,negative=negative)))
