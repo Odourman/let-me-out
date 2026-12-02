@@ -40,9 +40,6 @@ HealthColumnOpen:
  IF CURVE_AUDIO
  ORG $fae9
 AudioEnvelope:
- lda AudioTicks
- cmp #6
- bne EnvelopeDone
  lda EffectId
  cmp #2
  beq KeyHighTone

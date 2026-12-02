@@ -173,6 +173,9 @@ ArcadeAudioTick:
  beq CurveAudioDone
  dec AudioTicks
  beq CurveMute
+ lda AudioTicks
+ cmp #6
+ bne CurveAudioDone
  jmp AudioEnvelope
 CurveMute:
  lda #0
