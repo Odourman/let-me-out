@@ -60,11 +60,11 @@ CurveOffsets:
 TickAlarm:
  lda AlarmTicks
  beq TickAlarmDone
- cmp #3
- beq TickAlarmDone
  dec AlarmTicks
  lda AlarmTicks
  sta AUDF1
+ bne TickAlarmDone
+ sta AUDV1
 TickAlarmDone:
  rts
 StopAlarm:
