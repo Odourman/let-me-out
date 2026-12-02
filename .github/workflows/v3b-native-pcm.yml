@@ -1,0 +1,63 @@
+name: V3b direct native PCM and pixel capture
+on:
+  push:
+    branches: [rom-dev/v2b-proportions-curve-tia]
+    paths: ['.github/workflows/v3b-native-pcm.yml']
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.0'
+          cache: false
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y dasm python3-pil ffmpeg
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          git clone --depth 1 --branch v0.57.2 https://github.com/JetSetIlly/Gopher2600.git "$RUNNER_TEMP/gopher"
+          cd "$RUNNER_TEMP/gopher"
+          git rev-parse HEAD
+          mkdir -p cmd/lmoheadless
+          cp "$GITHUB_WORKSPACE/rom/fullgame/lmoheadless.go.txt" cmd/lmoheadless/main.go
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('hardware/television/television.go')
+          s=p.read_text()
+          a='// process all pixel renderers\n'
+          assert s.count(a)==1
+          # Flush existing native samples at frame boundary; only observer delivery changes.
+          p.write_text(s.replace(a,'tv.flushAudioSignal()\n\t'+a))
+          PY
+          git diff > "$RUNNER_TEMP/gopher-capture.patch"
+          go build -o /workspace/.g5ar-env01/bin/gopher2600 ./cmd/lmoheadless
+      - name: Same-execution audio and video
+        run: |
+          set -euxo pipefail
+          cd rom/fullgame
+          r="$RUNNER_TEMP/av"
+          mkdir -p "$r"
+          cp "$RUNNER_TEMP/gopher-capture.patch" "$r/"
+          git -C "$RUNNER_TEMP/gopher" rev-parse HEAD >"$r/gopher-source-commit.txt"
+          python3 build_finish.py --polish --new-gait --aggression 5 --fast-box --animation-polish --curve-audio --dasm /usr/bin/dasm --out "$r/build" >"$r/build.log" 2>&1 || { cat "$r/build.log"; exit 1; }
+          rom="$r/build/let-me-out.bin"
+          echo "75ce355ecb0c99cf21856b4c261ca4bc2b3885722dc9a283061f6b7f6aea3f8d  $rom" | sha256sum -c
+          export LMO_ANIMATION_POLISH=1 LMO_CURVE_AUDIO=1
+          python3 play_keyblind.py "$rom" "$r/natural" --limit 1800 --exits 10 >"$r/natural.log" 2>&1
+          grep '"event": "finish"' "$r/natural.log"
+          LMO_PCM_PREFIX="$r/tia" python3 audit_keyblind_replay.py "$rom" "$r/natural.log" "$r/video" --new-gait >"$r/video.log" 2>&1
+          grep '"event": "video_summary"' "$r/video.log"
+          ls -l "$r"/tia.*
+          head -10 "$r/tia.frames.csv"
+          tail -10 "$r/tia.frames.csv"
+          python3 mux_native_pcm.py "$r"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v3b-native-pcm-av
+          path: ${{ runner.temp }}/av/

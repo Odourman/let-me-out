@@ -1,0 +1,48 @@
+// Native Gopher2600 v0.57.2 observation-only HEADLESS entry point.
+// Uses original emulator, pixel renderer, debugger and TIA mixer.
+// No SDL, no synthetic waveform, no playback interpolation.
+package main
+import (
+ "fmt"
+ "os"
+ "encoding/binary"
+ "github.com/jetsetilly/gopher2600/debugger"
+ "github.com/jetsetilly/gopher2600/debugger/terminal"
+ "github.com/jetsetilly/gopher2600/debugger/terminal/plainterm"
+ "github.com/jetsetilly/gopher2600/gui"
+ "github.com/jetsetilly/gopher2600/headless"
+ "github.com/jetsetilly/gopher2600/hardware/television/frameinfo"
+ "github.com/jetsetilly/gopher2600/hardware/television/signal"
+ "github.com/jetsetilly/gopher2600/hardware/tia/audio/mix"
+)
+type Observer struct { dbg *debugger.Debugger; pcm,channels,frames *os.File; count uint64 }
+func (o *Observer) SetAudio(sig []signal.AudioSignalAttributes) error {
+ pcm:=make([]byte,len(sig)*2); raw:=make([]byte,len(sig)*2)
+ for i,s:=range sig { binary.LittleEndian.PutUint16(pcm[2*i:],uint16(mix.Mono(s.AudioChannel0,s.AudioChannel1))); raw[2*i]=s.AudioChannel0;raw[2*i+1]=s.AudioChannel1 }
+ if _,err:=o.pcm.Write(pcm);err!=nil{return err};if _,err:=o.channels.Write(raw);err!=nil{return err}
+ o.count+=uint64(len(sig));return nil
+}
+func (o *Observer) Reset() {}
+func (o *Observer) EndMixing() error {return o.pcm.Sync()}
+func (o *Observer) NewFrame(f frameinfo.Current) error {
+ regs:=o.dbg.VCS().TIA.Audio.PeekChannels()
+ _,err:=fmt.Fprintf(o.frames,"%d,%d,%d,%d,%d,%d,%d,%d,%d\n",f.FrameNum,o.count,f.TotalScanlines,regs[0].Control,regs[0].Freq,regs[0].Volume,regs[1].Control,regs[1].Freq,regs[1].Volume)
+ return err
+}
+func file(p string)*os.File{f,e:=os.Create(p);if e!=nil{panic(e)};return f}
+func main(){
+ if len(os.Args)!=3||os.Args[1]!="HEADLESS"{panic("usage: lmoheadless HEADLESS ROM")}
+ var opts debugger.CommandLineOptions;opts.Default()
+ var o *Observer
+ dbg,err:=debugger.NewDebugger(opts,func(d *debugger.Debugger)(gui.GUI,terminal.Terminal,error){
+  h:=headless.NewHeadless(d)
+  if p:=os.Getenv("LMO_PCM_PREFIX");p!=""{
+   o=&Observer{dbg:d,pcm:file(p+".s16le"),channels:file(p+".channels.u8"),frames:file(p+".frames.csv")}
+   fmt.Fprintln(o.frames,"frame,samples,scanlines,AUDC0,AUDF0,AUDV0,AUDC1,AUDF1,AUDV1")
+   d.TV().AddAudioMixer(o);d.TV().AddFrameTrigger(o)
+  }
+  return h,&plainterm.PlainTerminal{},nil
+ })
+ if err!=nil{panic(err)}
+ if err=dbg.StartInDebugMode(os.Args[2]);err!=nil{panic(err)}
+}
