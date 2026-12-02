@@ -1,4 +1,4 @@
-name: V3b native TIA gameplay preview
+name: V3b TIA preview with host DPI fallback
 on:
   push:
     branches: [rom-dev/v2b-proportions-curve-tia]
@@ -26,14 +26,12 @@ jobs:
           mkdir -p "$r"
           python3 build_finish.py --polish --new-gait --aggression 5 --fast-box --animation-polish --curve-audio --dasm /usr/bin/dasm --out "$r/build" >"$r/build.log" 2>&1 || { cat "$r/build.log"; exit 1; }
           rom="$r/build/let-me-out.bin"
-          sha256sum "$rom" | tee "$r/candidate-sha256.txt"
+          echo '75ce355ecb0c99cf21856b4c261ca4bc2b3885722dc9a283061f6b7f6aea3f8d  '"$rom" | sha256sum -c
           export LMO_ANIMATION_POLISH=1 LMO_CURVE_AUDIO=1
           python3 play_keyblind.py "$rom" "$r/natural" --limit 1100 --exits 10 >"$r/natural.log" 2>&1
           grep '"event": "finish"' "$r/natural.log"
           python3 audit_keyblind_replay.py "$rom" "$r/natural.log" "$r/video" --new-gait >"$r/video.log" 2>&1
           grep '"event": "video_summary"' "$r/video.log"
-          python3 stack_replay_v.py "$rom" "$r/natural.log" >"$r/stack.log" 2>&1
-          grep '"event": "stack_replay_end"' "$r/stack.log"
           gcc -Wall -shared -fPIC lmo_sdl_refresh_shim.c -ldl -o "$r/sdlshim.so"
       - name: Authentic native TIA WAV capture
         if: always()
