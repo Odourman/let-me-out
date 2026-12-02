@@ -168,6 +168,10 @@ AssistReturn:
  ENDIF
  IF CURVE_AUDIO
 ArcadeAudioTick:
+ IF MUSIC_V4
+ lda #$ff
+ jmp MusicBridge
+ ELSE
  jsr TickAlarm
  lda AudioTicks
  beq CurveAudioDone
@@ -182,6 +186,7 @@ CurveMute:
  sta AUDV0
 CurveAudioDone:
  rts
+ ENDIF
  ELSE
 NpcStride:
  cmp #8

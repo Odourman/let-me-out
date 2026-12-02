@@ -998,7 +998,14 @@ EndShotAlarm:
  ora Life+3
  ora Life+4
  bmi AlarmSurvivor
+ IF MUSIC_V4
+ ; Bass returns to patrol on the next tick; preserve phase and let kill cue play.
+ rts
+ nop
+ nop
+ ELSE
  jmp StopAlarm
+ ENDIF
 AlarmSurvivor:
  rts
  ENDIF

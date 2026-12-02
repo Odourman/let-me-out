@@ -239,5 +239,8 @@ MenuDigitLine:
  IF * > $fb00
  ERR
  ENDIF
+ IF MUSIC_V4
+ include "music_v4.inc"
+ ENDIF
  include "polish_menu_data.inc"
  include "arcade_hud_font3.inc"

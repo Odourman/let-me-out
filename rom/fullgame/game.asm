@@ -1,4 +1,7 @@
  processor 6502
+ IFNCONST MUSIC_V4
+MUSIC_V4=0
+ ENDIF
  IFNCONST CURVE_AUDIO
 CURVE_AUDIO=0
  ENDIF
@@ -1374,6 +1377,11 @@ AggressiveStrideDone:
  IF CURVE_AUDIO && LOGIC_MAP && FINAL_GAME
  ORG $ffb5
 StartHuntAudio:
+ IF MUSIC_V4
+ lda #1
+ sta Hunt
+ rts
+ ELSE
  lda Hunt
  bne AlarmStartDone
  inc Hunt
@@ -1387,6 +1395,7 @@ StartHuntAudio:
  sta AUDV1
 AlarmStartDone:
  rts
+ ENDIF
  IF * > $ffd0
  ERR
  ENDIF

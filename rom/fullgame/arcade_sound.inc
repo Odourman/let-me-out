@@ -1,3 +1,13 @@
+ IF MUSIC_V4
+ ORG $fa6e
+ArcadeSound:
+ jmp MusicBridge
+ ORG $fa90
+MusicBridge:
+ sta $fff7
+ ORG $fa99
+ rts
+ ELSE
  IF CURVE_AUDIO
  ORG $fa6e
 ArcadeSound:
@@ -61,6 +71,7 @@ ArcadeAudioTick:
 ArcadeAudioDone:
  rts
 
+ ENDIF
  ENDIF
  IF HEALTH_FAST_COLLISION
  include "health_collision_column.inc"
