@@ -731,7 +731,9 @@ DeathNext:
 ; steps and the same full-box wall and inter-actor collision.
 MoveNPC:
  IF POLISH
+ IF FAST_TOUCH=0
  jmp UpdateNpc
+ ENDIF
  ELSE
  lda FrameClock
  and #1
@@ -928,8 +930,27 @@ Touch:
 TouchLoop:
  lda Life,x
  bpl TouchNext
+ IF FAST_TOUCH
+ ; Identical unsigned modular AABB predicate, inline to avoid JSR/RTS
+ ; and the carry normalization in Overlap. TX/TY unchanged.
+ lda TX
+ sec
+ sbc NX,x
+ clc
+ adc #7
+ cmp #15
+ bcs TouchNext
+ lda TY
+ sec
+ sbc NY,x
+ clc
+ adc #8
+ cmp #17
+ bcs TouchNext
+ ELSE
  jsr Overlap
  bcc TouchNext
+ ENDIF
  dec Lives
  IF ARCADE
  IF CURVE_AUDIO
@@ -992,6 +1013,10 @@ CardinalY:
 EndShotAlarm:
  lda #0
  sta Shot
+ IF FAST_TOUCH
+ ; MUSIC_V4 already returns on both life branches. A kill always clears Shot.
+ rts
+ ELSE
  lda Life
  ora Life+1
  ora Life+2
@@ -1009,7 +1034,11 @@ EndShotAlarm:
 AlarmSurvivor:
  rts
  ENDIF
+ ENDIF
 ; Six points cover the 8x9 box in this 4x8 tile grid.
+ IF FAST_TOUCH
+HitBox = FastBoxBody
+ ELSE
 HitBox:
  IF HEALTH_FAST_COLLISION && ARCADE && LOGIC_MAP
  jmp HealthHitBox
@@ -1044,6 +1073,7 @@ HitEdge:
 BoxDone:
  rts
 
+ ENDIF
  ENDIF
 ; A=x, Y=y. Carry indicates solid. Preserve Y.
 HitPoint:
