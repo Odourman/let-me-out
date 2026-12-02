@@ -1,0 +1,1278 @@
+{
+  "stress911": [
+    {
+      "event": "stress_summary",
+      "unix_ns": 1796228620629940315,
+      "completed": 10000,
+      "intended": 10000,
+      "hist": {
+        "262": 9977
+      },
+      "bad": [],
+      "active": 9656,
+      "resets": 5
+    }
+  ],
+  "stress313": [
+    {
+      "event": "stress_summary",
+      "unix_ns": 1796228900540437962,
+      "completed": 10000,
+      "intended": 10000,
+      "hist": {
+        "262": 9977
+      },
+      "bad": [],
+      "active": 9818,
+      "resets": 5
+    }
+  ],
+  "rules": [
+    {
+      "event": "door",
+      "unix_ns": 1796228529881159764,
+      "room": "A_OPEN_01",
+      "edge": "top",
+      "locked_pixels": 2400,
+      "aperture": 256,
+      "wrong_edge_blocked": true,
+      "physical_exit": true
+    },
+    {
+      "event": "door",
+      "unix_ns": 1796228530310908430,
+      "room": "B_OPEN_02",
+      "edge": "bottom",
+      "locked_pixels": 2400,
+      "aperture": 256,
+      "wrong_edge_blocked": true,
+      "physical_exit": true
+    },
+    {
+      "event": "door",
+      "unix_ns": 1796228530686373844,
+      "room": "C_OPEN_01",
+      "edge": "top",
+      "locked_pixels": 2400,
+      "aperture": 256,
+      "wrong_edge_blocked": true,
+      "physical_exit": true
+    },
+    {
+      "event": "door",
+      "unix_ns": 1796228531146568215,
+      "room": "D_OPEN_01",
+      "edge": "bottom",
+      "locked_pixels": 2400,
+      "aperture": 256,
+      "wrong_edge_blocked": true,
+      "physical_exit": true
+    },
+    {
+      "event": "best",
+      "unix_ns": 1796228531385507216,
+      "score_peak": 150,
+      "after_penalty": 120,
+      "restart_preserves": true,
+      "console_reset_preserves": true,
+      "scanlines": {
+        "40": 1,
+        "262": 99
+      }
+    }
+  ],
+  "lifecycle": [
+    {
+      "event": "saturation",
+      "unix_ns": 1796228533336974445,
+      "score": 65535,
+      "bcd": [
+        53,
+        85,
+        6
+      ]
+    },
+    {
+      "event": "lifecycle",
+      "unix_ns": 1796228533424159141,
+      "restart": true,
+      "score": 0,
+      "lives": 3,
+      "scanlines": {
+        "40": 1,
+        "262": 31
+      }
+    }
+  ],
+  "partial-axis": [
+    {
+      "event": "partial_axis_summary",
+      "unix_ns": 1796228689016922780,
+      "cases": 32,
+      "pass_count": 32,
+      "directed_initial_RAM": true,
+      "actual_input": true
+    }
+  ],
+  "audio-events": [
+    {
+      "event": "event_summary",
+      "unix_ns": 1796228877748319880,
+      "frames": 65,
+      "raster": {
+        "40": 1,
+        "262": 64
+      },
+      "status": "directed PASS"
+    }
+  ],
+  "boot": [
+    {
+      "event": "boot",
+      "unix_ns": 1796228913106568232,
+      "initial": 0,
+      "before": "official (F6)\n",
+      "after": "official (F6)\n",
+      "landing": "PC=ff83 A=00 X=00 Y=00 SP=fd SR=sv-BdIzc\n",
+      "cpu": "PC=f000 A=00 X=00 Y=00 SP=fd SR=sv-BdIzc\n",
+      "tv": "top: 29, bottom: 242, total: 262\n",
+      "ram": [
+        12,
+        82,
+        3,
+        0,
+        255,
+        255,
+        255,
+        255,
+        255
+      ]
+    },
+    {
+      "event": "boot",
+      "unix_ns": 1796228915454467998,
+      "initial": 1,
+      "before": "official (F6)\n",
+      "after": "official (F6)\n",
+      "landing": "PC=ff83 A=00 X=00 Y=00 SP=fd SR=sv-BdIzc\n",
+      "cpu": "PC=f000 A=00 X=00 Y=00 SP=fd SR=sv-BdIzc\n",
+      "tv": "top: 29, bottom: 242, total: 262\n",
+      "ram": [
+        12,
+        82,
+        3,
+        0,
+        255,
+        255,
+        255,
+        255,
+        255
+      ]
+    },
+    {
+      "event": "boot",
+      "unix_ns": 1796228917747003806,
+      "initial": 2,
+      "before": "official (F6)\n",
+      "after": "official (F6)\n",
+      "landing": "PC=ff83 A=00 X=00 Y=00 SP=fd SR=sv-BdIzc\n",
+      "cpu": "PC=f000 A=00 X=00 Y=00 SP=fd SR=sv-BdIzc\n",
+      "tv": "top: 29, bottom: 242, total: 262\n",
+      "ram": [
+        12,
+        82,
+        3,
+        0,
+        255,
+        255,
+        255,
+        255,
+        255
+      ]
+    },
+    {
+      "event": "boot",
+      "unix_ns": 1796228920206346763,
+      "initial": 3,
+      "before": "official (F6)\n",
+      "after": "official (F6)\n",
+      "landing": "PC=ff83 A=00 X=00 Y=00 SP=fd SR=sv-BdIzc\n",
+      "cpu": "PC=f000 A=00 X=00 Y=00 SP=fd SR=sv-BdIzc\n",
+      "tv": "top: 29, bottom: 242, total: 262\n",
+      "ram": [
+        12,
+        82,
+        3,
+        0,
+        255,
+        255,
+        255,
+        255,
+        255
+      ]
+    }
+  ],
+  "stack-exit-corrected": [
+    {
+      "event": "stack_exit_stop",
+      "unix_ns": 1796228832670385569,
+      "reply": "break on SP->0xf9\n",
+      "tv": "FR=0024 SL=231 CL=133\n",
+      "cpu": "PC=fcee A=00 X=01 Y=02 SP=f9 SR=sv-BdIZC\n",
+      "timer": "INTIM=0x1f remn=0x1b intv=TIM64T TIMINT=false\n",
+      "ram": [
+        80,
+        81,
+        80,
+        112,
+        0,
+        78,
+        242,
+        210,
+        241,
+        45,
+        241
+      ]
+    },
+    {
+      "event": "stack_exit_stop",
+      "unix_ns": 1796228832671102767,
+      "reply": "break on SP->0xf8\n",
+      "tv": "FR=0024 SL=233 CL=142\n",
+      "cpu": "PC=f2b3 A=64 X=01 Y=10 SP=f8 SR=sv-BdIzc\n",
+      "timer": "INTIM=0x1c remn=0x40 intv=TIM64T TIMINT=false\n",
+      "ram": [
+        80,
+        0,
+        80,
+        112,
+        100,
+        110,
+        242,
+        210,
+        241,
+        45,
+        241
+      ]
+    },
+    {
+      "event": "stack_exit_stop",
+      "unix_ns": 1796228832671748508,
+      "reply": "break on SP->0xf6\n",
+      "tv": "FR=0024 SL=234 CL=-68\n",
+      "cpu": "PC=f96e A=64 X=01 Y=10 SP=f6 SR=sv-BdIzc\n",
+      "timer": "INTIM=0x1c remn=0x3a intv=TIM64T TIMINT=false\n",
+      "ram": [
+        80,
+        0,
+        181,
+        242,
+        100,
+        110,
+        242,
+        210,
+        241,
+        45,
+        241
+      ]
+    },
+    {
+      "event": "stack_exit_stop",
+      "unix_ns": 1796228832674371491,
+      "reply": "break on Frame->25\n",
+      "tv": "FR=0025 SL=000 CL=-68\n",
+      "cpu": "PC=ffa3 A=01 X=00 Y=00 SP=fd SR=sv-BdIzc\n",
+      "timer": "INTIM=0x30 remn=0x3f intv=TIM64T TIMINT=false\n",
+      "ram": [
+        80,
+        0,
+        181,
+        242,
+        15,
+        127,
+        242,
+        210,
+        241,
+        118,
+        240
+      ]
+    },
+    {
+      "event": "exit_result",
+      "unix_ns": 1796228832674684051,
+      "state": [
+        175,
+        0,
+        1,
+        3
+      ]
+    }
+  ],
+  "event-priority-arrival": [
+    {
+      "event": "priority_case",
+      "unix_ns": 1796229120996755124,
+      "name": "K1-new-key-under-player",
+      "before": [
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0,
+        0
+      ],
+      "after": [
+        50,
+        0,
+        1,
+        2,
+        0,
+        0,
+        12,
+        82
+      ],
+      "field_order": [
+        "Points",
+        "PointsHi",
+        "Lives",
+        "KeyState",
+        "RoomDone",
+        "Life0",
+        "KeyX",
+        "KeyY"
+      ],
+      "fixture": {
+        "0x80": 12,
+        "0x81": 82,
+        "0xa9": 0,
+        "0xac": 1,
+        "0xba": 0,
+        "0xb3": 0,
+        "0x88": 1,
+        "0x84": 0,
+        "0xaa": 0,
+        "0xab": 0,
+        "0xe0": 0,
+        "0xe1": 0,
+        "0xe2": 0,
+        "0xe3": 0,
+        "0xaf": 0,
+        "0xae": 0,
+        "0xb2": 0,
+        "0xa6": 1,
+        "0xa0": 1,
+        "0xa1": 0,
+        "0xa2": 0,
+        "0xa3": 0,
+        "0xa4": 0,
+        "0x91": 12,
+        "0x92": 100,
+        "0x93": 100,
+        "0x94": 100,
+        "0x95": 100,
+        "0x96": 82,
+        "0x97": 120,
+        "0x98": 120,
+        "0x99": 120,
+        "0x9a": 120
+      },
+      "tv": "top: 29, bottom: 242, total: 262\n"
+    },
+    {
+      "event": "priority_next",
+      "unix_ns": 1796229121026354331,
+      "name": "K1-new-key-under-player",
+      "state": [
+        50,
+        0,
+        1,
+        2,
+        0,
+        12,
+        82,
+        1,
+        12,
+        100,
+        100,
+        100,
+        100,
+        82,
+        120,
+        120,
+        120,
+        120
+      ]
+    },
+    {
+      "event": "priority_case",
+      "unix_ns": 1796229121077069870,
+      "name": "K1-lethal-contact-existing-key",
+      "before": [
+        0,
+        0,
+        1,
+        1,
+        0,
+        255,
+        20,
+        82
+      ],
+      "after": [
+        50,
+        0,
+        0,
+        2,
+        2,
+        255,
+        20,
+        82
+      ],
+      "field_order": [
+        "Points",
+        "PointsHi",
+        "Lives",
+        "KeyState",
+        "RoomDone",
+        "Life0",
+        "KeyX",
+        "KeyY"
+      ],
+      "fixture": {
+        "0x80": 12,
+        "0x81": 82,
+        "0xa9": 0,
+        "0xac": 1,
+        "0xba": 0,
+        "0xb3": 0,
+        "0x88": 1,
+        "0x84": 0,
+        "0xaa": 0,
+        "0xab": 0,
+        "0xe0": 0,
+        "0xe1": 0,
+        "0xe2": 0,
+        "0xe3": 0,
+        "0xaf": 1,
+        "0xae": 0,
+        "0xb2": 0,
+        "0xa6": 1,
+        "0xa0": 255,
+        "0xa1": 0,
+        "0xa2": 0,
+        "0xa3": 0,
+        "0xa4": 0,
+        "0x91": 20,
+        "0x92": 100,
+        "0x93": 100,
+        "0x94": 100,
+        "0x95": 100,
+        "0x96": 82,
+        "0x97": 120,
+        "0x98": 120,
+        "0x99": 120,
+        "0x9a": 120,
+        "0xb0": 20,
+        "0xb1": 82
+      },
+      "tv": "top: 29, bottom: 242, total: 262\n"
+    },
+    {
+      "event": "priority_next",
+      "unix_ns": 1796229121113895399,
+      "name": "K1-lethal-contact-existing-key",
+      "state": [
+        50,
+        0,
+        0,
+        2,
+        2,
+        13,
+        82,
+        1,
+        7,
+        5,
+        5,
+        5,
+        7,
+        7,
+        5,
+        5,
+        5,
+        7
+      ]
+    },
+    {
+      "event": "priority_case",
+      "unix_ns": 1796229121167788697,
+      "name": "K1-unearned-extra-life",
+      "before": [
+        194,
+        1,
+        1,
+        1,
+        0,
+        255,
+        20,
+        82
+      ],
+      "after": [
+        244,
+        1,
+        1,
+        2,
+        2,
+        255,
+        20,
+        82
+      ],
+      "field_order": [
+        "Points",
+        "PointsHi",
+        "Lives",
+        "KeyState",
+        "RoomDone",
+        "Life0",
+        "KeyX",
+        "KeyY"
+      ],
+      "fixture": {
+        "0x80": 12,
+        "0x81": 82,
+        "0xa9": 0,
+        "0xac": 1,
+        "0xba": 0,
+        "0xb3": 0,
+        "0x88": 1,
+        "0x84": 0,
+        "0xaa": 194,
+        "0xab": 1,
+        "0xe0": 80,
+        "0xe1": 4,
+        "0xe2": 0,
+        "0xe3": 0,
+        "0xaf": 1,
+        "0xae": 0,
+        "0xb2": 0,
+        "0xa6": 1,
+        "0xa0": 255,
+        "0xa1": 0,
+        "0xa2": 0,
+        "0xa3": 0,
+        "0xa4": 0,
+        "0x91": 20,
+        "0x92": 100,
+        "0x93": 100,
+        "0x94": 100,
+        "0x95": 100,
+        "0x96": 82,
+        "0x97": 120,
+        "0x98": 120,
+        "0x99": 120,
+        "0x9a": 120,
+        "0xb0": 20,
+        "0xb1": 82
+      },
+      "tv": "top: 29, bottom: 242, total: 262\n"
+    },
+    {
+      "event": "priority_next",
+      "unix_ns": 1796229121206859580,
+      "name": "K1-unearned-extra-life",
+      "state": [
+        244,
+        1,
+        1,
+        0,
+        0,
+        12,
+        82,
+        0,
+        111,
+        88,
+        70,
+        101,
+        79,
+        86,
+        112,
+        137,
+        153,
+        20
+      ]
+    }
+  ],
+  "cpu": [
+    {
+      "test": "actual6502_RNG",
+      "cycle": 65535,
+      "accepted": 61440,
+      "joint": 5120,
+      "multiplicity": 12,
+      "max_choose_cycles": 154,
+      "worst_start": 34983
+    },
+    {
+      "test": "actual6502_overlap",
+      "pairs": 65536,
+      "inline_equivalent": true
+    },
+    {
+      "test": "actual6502_score",
+      "cases": 33
+    },
+    {
+      "test": "endless_progression",
+      "cases": 96,
+      "death_does_not_increment": true,
+      "no_immediate_repeat": true,
+      "cap": 11
+    },
+    {
+      "test": "extra_life",
+      "thresholds": 66,
+      "recrosses": 66,
+      "max_earned_lives": 69
+    },
+    {
+      "test": "cpu_exit_stack",
+      "cycles": 1211,
+      "depth": 9,
+      "score": 175,
+      "SP": 255
+    }
+  ],
+  "archive": {
+    "sha256": "e70636a9ee829bbd2f6626493d4d2c141b2009e1e509439f7ca26a5175d9ca3c",
+    "size": 75526755,
+    "CRC_entries": 857
+  },
+  "visibility": {
+    "frames": 3491,
+    "totals": {
+      "active_stable": 3329,
+      "extra_white": 0,
+      "missing_player": 0,
+      "extra_yellow": 0,
+      "shot_expected": 690,
+      "shot_visible": 690,
+      "key_dropped_frames": 274,
+      "key_extra": 0,
+      "key_any_visible": 183,
+      "key_full": 177,
+      "lone_frames": 407
+    },
+    "per_actor": [
+      {
+        "living": 2058,
+        "exclusive_visible": 1648,
+        "full_mask": 1647,
+        "raw_partial": 3,
+        "exclusive_absent": 410,
+        "entirely_absent": 408,
+        "coincident_only": 2
+      },
+      {
+        "living": 1952,
+        "exclusive_visible": 1557,
+        "full_mask": 1557,
+        "exclusive_absent": 395,
+        "entirely_absent": 395,
+        "coincident_only": 0
+      },
+      {
+        "living": 2093,
+        "exclusive_visible": 1336,
+        "full_mask": 1336,
+        "exclusive_absent": 757,
+        "entirely_absent": 757,
+        "coincident_only": 0
+      },
+      {
+        "living": 2339,
+        "exclusive_visible": 2072,
+        "full_mask": 2072,
+        "exclusive_absent": 267,
+        "entirely_absent": 265,
+        "coincident_only": 2,
+        "raw_partial": 2
+      },
+      {
+        "living": 1991,
+        "exclusive_visible": 1641,
+        "full_mask": 1641,
+        "exclusive_absent": 350,
+        "entirely_absent": 350,
+        "coincident_only": 0
+      }
+    ],
+    "max_exclusive_absence_by_actor": [
+      4,
+      4,
+      4,
+      4,
+      4
+    ],
+    "longest_segments": [
+      {
+        "actor": 4,
+        "start": 146,
+        "end": 149,
+        "length": 4
+      },
+      {
+        "actor": 4,
+        "start": 151,
+        "end": 154,
+        "length": 4
+      },
+      {
+        "actor": 4,
+        "start": 156,
+        "end": 159,
+        "length": 4
+      },
+      {
+        "actor": 4,
+        "start": 161,
+        "end": 164,
+        "length": 4
+      },
+      {
+        "actor": 4,
+        "start": 166,
+        "end": 169,
+        "length": 4
+      },
+      {
+        "actor": 4,
+        "start": 171,
+        "end": 174,
+        "length": 4
+      },
+      {
+        "actor": 4,
+        "start": 176,
+        "end": 179,
+        "length": 4
+      },
+      {
+        "actor": 4,
+        "start": 181,
+        "end": 184,
+        "length": 4
+      },
+      {
+        "actor": 4,
+        "start": 186,
+        "end": 189,
+        "length": 4
+      },
+      {
+        "actor": 4,
+        "start": 191,
+        "end": 194,
+        "length": 4
+      },
+      {
+        "actor": 4,
+        "start": 196,
+        "end": 199,
+        "length": 4
+      },
+      {
+        "actor": 4,
+        "start": 201,
+        "end": 204,
+        "length": 4
+      },
+      {
+        "actor": 4,
+        "start": 206,
+        "end": 209,
+        "length": 4
+      },
+      {
+        "actor": 4,
+        "start": 211,
+        "end": 214,
+        "length": 4
+      },
+      {
+        "actor": 4,
+        "start": 216,
+        "end": 219,
+        "length": 4
+      },
+      {
+        "actor": 4,
+        "start": 221,
+        "end": 224,
+        "length": 4
+      },
+      {
+        "actor": 4,
+        "start": 226,
+        "end": 229,
+        "length": 4
+      },
+      {
+        "actor": 4,
+        "start": 231,
+        "end": 234,
+        "length": 4
+      },
+      {
+        "actor": 4,
+        "start": 236,
+        "end": 239,
+        "length": 4
+      },
+      {
+        "actor": 4,
+        "start": 241,
+        "end": 244,
+        "length": 4
+      },
+      {
+        "actor": 4,
+        "start": 246,
+        "end": 249,
+        "length": 4
+      },
+      {
+        "actor": 4,
+        "start": 251,
+        "end": 254,
+        "length": 4
+      },
+      {
+        "actor": 4,
+        "start": 256,
+        "end": 259,
+        "length": 4
+      },
+      {
+        "actor": 4,
+        "start": 261,
+        "end": 264,
+        "length": 4
+      },
+      {
+        "actor": 4,
+        "start": 266,
+        "end": 269,
+        "length": 4
+      },
+      {
+        "actor": 4,
+        "start": 271,
+        "end": 274,
+        "length": 4
+      },
+      {
+        "actor": 2,
+        "start": 274,
+        "end": 277,
+        "length": 4
+      },
+      {
+        "actor": 4,
+        "start": 276,
+        "end": 279,
+        "length": 4
+      },
+      {
+        "actor": 2,
+        "start": 279,
+        "end": 282,
+        "length": 4
+      },
+      {
+        "actor": 4,
+        "start": 281,
+        "end": 284,
+        "length": 4
+      }
+    ],
+    "absence_histogram": {
+      "3": 54,
+      "1": 457,
+      "4": 355,
+      "2": 70
+    },
+    "zero_white_lone_frames": [
+      1216,
+      1217,
+      1219,
+      1220,
+      1222,
+      1223,
+      1888,
+      1889
+    ],
+    "zero_white_lone_segments": [
+      [
+        1216,
+        1217,
+        2
+      ],
+      [
+        1219,
+        1220,
+        2
+      ],
+      [
+        1222,
+        1223,
+        2
+      ],
+      [
+        1888,
+        1889,
+        2
+      ]
+    ],
+    "exclusive_partial": [],
+    "key_visible_partial": [
+      {
+        "frame": 1879,
+        "missing": 1,
+        "actual_white_yellow_overlap": 1,
+        "other_missing": 0
+      },
+      {
+        "frame": 1880,
+        "missing": 1,
+        "actual_white_yellow_overlap": 1,
+        "other_missing": 0
+      },
+      {
+        "frame": 1882,
+        "missing": 1,
+        "actual_white_yellow_overlap": 1,
+        "other_missing": 0
+      },
+      {
+        "frame": 1883,
+        "missing": 3,
+        "actual_white_yellow_overlap": 3,
+        "other_missing": 0
+      },
+      {
+        "frame": 1885,
+        "missing": 3,
+        "actual_white_yellow_overlap": 3,
+        "other_missing": 0
+      },
+      {
+        "frame": 1886,
+        "missing": 3,
+        "actual_white_yellow_overlap": 3,
+        "other_missing": 0
+      }
+    ]
+  },
+  "ci": [
+    {
+      "file": "LMO-FINAL-C-CI-NATURAL-127.zip",
+      "CRC": null,
+      "summary": [
+        {
+          "event": "finish",
+          "unix_ns": 1796226367047614426,
+          "frames": 3491,
+          "active": 3340,
+          "exits": 8,
+          "deaths": 2,
+          "score": 380,
+          "lives": 0,
+          "scanlines": {
+            "40": 1,
+            "262": 3490
+          }
+        }
+      ]
+    },
+    {
+      "file": "LMO-FINAL-C-CI-NATURAL-173.zip",
+      "CRC": null,
+      "summary": [
+        {
+          "event": "finish",
+          "unix_ns": 1796226410241000229,
+          "frames": 3578,
+          "active": 3382,
+          "exits": 7,
+          "deaths": 3,
+          "score": 140,
+          "lives": 0,
+          "scanlines": {
+            "40": 1,
+            "262": 3577
+          }
+        }
+      ]
+    },
+    {
+      "file": "LMO-FINAL-C-CI-NATURAL-211.zip",
+      "CRC": null,
+      "summary": [
+        {
+          "event": "finish",
+          "unix_ns": 1796226511007638458,
+          "frames": 11003,
+          "active": 10787,
+          "exits": 4,
+          "deaths": 1,
+          "score": 50,
+          "lives": 2,
+          "scanlines": {
+            "40": 1,
+            "262": 11002
+          }
+        }
+      ]
+    },
+    {
+      "file": "LMO-FINAL-C-CI-NATURAL-24.zip",
+      "CRC": null,
+      "summary": [
+        {
+          "event": "finish",
+          "unix_ns": 1796226355980476768,
+          "frames": 2677,
+          "active": 2632,
+          "exits": 5,
+          "deaths": 3,
+          "score": 145,
+          "lives": 0,
+          "scanlines": {
+            "40": 1,
+            "262": 2676
+          }
+        }
+      ]
+    },
+    {
+      "file": "LMO-FINAL-C-CI-NATURAL-53.zip",
+      "CRC": null,
+      "summary": [
+        {
+          "event": "finish",
+          "unix_ns": 1796226328888684975,
+          "frames": 2879,
+          "active": 2805,
+          "exits": 5,
+          "deaths": 3,
+          "score": 270,
+          "lives": 0,
+          "scanlines": {
+            "40": 1,
+            "262": 2878
+          }
+        }
+      ]
+    },
+    {
+      "file": "LMO-FINAL-C-CI-NATURAL-89.zip",
+      "CRC": null,
+      "summary": [
+        {
+          "event": "finish",
+          "unix_ns": 1796226336993516260,
+          "frames": 1860,
+          "active": 1751,
+          "exits": 4,
+          "deaths": 3,
+          "score": 150,
+          "lives": 0,
+          "scanlines": {
+            "40": 1,
+            "262": 1859
+          }
+        }
+      ]
+    },
+    {
+      "file": "LMO-FINAL-C-CI-STRESS-101.zip",
+      "CRC": null,
+      "summary": [
+        {
+          "event": "stress_summary",
+          "unix_ns": 1796226501486409148,
+          "completed": 10000,
+          "intended": 10000,
+          "hist": {
+            "262": 9977
+          },
+          "bad": [],
+          "active": 9660,
+          "resets": 5
+        }
+      ]
+    },
+    {
+      "file": "LMO-FINAL-C-CI-STRESS-1223.zip",
+      "CRC": null,
+      "summary": [
+        {
+          "event": "stress_summary",
+          "unix_ns": 1796226496975045842,
+          "completed": 10000,
+          "intended": 10000,
+          "hist": {
+            "262": 9977
+          },
+          "bad": [],
+          "active": 9755,
+          "resets": 5
+        }
+      ]
+    },
+    {
+      "file": "LMO-FINAL-C-CI-STRESS-17.zip",
+      "CRC": null,
+      "summary": [
+        {
+          "event": "stress_summary",
+          "unix_ns": 1796226541706414280,
+          "completed": 10000,
+          "intended": 10000,
+          "hist": {
+            "262": 9977
+          },
+          "bad": [],
+          "active": 9753,
+          "resets": 5
+        }
+      ]
+    },
+    {
+      "file": "LMO-FINAL-C-CI-STRESS-2026.zip",
+      "CRC": null,
+      "summary": [
+        {
+          "event": "stress_summary",
+          "unix_ns": 1796226467463060342,
+          "completed": 10000,
+          "intended": 10000,
+          "hist": {
+            "262": 9977
+          },
+          "bad": [],
+          "active": 9679,
+          "resets": 5
+        }
+      ]
+    },
+    {
+      "file": "LMO-FINAL-C-CI-STRESS-29.zip",
+      "CRC": null,
+      "summary": [
+        {
+          "event": "stress_summary",
+          "unix_ns": 1796226551074542574,
+          "completed": 10000,
+          "intended": 10000,
+          "hist": {
+            "262": 9977
+          },
+          "bad": [],
+          "active": 9827,
+          "resets": 5
+        }
+      ]
+    },
+    {
+      "file": "LMO-FINAL-C-CI-STRESS-313.zip",
+      "CRC": null,
+      "summary": [
+        {
+          "event": "stress_summary",
+          "unix_ns": 1796226448900945471,
+          "completed": 10000,
+          "intended": 10000,
+          "hist": {
+            "262": 9977
+          },
+          "bad": [],
+          "active": 9818,
+          "resets": 5
+        }
+      ]
+    },
+    {
+      "file": "LMO-FINAL-C-CI-STRESS-403.zip",
+      "CRC": null,
+      "summary": [
+        {
+          "event": "stress_summary",
+          "unix_ns": 1796226449096785122,
+          "completed": 10000,
+          "intended": 10000,
+          "hist": {
+            "262": 9977
+          },
+          "bad": [],
+          "active": 9651,
+          "resets": 5
+        }
+      ]
+    },
+    {
+      "file": "LMO-FINAL-C-CI-STRESS-404.zip",
+      "CRC": null,
+      "summary": [
+        {
+          "event": "stress_summary",
+          "unix_ns": 1796226447760693256,
+          "completed": 10000,
+          "intended": 10000,
+          "hist": {
+            "262": 9977
+          },
+          "bad": [],
+          "active": 9751,
+          "resets": 5
+        }
+      ]
+    },
+    {
+      "file": "LMO-FINAL-C-CI-STRESS-701.zip",
+      "CRC": null,
+      "summary": [
+        {
+          "event": "stress_summary",
+          "unix_ns": 1796226449941085560,
+          "completed": 10000,
+          "intended": 10000,
+          "hist": {
+            "262": 9977
+          },
+          "bad": [],
+          "active": 9770,
+          "resets": 5
+        }
+      ]
+    },
+    {
+      "file": "LMO-FINAL-C-CI-STRESS-911.zip",
+      "CRC": null,
+      "summary": [
+        {
+          "event": "stress_summary",
+          "unix_ns": 1796226498714314001,
+          "completed": 10000,
+          "intended": 10000,
+          "hist": {
+            "262": 9977
+          },
+          "bad": [],
+          "active": 9656,
+          "resets": 5
+        }
+      ]
+    }
+  ]
+}
