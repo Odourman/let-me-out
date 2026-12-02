@@ -1,0 +1,81 @@
+name: V3b late curve, stress and natural progression
+on:
+  push:
+    branches: [rom-dev/v2b-proportions-curve-tia]
+    paths: ['.github/workflows/v3b-stress-progression.yml']
+permissions:
+  contents: read
+jobs:
+  stress:
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [403,404]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y dasm python3-pil libsdl2-2.0-0 libgl1
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl --fail --location --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+      - name: Native stress with original seeds
+        run: |
+          set -euxo pipefail
+          cd rom/fullgame
+          r="$RUNNER_TEMP/stress"
+          mkdir -p "$r"
+          python3 build_finish.py --polish --new-gait --aggression 5 --fast-box --animation-polish --curve-audio --dasm /usr/bin/dasm --out "$r/build" >"$r/build.log" 2>&1 || { cat "$r/build.log"; exit 1; }
+          rom="$r/build/let-me-out.bin"
+          echo "75ce355ecb0c99cf21856b4c261ca4bc2b3885722dc9a283061f6b7f6aea3f8d  $rom" | sha256sum -c
+          python3 stress_finish.py "$rom" ${{ matrix.seed }} >"$r/stress.log" 2>&1
+          grep '"event": "stress_summary"' "$r/stress.log"
+          python3 - "$r" <<'PY'
+          import json,sys
+          from pathlib import Path
+          r=Path(sys.argv[1])
+          d=next(x for l in (r/'stress.log').open() if l.startswith('{') and (x:=json.loads(l)).get('event')=='stress_summary')
+          assert d['completed']==10000 and d['hist']=={'262':9977} and not d['bad'],d
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v3b-stress-${{ matrix.seed }}
+          path: ${{ runner.temp }}/stress/
+  play:
+    strategy:
+      fail-fast: false
+      matrix:
+        wait: [53,89,127,173]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y dasm python3-pil libsdl2-2.0-0 libgl1
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl --fail --location --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+      - name: Cold boot key-blind run
+        run: |
+          set -euxo pipefail
+          cd rom/fullgame
+          r="$RUNNER_TEMP/play"
+          mkdir -p "$r"
+          python3 build_finish.py --polish --new-gait --aggression 5 --fast-box --animation-polish --curve-audio --dasm /usr/bin/dasm --out "$r/build" >"$r/build.log" 2>&1 || { cat "$r/build.log"; exit 1; }
+          rom="$r/build/let-me-out.bin"
+          echo "75ce355ecb0c99cf21856b4c261ca4bc2b3885722dc9a283061f6b7f6aea3f8d  $rom" | sha256sum -c
+          python3 play_keyblind.py "$rom" "$r/game" --limit 11000 --exits 10 --menu-wait ${{ matrix.wait }} >"$r/game.log" 2>&1
+          grep '"event": "finish"' "$r/game.log"
+          python3 audit_keyblind_policy.py "$r/game.log" >"$r/policy.log" 2>&1
+          grep '"event": "policy_audit"' "$r/policy.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v3b-natural-${{ matrix.wait }}
+          path: ${{ runner.temp }}/play/
