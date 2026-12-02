@@ -57,10 +57,11 @@ with Session([str(BIN),'HEADLESS',str(rom)],'player-walk-directed',session_limit
         s.command('STICK LEFT '+('FIRE' if fire else 'NOFIRE'))
     def state():return peek(s,[0x80,0x81,0x82,0x84,0x85,0x86,0x87])
     def fixture(room,pos):
-        input_for();stop_at(s,video['Frame'])
+        input_for()
         data={0xa9:0,0xac:3,0xba:room,0x80:pos[0],0x81:pos[1],0x82:8,0x83:0,0x84:0,0x88:0,0xaf:0,0xb2:0,0xb3:0,0xa6:1,0x90:1,**{0xa0+i:0 for i in range(5)}}
         for addr,val in data.items():s.command(f'POKE 0x{addr:04x} 0x{val:02x}')
-        # STEP FRAME first reaches the next frame boundary; drain the pre-fixture raster.
+        # Like probe_aggression_speed, dispatch to the intended map at the normal frame boundary.
+        s.command('STEP FRAME')
         s.command('STEP FRAME')
     def one(name,kind,i):
         before=state();bounds=frame(s,counts);after=state()
