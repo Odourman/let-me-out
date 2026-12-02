@@ -1,0 +1,55 @@
+name: Final polish C freeze exact native binaries
+on:
+  push:
+    branches: [rom-dev/final-technical-polish]
+    paths: ['.github/workflows/final-polish-freeze.yml']
+permissions:
+  contents: write
+jobs:
+  archive:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: sudo apt-get update && sudo apt-get install -y dasm
+      - name: Native reproduce and preserve all trial binaries
+        run: |
+          set -euxo pipefail
+          source=84f1dde77609ee88844ca48eda4f149dc8a2c892
+          test -z "$(git diff "$source" HEAD -- rom/fullgame design)"
+          cd rom/fullgame
+          r="$RUNNER_TEMP/final-polish"
+          mkdir -p "$r"
+          base="--polish --new-gait --aggression 5 --fast-box --animation-polish --curve-audio --music-v4"
+          python3 build_finish.py $base --dasm /usr/bin/dasm --out "$r/base" >"$r/base.log" 2>&1
+          python3 build_finish.py $base --fair-key --dasm /usr/bin/dasm --out "$r/a" >"$r/a.log" 2>&1
+          python3 build_finish.py $base --fair-key --dual-priority --dasm /usr/bin/dasm --out "$r/b" >"$r/b.log" 2>&1
+          python3 build_finish.py $base --fair-key --dual-priority --fast-touch --dasm /usr/bin/dasm --out "$r/c" >"$r/c.log" 2>&1
+          for pair in "base 02e395768bf66bfb754149f7b341a2ddc7d84f32b11aed27506928d061260334" "a 03a70b89c217e37aa1e2871957aa6ea4f6d0a56c9794b5dcee4fdb4230326eb2" "b 454dabf2178d0a7dd1feb08140a8b8894c0ffe9aec8f4b082fdd545e6207acc5" "c 90c1b4e55da037e12baa970628b7ef9ba9c345f4d644390003f87806845809a3"; do
+            read -r n h <<< "$pair"; echo "$h  $r/$n/let-me-out.bin" | sha256sum -c
+          done
+          cd ../..
+          dest=rom/fullgame/results/final-technical-polish
+          mkdir -p "$dest"
+          cp "$r/a/let-me-out.bin" "$dest/trial-a.bin"
+          cp "$r/b/let-me-out.bin" "$dest/trial-b.bin"
+          cp "$r/c/let-me-out.bin" "$dest/let-me-out.bin"
+          python3 - "$r" "$dest" "$source" <<'PY'
+          import hashlib,json,sys
+          from pathlib import Path
+          r,dest,source=sys.argv[1:];dest=Path(dest)
+          d={'source_commit':source,'baseline':'2b41d206846ea091a326c1787e1186c963ff1df6','status':'DEVELOPER_CANDIDATE_NOT_PROMOTED','format':'F6 NTSC','build':'python3 build_finish.py --polish --new-gait --aggression 5 --fast-box --animation-polish --curve-audio --music-v4 --fair-key --dual-priority --fast-touch --dasm /usr/bin/dasm --out <dir>','ci_raster_campaign':46918252514,'previous_negative_campaign':46915771029,'files':{p.name:{'sha256':hashlib.sha256(p.read_bytes()).hexdigest(),'size':p.stat().st_size} for p in dest.glob('*.bin')}}
+          (dest/'identity.json').write_text(json.dumps(d,indent=2)+'\n');print(json.dumps(d))
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f "$dest/"*.bin "$dest/identity.json"
+          git commit -m "Archive native final polish C and prior A/B trial binaries; no promotion"
+          git push origin HEAD:refs/heads/rom-dev/final-technical-polish
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: final-polish-frozen-binaries
+          path: ${{ runner.temp }}/final-polish/
