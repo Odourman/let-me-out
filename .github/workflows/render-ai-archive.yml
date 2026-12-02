@@ -1,0 +1,55 @@
+name: Render-aware trials archive (no promotion)
+on:
+  push:
+    branches: [rom-dev/render-aware-ai-e5]
+    paths: ['.github/workflows/render-ai-archive.yml']
+permissions:
+  contents: write
+jobs:
+  archive:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: sudo apt-get update && sudo apt-get install -y dasm
+      - name: Reproduce actual trial ROMs and preserve source identity
+        run: |
+          set -euxo pipefail
+          r="$RUNNER_TEMP/render-ai-archive"
+          mkdir -p "$r"
+          base="--polish --new-gait --aggression 5 --fast-box --animation-polish --curve-audio --music-v4 --fair-key --dual-priority --fast-touch --event-priority"
+          dest="$GITHUB_WORKSPACE/rom/fullgame/results/render-aware-ai-trials"
+          mkdir -p "$dest"
+          for spec in "D ee14c4f8ab990ed1c482752107bc20906b572ddc dc5953da936719b98f941f01c24d02463a18d071d9c59ca1157dab3f09d36edd" "E3 9d0e53e7b2fada8fb58f5e66d1277ea2a0adacfe 401cddba11ff4141e847c0df1fa4b61e121b0c3fb231d068f18f75fe7a48b099" "E4 6b592c6abeedd73b2554177e7e87990c89c291d2 270cc924bc63878fd3e74b35bb19071375818048333ea24b704a872394fcb0e0" "E5 1fd54debb461694387bbeab862f5c9977c9469b3 b6b46617b8b88503e3597e23bb8f343c9e66f1fc82211b66402501a1eb397e8b" "D-cardinal-diagnostic b7bca289f3d2d53760a02693fd1d479eb24c4d0d 7c247e277a02b8c14679bda7440b02e7aa76eb67848cfb02499ab9d48a98c054"; do
+            read -r n source hash <<< "$spec"
+            git worktree add --detach "$r/src-$n" "$source"
+            flags="$base"
+            case "$n" in E*) flags="$base --render-ai";; esac
+            (
+              cd "$r/src-$n/rom/fullgame"
+              for pass in 1 2; do
+                python3 build_finish.py $flags --dasm /usr/bin/dasm --out "$r/$n-$pass" >"$r/$n-$pass.log" 2>&1 || { cat "$r/$n-$pass.log"; exit 1; }
+                echo "$hash  $r/$n-$pass/let-me-out.bin" | sha256sum -c
+              done
+              cmp "$r/$n-1/let-me-out.bin" "$r/$n-2/let-me-out.bin"
+              python3 rom_inventory.py "$r/$n-1" >"$r/$n-inventory.json"
+            )
+            cp "$r/$n-1/let-me-out.bin" "$dest/$n.bin"
+            printf '%s %s %s\n' "$n" "$source" "$hash" >>"$dest/IDENTITIES.txt"
+            git archive --format=zip --output="$r/$n-source.zip" "$source" rom/fullgame design
+            git worktree remove --force "$r/src-$n"
+          done
+          (cd "$dest"; sha256sum *.bin > SHA256SUMS)
+          printf '%s\n' 'DEVELOPER_COMPARISON_TRIALS; D immutable reference; D-cardinal-diagnostic not promoted; no release' >"$dest/STATUS.txt"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f "$dest"
+          git commit -m "Archive native D/E3/E4/E5 and cardinal diagnostic binaries; no promotion"
+          git push origin HEAD:refs/heads/rom-dev/render-aware-ai-e5
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: RENDER-AI-TRIALS-NATIVE-ARCHIVE
+          path: ${{ runner.temp }}/render-ai-archive/
