@@ -1,0 +1,90 @@
+name: Final D1 directed developer CPU and event regressions
+on:
+  push:
+    branches: [rom-dev/final-d1-cardinal]
+    paths: ['.github/workflows/final-d1-directed.yml','tests/final-d1/cardinal_cpu.py']
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y dasm python3-pil python3-numpy libsdl2-2.0-0 libgl1
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+          python3 -m pip install --break-system-packages --target /tmp/health-py65 py65==1.2.0
+      - name: Native exact D1 twice and preserved D
+        run: |
+          set -euxo pipefail
+          r="$RUNNER_TEMP/health-d"
+          mkdir -p "$r"
+          base="--polish --new-gait --aggression 5 --fast-box --animation-polish --curve-audio --music-v4 --fair-key --dual-priority --fast-touch"
+          cd rom/fullgame
+          for n in build1 build2; do
+            python3 build_finish.py $base --event-priority --dasm /usr/bin/dasm --out "$r/$n" >"$r/$n.log" 2>&1 || { tail -50 "$r/$n.log"; exit 1; }
+            echo "7c247e277a02b8c14679bda7440b02e7aa76eb67848cfb02499ab9d48a98c054  $r/$n/let-me-out.bin" | sha256sum -c
+          done
+          cmp "$r/build1/let-me-out.bin" "$r/build2/let-me-out.bin"
+          cp final_rules.inc "$r/final_rules.D1.inc"
+          git show ee14c4f8ab990ed1c482752107bc20906b572ddc:rom/fullgame/final_rules.inc > final_rules.inc
+          for n in D D-rebuild; do
+            python3 build_finish.py $base --event-priority --dasm /usr/bin/dasm --out "$r/$n" >"$r/$n.log" 2>&1
+            echo "dc5953da936719b98f941f01c24d02463a18d071d9c59ca1157dab3f09d36edd  $r/$n/let-me-out.bin" | sha256sum -c
+          done
+          cmp "$r/D/let-me-out.bin" "$r/D-rebuild/let-me-out.bin"
+          cp "$r/final_rules.D1.inc" final_rules.inc
+          python3 - "$r" <<'PY'
+          import sys
+          from pathlib import Path
+          r=Path(sys.argv[1]);d=(r/'D/let-me-out.bin').read_bytes();d1=(r/'build1/let-me-out.bin').read_bytes()
+          assert len(d)==len(d1)==16384
+          assert [(i,x,y) for i,(x,y) in enumerate(zip(d,d1)) if x!=y]==[(0x2bfc,255,0)]
+          print('EXACT_ONE_BYTE_REPAIR')
+          PY
+          dpkg-query -W dasm | tee "$r/dasm-version.txt"
+          git diff --name-only >"$r/generated-files.txt"
+      - name: Actual CPU all cardinal stride indices and D1 event priority
+        run: |
+          set -euxo pipefail
+          r="$RUNNER_TEMP/health-d"
+          python3 tests/final-d1/cardinal_cpu.py "$r/D/let-me-out.bin" D | tee "$r/cardinal-D.json"
+          python3 tests/final-d1/cardinal_cpu.py "$r/build1/let-me-out.bin" D1 | tee "$r/cardinal-D1.json"
+          HEALTH_EXPECT_HASH=7c247e277a02b8c14679bda7440b02e7aa76eb67848cfb02499ab9d48a98c054 python3 health-final-d-audit/native_events.py "$r/build1/let-me-out.bin" "$r/events-D1" >"$r/events-D1.jsonl" 2>&1 || { tail -25 "$r/events-D1.jsonl"; exit 1; }
+          grep '"event": "health_summary"' "$r/events-D1.jsonl"
+      - name: Full CPU RNG and life threshold domains
+        run: |
+          set -euxo pipefail
+          r="$RUNNER_TEMP/health-d"
+          python3 health-final-d-audit/cpu_domains.py "$r/build1/let-me-out.bin" >"$r/cpu-domains.jsonl" 2>&1 || { cat "$r/cpu-domains.jsonl"; exit 1; }
+          cat "$r/cpu-domains.jsonl"
+      - name: Native walls doors lifecycle banks
+        run: |
+          set -euxo pipefail
+          r="$RUNNER_TEMP/health-d"
+          cd rom/fullgame
+          for spec in "probe_fast_box.py box" "probe_polish_rules.py rules" "probe_finish_lifecycle.py lifecycle" "prove_boot.py boot"; do
+            set -- $spec
+            if test "$2" = box; then
+              python3 "$1" "$r/build1/let-me-out.bin" >"$r/$2.jsonl" 2>&1
+            else
+              python3 "$1" "$r/build1/let-me-out.bin" "$r/$2" >"$r/$2.jsonl" 2>&1
+            fi
+          done
+          grep -hE '"event": "(box_summary|best|lifecycle|boot)"' "$r/"{box,rules,lifecycle,boot}.jsonl
+      - name: Hash all evidence
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/health-d"
+          find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: FINAL-D1-DEVELOPER-DIRECTED
+          path: ${{ runner.temp }}/health-d/
