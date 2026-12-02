@@ -14,8 +14,9 @@ from pixels import PLAYER,WHITE,YELLOW,BROWN,colored,expected_mask
 from audit import KEY,GOLD
 from map_bank import load_maps,MAPS
 from build import ROOT,HERE
-p=argparse.ArgumentParser();p.add_argument('rom',type=Path);p.add_argument('input_log',type=Path);p.add_argument('out',type=Path);p.add_argument('--no-video',action='store_true');p.add_argument('--new-gait',action='store_true');a=p.parse_args();a.out.mkdir(parents=True,exist_ok=False);out=a.out.resolve();rom=a.rom.resolve();maps=list(load_maps(ROOT,HERE).values());legal=[{(x,y) for y in range(8,160) for x in range(153) if walkable(rows,(x,y))} for rows in maps];walls=[{(x,y+13) for y in range(8,168) for x in range(160) if rows[y//8][x//4]=='#'} for rows in maps];record('identity',rom_sha256=hashlib.sha256(rom.read_bytes()).hexdigest(),input_sha256=hashlib.sha256(a.input_log.read_bytes()).hexdigest());index=0;counts=Counter();prior=None;current=[0]*5;max_absent=[0]*5;totals=[Counter() for _ in range(5)];keytot=Counter();pixel=Counter();last_room=None;last_lives=None;prior_mode=None;captured=0;replay_states=[];event_list=[];phase_count=Counter();moves=[0]*5;active=0;replay_end=None
+p=argparse.ArgumentParser();p.add_argument('rom',type=Path);p.add_argument('input_log',type=Path);p.add_argument('out',type=Path);p.add_argument('--no-video',action='store_true');p.add_argument('--raw-video',action='store_true');p.add_argument('--new-gait',action='store_true');a=p.parse_args();a.out.mkdir(parents=True,exist_ok=False);out=a.out.resolve();rom=a.rom.resolve();maps=list(load_maps(ROOT,HERE).values());legal=[{(x,y) for y in range(8,160) for x in range(153) if walkable(rows,(x,y))} for rows in maps];walls=[{(x,y+13) for y in range(8,168) for x in range(160) if rows[y//8][x//4]=='#'} for rows in maps];record('identity',rom_sha256=hashlib.sha256(rom.read_bytes()).hexdigest(),input_sha256=hashlib.sha256(a.input_log.read_bytes()).hexdigest());index=0;counts=Counter();prior=None;current=[0]*5;max_absent=[0]*5;totals=[Counter() for _ in range(5)];keytot=Counter();pixel=Counter();last_room=None;last_lives=None;prior_mode=None;captured=0;replay_states=[];event_list=[];phase_count=Counter();moves=[0]*5;active=0;replay_end=None
 video=None
+raw=(out/'gameplay.rgb').open('wb') if a.raw_video else None
 if not a.no_video:video=subprocess.Popen(['ffmpeg','-hide_banner','-loglevel','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s','160x214','-r','60000/1001','-i','-','-vf','scale=640:480:flags=neighbor,setsar=1','-c:v','libx264','-preset','veryfast','-crf','15','-pix_fmt','yuv420p',str(out/'gameplay-silent.mp4')],stdin=subprocess.PIPE)
 
 from animation_oracle import npc_phases,player_mask,ENABLED
@@ -45,6 +46,7 @@ with Session([str(BIN),'HEADLESS',str(rom)],'polish-video-natural',session_limit
   # Keep the first frame and invalid frames, not a beautified selected reel.
   img=out/'capture.png';s.command(f'SCREENSHOT {img}');rgb=native_picture(img,(int(b[1]),int(b[2])))
   if video:video.stdin.write(bytes(c for px in rgb for c in px));captured+=1
+  if raw:raw.write(bytes(c for px in rgb for c in px));captured+=1
   if total!=262 and index>1:
    (out/f'bad-{index}.png').write_bytes(img.read_bytes());record('bad_raster',frame=index,scanlines=total)
   if old is None:return
@@ -100,3 +102,4 @@ with (out/'polish.playback').open('w') as f:
   c=cmd.split()[-1];val=not c.startswith('NO');ev=(c if val else c[2:]).title();f.write(f'Left, {ev}, {str(val).lower()}, {fr}, {sl}, {cl}, -\n')
  f.write(f'Panel, PanelPowerOff, , {index}, 0, -68, -\n')
 if video:video.stdin.close();assert video.wait()==0
+if raw:raw.close()
