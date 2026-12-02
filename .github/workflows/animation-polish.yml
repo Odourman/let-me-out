@@ -8,6 +8,7 @@ on:
       - 'rom/fullgame/*.inc'
       - 'rom/fullgame/*.py'
       - 'rom/fullgame/animation_polish_v1.json'
+      - 'rom/fullgame/animation_polish_v2.json'
 permissions:
   contents: read
 jobs:
@@ -45,7 +46,7 @@ jobs:
           cmp "$r/build/let-me-out.bin" "$r/rebuild/let-me-out.bin"
           sha256sum "$r/build/let-me-out.bin" | tee "$r/candidate-sha256.txt"
           python3 rom_inventory.py "$r/build" --details >"$r/inventory.json"
-          grep -E '^(PlayerMask|PlayerWalkMask|PF1Compact|PF2Compact) ' "$r/build/video.sym" || true
+          grep -E '^(PlayerMask|PF1Compact|PF2Compact|MotionRow0) ' "$r/build/video.sym" || true
       - name: Stress and original negative witness
         if: success()
         run: |
