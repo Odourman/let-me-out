@@ -60,17 +60,18 @@ CurveOffsets:
 TickAlarm:
  lda AlarmTicks
  beq TickAlarmDone
- lda RoomDone
- beq TickAlarmActive
- lda #1
- sta AlarmTicks
-TickAlarmActive:
+ cmp #3
+ beq TickAlarmDone
  dec AlarmTicks
  lda AlarmTicks
  sta AUDF1
- bne TickAlarmDone
- sta AUDV1
 TickAlarmDone:
+ rts
+StopAlarm:
+ lda #0
+ sta AlarmTicks
+ sta AUDV1
+ sta AudioTicks ; a terminal event owns the next transient, even during key tone
  rts
  ENDIF
  IF * > $fa00

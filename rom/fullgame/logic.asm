@@ -556,6 +556,9 @@ PolishCrossDone:
  ENDIF
  inc RoomDone
  IF ARCADE
+ IF CURVE_AUDIO
+ jsr StopAlarm
+ ENDIF
  lda #4
  jsr ArcadeSound
  ENDIF
@@ -664,8 +667,12 @@ TargetLoop:
  lda #8
  ENDIF
  sta Life,x
+ IF CURVE_AUDIO
+ jsr EndShotAlarm
+ ELSE
  lda #0
  sta Shot
+ ENDIF
  IF ARCADE
  lda #1
  jsr ArcadeSound
@@ -925,9 +932,14 @@ TouchLoop:
  bcc TouchNext
  dec Lives
  IF ARCADE
+ IF CURVE_AUDIO
+ jsr StopAlarm
+ ENDIF
  lda #5
  jsr ArcadeSound
+ IF CURVE_AUDIO=0
  lda Lives
+ ENDIF
  ENDIF
  IF FINAL_ARCADE
  lda #1
@@ -975,6 +987,20 @@ CardinalY:
  ENDIF
  ENDIF
 
+ ENDIF
+ IF CURVE_AUDIO
+EndShotAlarm:
+ lda #0
+ sta Shot
+ lda Life
+ ora Life+1
+ ora Life+2
+ ora Life+3
+ ora Life+4
+ bmi AlarmSurvivor
+ jmp StopAlarm
+AlarmSurvivor:
+ rts
  ENDIF
 ; Six points cover the 8x9 box in this 4x8 tile grid.
 HitBox:
