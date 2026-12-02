@@ -1,0 +1,72 @@
+name: P9 key-blind aggression comparison
+on:
+  push:
+    branches: [rom-dev/p9-keyblind-aggression]
+    paths:
+      - '.github/workflows/p9-aggression.yml'
+      - 'rom/fullgame/**'
+permissions:
+  contents: read
+jobs:
+  directed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { speed: 24, stride: 2 }
+          - { speed: 30, stride: 5 }
+          - { speed: 36, stride: 3 }
+          - { speed: 48, stride: 4 }
+    env:
+      SPEED: ${{ matrix.speed }}
+      STRIDE: ${{ matrix.stride }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y dasm python3-pil libsdl2-2.0-0 libgl1
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl --fail --location --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+      - name: Native exact ROM and directed physical regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd rom/fullgame
+          r="$RUNNER_TEMP/compare"
+          mkdir -p "$r"
+          python3 build_finish.py --polish --dasm /usr/bin/dasm --out "$r/p9" >"$r/p9.log" 2>&1
+          echo "4f45c53e3815fa0ebd5ee993e504b557d8b26c93290d1cdba14566324fdf3dba  $r/p9/let-me-out.bin" | sha256sum -c
+          python3 build_finish.py --polish --new-gait --aggression "$STRIDE" --dasm /usr/bin/dasm --out "$r/build" >"$r/build.log" 2>&1
+          rom="$r/build/let-me-out.bin"
+          cmp "$rom" "results/aggression-compare/$SPEED/let-me-out.bin"
+          sha256sum "$rom" | tee "$r/ROM_SHA256SUM"
+          python3 rom_inventory.py "$r/build" --details >"$r/inventory.json"
+          python3 probe_aggression_gait.py "$rom" "$r/gait" top --per-stratum 5 >"$r/gait.log" 2>&1
+          python3 probe_aggression_keys.py "$rom" "$r/keys" >"$r/keys.log" 2>&1
+          python3 probe_gait_phases.py "$rom" "$r/phases" >"$r/phases.log" 2>&1
+          python3 probe_aggression_speed.py "$rom" >"$r/speed.log" 2>&1
+          python3 probe_polish_rules.py "$rom" "$r/rules" >"$r/rules.log" 2>&1
+          python3 prove_boot.py "$rom" "$r/boot" >"$r/boot.log" 2>&1
+          python3 - "$r" <<'PY'
+          import json,sys
+          from pathlib import Path
+          r=Path(sys.argv[1])
+          def rows(name,event):return [d for l in (r/(name+'.log')).open() if l.startswith('{') and (d:=json.loads(l)).get('event')==event]
+          c=rows('gait','coverage');k=rows('keys','key_all');g=rows('phases','phase_capture');s=rows('speed','speed_fixture')
+          assert len(c)==60 and all(d['scanlines']=={'262':1} and d['pf_missing']==d['pf_extra']==d['player_missing']==d['player_extra']==0 and all(a==0 or a==b for a,b in d['npc_pixels']) for d in c)
+          assert len(k)==80 and all(d['scanlines']=={'262':1} and d['key_visible']==d['key_expected'] and d['shot_visible']==d['shot_expected'] and d['player_missing']==0 for d in k)
+          assert len(g)==8 and all(d['visible']==d['expected'] and d['extra']==0 and d['scanlines']==262 for d in g)
+          assert len(s)==6 and all(not d['bad'] and not d['gait_errors'] for d in s)
+          assert len(rows('rules','door'))==4 and all(d['aperture']==256 and d['wrong_edge_blocked'] and d['physical_exit'] for d in rows('rules','door'))
+          assert len(rows('boot','boot'))==4
+          print('Bounded comparison build and directed tests PASS, not universal timing or product acceptance. Known negative natural stress retained separately.')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: aggression-${{ matrix.speed }}-native
+          path: ${{ runner.temp }}/compare/
