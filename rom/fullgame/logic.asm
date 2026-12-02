@@ -768,11 +768,15 @@ TryMove:
  ; safe when its start/end AABBs are valid: the intermediate box is
  ; contained in their union, and cannot tunnel through an 8x9 actor.
  ; Quota(5) and the phase period(4 or 2) are coprime.
+ IF AGGRESSION
+ jsr AggressiveStride
+ ELSE
  lda CapStart
  cmp #4
  bcc NpcStrideReady
  jsr NpcStride
 NpcStrideReady:
+ ENDIF
  ENDIF
  lda NX,x
  clc
@@ -905,11 +909,25 @@ CardinalX:
  byte 1,0,255,0
  IF POLISH
  byte 2,0,254,0
+ IF AGGRESSION
+ IF AGGRESSION=5
+ byte 3,0,253,0
+ ELSE
+ byte AGGRESSION,0,256-AGGRESSION,0
+ ENDIF
+ ENDIF
  ENDIF
 CardinalY:
  byte 0,1,0,255
  IF POLISH
  byte 0,2,0,254
+ IF AGGRESSION
+ IF AGGRESSION=5
+ byte 0,3,0,253
+ ELSE
+ byte 0,AGGRESSION,0,256-AGGRESSION
+ ENDIF
+ ENDIF
  ENDIF
 
 ; Six points cover the 8x9 box in this 4x8 tile grid.

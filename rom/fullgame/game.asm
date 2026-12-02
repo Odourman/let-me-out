@@ -1,4 +1,7 @@
  processor 6502
+ IFNCONST AGGRESSION
+AGGRESSION=0
+ ENDIF
  IFNCONST POLISH
 POLISH=0
  ENDIF
@@ -1321,6 +1324,23 @@ FivePlan:
  ENDIF
  ENDIF
  ENDIF
+ IF AGGRESSION && AGGRESSION!=5 && LOGIC_MAP && FINAL_GAME
+ ORG $ffb5
+AggressiveStride:
+ lda Hunt
+ beq AggressivePatrol
+ tya
+ ora #8
+ tay
+ rts
+AggressivePatrol:
+ lda CapStart
+ cmp #4
+ bcc AggressiveStrideDone
+ jmp NpcStride
+AggressiveStrideDone:
+ rts
+ ENDIF
  IF ARCADE && LOGIC
  ORG $ffd0
  IF BOOT_ONLY
@@ -1331,6 +1351,30 @@ HudEnter:
  sta $fff7
  ds 3,0
  ENDIF
+ ENDIF
+ IF AGGRESSION=5 && LOGIC_MAP && FINAL_GAME
+ ORG $ffd6
+AggressiveStride:
+ lda Hunt
+ beq AggressivePatrol
+ lda FrameClock
+ lsr
+ tya
+ bcc AggressiveDouble
+ ora #8
+ bne AggressiveSet
+AggressiveDouble:
+ ora #4
+AggressiveSet:
+ tay
+ rts
+AggressivePatrol:
+ lda CapStart
+ cmp #4
+ bcc AggressiveStrideDone
+ jmp NpcStride
+AggressiveStrideDone:
+ rts
  ENDIF
  IF * > $fff6
  ERR

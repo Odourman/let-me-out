@@ -3,12 +3,12 @@ import argparse,subprocess,re,json,hashlib
 from pathlib import Path
 from build import HERE,ROOT,emit,DOOR_ROWS
 from map_bank import load_maps
-p=argparse.ArgumentParser();p.add_argument('--edge',choices=['top','bottom'],default='top');p.add_argument('--polish',action='store_true');p.add_argument('--dasm',default='/workspace/.g5ar-env01/bin/dasm');p.add_argument('--out',type=Path,required=True);p.add_argument('--late',action='store_true',default=True);p.add_argument("--four-room",action="store_true");a=p.parse_args();a.out=a.out.resolve();a.out.mkdir(parents=True,exist_ok=True)
+p=argparse.ArgumentParser();p.add_argument('--edge',choices=['top','bottom'],default='top');p.add_argument('--polish',action='store_true');p.add_argument('--dasm',default='/workspace/.g5ar-env01/bin/dasm');p.add_argument('--out',type=Path,required=True);p.add_argument('--late',action='store_true',default=True);p.add_argument("--four-room",action="store_true");p.add_argument("--aggression",type=int,choices=[0,2,3,4,5],default=0);p.add_argument("--new-gait",action="store_true");a=p.parse_args();assert a.polish or not (a.aggression or a.new_gait);a.out=a.out.resolve();a.out.mkdir(parents=True,exist_ok=True)
 # Existing dynamic builder generates the exact shared arcade and map data.
 subprocess.run(['python3','build.py','--dasm',str(a.dasm),'--edge',a.edge,'--blink','8','--logic-bank2','--progression','--dynamic-arcade'],cwd=HERE,check=True)
 # Native layout for the health-optimized simulation. Disable the old unused
 # bank-2 rendering planner, but preserve HUD and all simulation routines.
-flags=[f'-DPOLISH={int(a.polish)}','-DHEALTH_FAST_COLLISION=1','-DHEALTH_FAST_CARRIER=1','-DHEALTH_FAST_SPAWN=1','-DFINAL_GAME=1',f'-DFINAL_ARCADE={int(not a.four_room)}']
+flags=[f'-DAGGRESSION={a.aggression}',f'-DPOLISH={int(a.polish)}','-DHEALTH_FAST_COLLISION=1','-DHEALTH_FAST_CARRIER=1','-DHEALTH_FAST_SPAWN=1','-DFINAL_GAME=1',f'-DFINAL_ARCADE={int(not a.four_room)}']
 # Reuse bank 1's actual HUD/init. Its old scheduler is not called by this renderer.
 # Reassemble with FINAL_GAME and original pinned spawn address.
 boot_labels={parts[0]:parts[1] for l in (HERE/'logic.sym').read_text().splitlines() if len(parts:=l.split())>=2}
@@ -46,6 +46,11 @@ for group,bank in [(0,'video'),(1,'room-video')]:
    m=mask.copy();m[-2],m[-1]=m[-1],m[-2]
    if m==mask: m[-1]^=0x18
    gait.append((f'Gait{i}',m))
+  if a.new_gait:
+   phases=json.loads((HERE/'aggression_gait.json').read_text())['phases']
+   for i,(left,right) in enumerate(phases):
+    masks[i+1]=(f'Mask{i}',left)
+    gait[i]=(f'Gait{i}',right)
   masks+=gait+[('DeathEarly',[0,0,0x24,0x18,0x3c,0x18,0x24,0,0])]
  for label,mask in masks:
   data.extend([emit(label,mask),f' ds {168 if label=="PlayerMask" else 160},0\n' if a.polish else ' ds 176,0\n'])
