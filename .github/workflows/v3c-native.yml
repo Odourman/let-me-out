@@ -1,0 +1,98 @@
+name: V3c empty-plan repair checkpoint
+on:
+  push:
+    branches: [rom-dev/v2b-proportions-curve-tia]
+    paths: ['.github/workflows/v3c-native.yml']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: sudo apt-get update && sudo apt-get install -y dasm
+      - name: Native baseline and candidate reproduction
+        run: |
+          set -euxo pipefail
+          cd rom/fullgame
+          r="$RUNNER_TEMP/v3"
+          mkdir -p "$r"
+          base="--polish --new-gait --aggression 5 --fast-box --animation-polish"
+          python3 build_finish.py $base --dasm /usr/bin/dasm --out "$r/base" >"$r/base.log" 2>&1 || { cat "$r/base.log"; exit 1; }
+          echo "520a396938d72d4b15e147c6ab76abae03d1c2c70bc359fdc189545b75f6afb8  $r/base/let-me-out.bin" | sha256sum -c
+          for name in build rebuild; do
+            python3 build_finish.py $base --curve-audio --dasm /usr/bin/dasm --out "$r/$name" >"$r/$name.log" 2>&1 || { cat "$r/$name.log"; exit 1; }
+          done
+          cmp "$r/build/let-me-out.bin" "$r/rebuild/let-me-out.bin"
+          test "$(wc -c < "$r/build/let-me-out.bin")" -eq 16384
+          echo '5626c977ce3b6146c3f831eb2f04bf4fe84ffbea5b3a398098e5fd1a955eadd4  '"$r/build/let-me-out.bin" | sha256sum -c
+          python3 rom_inventory.py "$r/build" >"$r/inventory.json"
+          cd ../..
+          dest=rom/fullgame/results/proportion-curve-tia-v3c
+          mkdir -p "$dest"
+          cp "$r/build/let-me-out.bin" "$dest/let-me-out.bin"
+          python3 - "$r" "$dest" "$GITHUB_SHA" <<'PY'
+          import hashlib,json,sys
+          from pathlib import Path
+          r,dest,source=sys.argv[1:]
+          b=(Path(r)/'build/let-me-out.bin').read_bytes()
+          d={'source_commit':source,'sha256':hashlib.sha256(b).hexdigest(),'size':len(b),'format':'F6 NTSC','status':'NATIVE_REPRODUCED_TRIAL_NOT_PROMOTED'}
+          (Path(dest)/'identity.json').write_text(json.dumps(d,indent=2)+'\n')
+          (Path(r)/'identity.json').write_text(json.dumps(d,indent=2)+'\n')
+          print(json.dumps(d))
+          PY
+          mapfile -t sources < <(git ls-files rom/fullgame design | grep -vE '^rom/fullgame/(results/|evidence/|__pycache__/)')
+          git archive --format=zip --output="$r/source.zip" "$GITHUB_SHA" "${sources[@]}" rom/fullgame/evidence/B_OPEN_02.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f "$dest/let-me-out.bin" "$dest/identity.json"
+          git commit -m "Archive native V3 trial binary, no promotion"
+          git push origin HEAD:refs/heads/rom-dev/v2b-proportions-curve-tia
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v3-source-and-rom
+          path: ${{ runner.temp }}/v3/
+  directed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y dasm python3-pil libsdl2-2.0-0 libgl1
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl --fail --location --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+      - name: Build and directed regression
+        run: |
+          set -euo pipefail
+          cd rom/fullgame
+          r="$RUNNER_TEMP/v3-directed"
+          mkdir -p "$r"
+          python3 build_finish.py --polish --new-gait --aggression 5 --fast-box --animation-polish --curve-audio --dasm /usr/bin/dasm --out "$r/build" >"$r/build.log" 2>&1 || { cat "$r/build.log"; exit 1; }
+          rom="$r/build/let-me-out.bin"
+          sha256sum "$rom"
+          export LMO_ANIMATION_POLISH=1 LMO_CURVE_AUDIO=1
+          failed=0
+          check() { name="$1"; shift; "$@" >"$r/$name.log" 2>&1 || { tail -20 "$r/$name.log"; failed=1; }; }
+          check speed python3 probe_aggression_speed.py "$rom"
+          grep '"event": "speed_fixture"' "$r/speed.log" || true
+          check player python3 probe_player_natural_eight.py "$rom" "$r/player"
+          grep '"event": "natural_player_summary"' "$r/player.log" || true
+          check gait python3 probe_aggression_gait.py "$rom" "$r/gait" top --per-stratum 5
+          check keys python3 probe_aggression_keys.py "$rom" "$r/keys"
+          check phases python3 probe_gait_phases.py "$rom" "$r/phases"
+          check rules python3 probe_polish_rules.py "$rom" "$r/rules"
+          check box python3 probe_fast_box.py "$rom"
+          check boot python3 prove_boot.py "$rom" "$r/boot"
+          exit "$failed"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v3-directed
+          path: ${{ runner.temp }}/v3-directed/
