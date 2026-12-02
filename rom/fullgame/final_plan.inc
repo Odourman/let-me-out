@@ -18,6 +18,11 @@ PlanMeasureNext:
  bpl PlanMeasure
  lda #255
  sta Candidates+5
+ IF CURVE_AUDIO
+ ; The renderer begins looking at slot 1 even when no first P1 object exists.
+ ; Initialize it before sorting; a real second object may overwrite it.
+ sta QueueY+1
+ ENDIF
  ldx FrameClock
  lda PriorityTable,x
  IF POLISH
