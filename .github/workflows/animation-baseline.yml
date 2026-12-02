@@ -1,0 +1,30 @@
+name: 30-fastbox animation baseline
+on:
+  push:
+    branches: [rom-dev/30-fastbox-animation-polish]
+    paths: ['.github/workflows/animation-baseline.yml']
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y dasm
+      - name: Native baseline guards
+        run: |
+          set -euxo pipefail
+          cd rom/fullgame
+          r="$RUNNER_TEMP/animation-baseline"
+          mkdir -p "$r"
+          python3 build_finish.py --polish --dasm /usr/bin/dasm --out "$r/p9" | tee "$r/p9.log"
+          echo "4f45c53e3815fa0ebd5ee993e504b557d8b26c93290d1cdba14566324fdf3dba  $r/p9/let-me-out.bin" | sha256sum -c
+          python3 build_finish.py --polish --new-gait --aggression 5 --fast-box --dasm /usr/bin/dasm --out "$r/fastbox" | tee "$r/fastbox.log"
+          echo "e867c45a3d152c925bebd57c2184814512076bd6ac07ee6577b04efe739bf989  $r/fastbox/let-me-out.bin" | sha256sum -c
+          cmp "$r/fastbox/let-me-out.bin" results/aggression-compare/30-fastbox/let-me-out.bin
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: animation-baseline
+          path: ${{ runner.temp }}/animation-baseline/
