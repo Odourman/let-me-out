@@ -1,0 +1,26 @@
+# FINAL TECHNICAL POLISH C — developer delivery and independent handoff
+
+Authority: https://github.com/Odourman/let-me-out/issues/31#issuecomment-7350037186
+Status: DEVELOPER_PRODUCTION_CANDIDATE_NOT_PROMOTED. G5_FORMAL_OPEN. INDEPENDENT_VERIFICATION=NOT_RUN.
+Source commit 84f1dde77609ee88844ca48eda4f149dc8a2c892; binary archive 31b551e8c9b5698a85746a4bfe001b7aaa8ea273. ROM SHA256 90c1b4e55da037e12baa970628b7ef9ba9c345f4d644390003f87806845809a3, 16384 byte F6 NTSC, blob 999e2e9eebe262fde5a3a04a464400d0195c0e4a. Native twice identical, source archive extracted and rebuilt exact. Baseline V4c 2b41d206846ea091a326c1787e1186c963ff1df6 SHA256 02e395768bf66bfb754149f7b341a2ddc7d84f32b11aed27506928d061260334 reproduced and untouched.
+
+## Changes and measurements
+- A redistributes existing key duty (8/12) to 2-on 1-off. B reserves both key and rotating NPC when their render bands are compatible. C retains this renderer, inlines equivalent Touch AABB predicate and removes redundant overscan trampolines, including dead life-scan in EndShotAlarm under MUSIC_V4. No new RAM, no changed masks/maps/rules/AI/music source. 613 changed bytes in bank2 including relocated code/tables, banks0/1/3 byte-identical.
+- Actual 3491 replay public values equal V4c; 3379 equal raster hashes, 112 intentionally changed; all3491 equal B renderer. Stable active frames3329, living exclusive observations10433; max absence by actor [14,12,11,8,14] -> [4,4,4,4,4]. Lone zero-white max6->2. Key183 lit,177 full, six actual white/yellow overlaps, zero other missing; no exclusive partial NPC, no missing/extra player/shot, shot690/690. No claim universal no-flicker.
+- B raster failures seeds911@3882,313@3892,101@5652,1223@8127; V4c and A reproduce same exact 911/313 failures. Actual before/after timing trace 911: entry Overscan INTIM f9 underflow ->01 before expiry, 263->262. C ten stock Gopher v0.57.2 stress jobs 100000 steps, 99770 checked regular262, zero bad. Four previously failing seeds locally repeated 40000 steps,39908 checked262. 16 CI artifacts CRC and embedded ROM independently checked by developer.
+- Six key-blind cold boots wait24/53/89/127/173/211: 25488 frames,25482 regular262; exits5/5/4/8/7/4, score145/270/150/380/140/50. Last profile hits frame limit with 2 lives; no ninth exit, not a balance PASS. 718106 allowed reads, zero forbidden reads and writes. No change to 12/20/30/40 curve.
+- Directed tests: 860 native CPU wall collision cases, 262144 source geometry equivalence, 120 key fixtures 1120/1120 expected gold pixels, 60 mask coverage fixtures no partial/extra, 96 eight-direction frames, 180 speed/tempo checks, four physical doors, four boot banks, BEST/reset/event tests. RNG source model full65535-state cycle, 61440 accepted, all5120 form/carrier combinations each12; 256 direct CPU conformance cases. Actual stack trace3491 minSP F9 depth6, not exhaustive. Bank2 has105 ORG gap bytes (not freely allocatable by assumption).
+- Frozen V4c audio source unchanged; all3491 register tuples equal. Raw native 1828841 samples/channel, C channel0 differs105873, channel1 differs2 from V4c due changed CPU subframe timing/oscillator history (B was bit-exact). No deliberate sound change; no clipped samples; both silent at end. Same-execution Gopher native observer PCM & raster, video3490 frames 58.113s, native WAV1828760 samples31469Hz. First local capture timed out at2730; preserved negative prefix; complete repeat success.
+- Stella 6.7.1 installed but two GUI capture attempts failed on host/no visible window, no Stella gameplay or hardware PASS. CPU/RIOT exhaustive proof, independent verification, new partial-axis diagonal fixtures and ninth exit remain open. No human subjective balance or audio claim.
+
+## Delivery
+- ROM https://drive.google.com/file/d/1hfY-X8QgbsYY0LijsAn60OuifU1DFOEh/view
+- Authentic gameplay https://drive.google.com/file/d/1NhU7rKB0cytygJZLuzbcv3i0j22YzctU/view (SHA256 314b01a33b0f7645405ed4049e6867af852aa5ad24d05dd3d9ba9a83ac315680)
+- WAV https://drive.google.com/file/d/1NOnZnorCojnXA5HRMDSz8aQ1FoCCcweq/view
+- Source ROM ZIP https://drive.google.com/file/d/15wo0HavKdsq8Y7bW0fypbeSmbFdiFW1-/view (368159 bytes SHA256 cea3ae12c81564cab4606f7fe0212899988e945bb2f7f4489c2fe5df83cf652e,207 entries CRC PASS)
+- Full technical JSON https://drive.google.com/file/d/11d3cKZ3B0SV5IkjFr13jOASkDOCMSk2w/view
+- HEALTH/VERIFICATION handoff https://docs.google.com/document/d/1Nn42btn1lvNLSvKhVoYGQhsxII0vCgLb/edit
+- Full source, native evidence, all16 CI artifacts, negative records ZIP https://drive.google.com/file/d/1riMtqDiRb6ZYw9jglu-Pubpp-CxcQn5e/view (75526755 bytes,857 entries CRC PASS SHA256 e70636a9ee829bbd2f6626493d4d2c141b2009e1e509439f7ca26a5175d9ca3c).
+- CI C https://github.com/Odourman/let-me-out/actions/runs/46918252514 ; negative B https://github.com/Odourman/let-me-out/actions/runs/46915771029 ; freeze https://github.com/Odourman/let-me-out/actions/runs/46919554079 ; Stella negatives 46918998819 and 46919453359.
+
+Recommend MAIN receive C as developer production candidate and coordinate HEALTH and independent VERIFICATION; no promotion until those checks and human/hardware play review. V4c and A/B preserved. Do not repair unrelated aesthetics or change gameplay/audio without explicit scope.
