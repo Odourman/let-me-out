@@ -352,11 +352,22 @@ Gameplay:
 KeepAim:
  lda INPT4
  bmi Released
+ IF PLAYER_WALK
+ lda Pressed
+ bne FireAlreadyActive
+ inc Pressed
+ lda Shot
+ beq FireNewShot
+FireAlreadyActive:
+ jmp StepShot
+FireNewShot:
+ ELSE
  lda Pressed
  bne StepShot
  inc Pressed
  lda Shot
  bne StepShot
+ ENDIF
  inc Shot
  lda #1
  sta Hunt
