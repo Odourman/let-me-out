@@ -1,0 +1,115 @@
+name: Final D K1 E1 event priority regression
+on:
+  push:
+    branches: [rom-dev/final-d-event-priority]
+    paths: ['.github/workflows/final-d-campaign.yml']
+permissions:
+  contents: read
+jobs:
+  stress:
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [403,404,17,29,101,313,701,911,1223,2026]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y dasm python3-pil libsdl2-2.0-0 libgl1
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl --fail --location --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+      - name: Native candidate stress
+        run: |
+          set -euxo pipefail
+          cd rom/fullgame
+          r="$RUNNER_TEMP/closure"
+          mkdir -p "$r"
+          python3 build_finish.py --polish --new-gait --aggression 5 --fast-box --animation-polish --curve-audio --music-v4 --fair-key --dual-priority --fast-touch --event-priority --dasm /usr/bin/dasm --out "$r/build" >"$r/build.log" 2>&1 || { cat "$r/build.log"; exit 1; }
+          rom="$r/build/let-me-out.bin"
+          echo "dc5953da936719b98f941f01c24d02463a18d071d9c59ca1157dab3f09d36edd  $rom" | sha256sum -c
+          python3 stress_finish.py "$rom" ${{ matrix.seed }} >"$r/stress.log" 2>&1 || { tail -30 "$r/stress.log"; exit 1; }
+          grep '"event": "stress_summary"' "$r/stress.log"
+          python3 - "$r" <<'PY'
+          import json,sys
+          from pathlib import Path
+          r=Path(sys.argv[1])
+          d=next(x for l in (r/'stress.log').open() if l.startswith('{') and (x:=json.loads(l)).get('event')=='stress_summary')
+          assert d['completed']==10000 and d['hist']=={'262':9977} and not d['bad'],d
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: final-d-stress-${{ matrix.seed }}
+          path: ${{ runner.temp }}/closure/
+  natural:
+    strategy:
+      fail-fast: false
+      matrix:
+        wait: [24,53,89,127,173,211]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y dasm python3-pil libsdl2-2.0-0 libgl1
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl --fail --location --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+      - name: Key-blind progression
+        run: |
+          set -euxo pipefail
+          cd rom/fullgame
+          r="$RUNNER_TEMP/closure"
+          mkdir -p "$r"
+          python3 build_finish.py --polish --new-gait --aggression 5 --fast-box --animation-polish --curve-audio --music-v4 --fair-key --dual-priority --fast-touch --event-priority --dasm /usr/bin/dasm --out "$r/build" >"$r/build.log" 2>&1 || { cat "$r/build.log"; exit 1; }
+          rom="$r/build/let-me-out.bin"
+          echo "dc5953da936719b98f941f01c24d02463a18d071d9c59ca1157dab3f09d36edd  $rom" | sha256sum -c
+          python3 play_keyblind.py "$rom" "$r/game" --limit 11000 --exits 12 --menu-wait ${{ matrix.wait }} >"$r/game.log" 2>&1 || { tail -30 "$r/game.log"; exit 1; }
+          grep '"event": "finish"' "$r/game.log"
+          python3 audit_keyblind_policy.py "$r/game.log" >"$r/policy.log" 2>&1
+          grep '"event": "policy_audit"' "$r/policy.log"
+          python3 - "$r" <<'PY'
+          import sys,json
+          from pathlib import Path
+          d=[json.loads(l) for l in (Path(sys.argv[1])/'game.log').open() if l.startswith('{')]
+          obs=[x for x in d if x.get('event')=='observation']
+          assert obs[0]['scanlines']==40 and all(x['scanlines']==262 for x in obs[1:])
+          print('NATURAL_RASTER_PASS',len(obs)-1)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: final-d-natural-${{ matrix.wait }}
+          path: ${{ runner.temp }}/closure/
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y dasm
+      - name: Preserve exact V4c and reproduce final candidate twice
+        run: |
+          set -euxo pipefail
+          cd rom/fullgame
+          r="$RUNNER_TEMP/closure"
+          mkdir -p "$r"
+          base="--polish --new-gait --aggression 5 --fast-box --animation-polish --curve-audio --music-v4"
+          python3 build_finish.py $base --dasm /usr/bin/dasm --out "$r/base" >"$r/base.log" 2>&1 || { cat "$r/base.log"; exit 1; }
+          echo "02e395768bf66bfb754149f7b341a2ddc7d84f32b11aed27506928d061260334  $r/base/let-me-out.bin" | sha256sum -c
+          for n in build rebuild; do
+            python3 build_finish.py $base --fair-key --dual-priority --fast-touch --event-priority --dasm /usr/bin/dasm --out "$r/$n" >"$r/$n.log" 2>&1 || { cat "$r/$n.log"; exit 1; }
+          done
+          cmp "$r/build/let-me-out.bin" "$r/rebuild/let-me-out.bin"
+          echo "dc5953da936719b98f941f01c24d02463a18d071d9c59ca1157dab3f09d36edd  $r/build/let-me-out.bin" | sha256sum -c
+          python3 rom_inventory.py "$r/build" >"$r/inventory.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: final-d-native-source-build
+          path: ${{ runner.temp }}/closure/
