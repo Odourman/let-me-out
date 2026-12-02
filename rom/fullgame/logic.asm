@@ -406,10 +406,7 @@ NormalX:
  lda TX
  sta PX
  IF PLAYER_WALK
- lda Aim
- clc
- adc #$10
- sta Aim
+ jsr AdvancePlayerGait
  ENDIF
 MoveY:
  ldx Tmp
@@ -451,10 +448,7 @@ MoveOrdinaryY:
  lda TY
  sta PY
  IF PLAYER_WALK
- lda Aim
- clc
- adc #$10
- sta Aim
+ jsr AdvancePlayerGait
  ENDIF
 StepShot:
  lda Shot
@@ -527,20 +521,14 @@ CrossDoor:
  and #1
  bne PolishCrossBottom
  IF PLAYER_WALK
- lda Aim
- clc
- adc #$10
- sta Aim
+ jsr AdvancePlayerGait
  ENDIF
  dec PY
  bne DoorHandled
  beq PolishCrossDone
 PolishCrossBottom:
  IF PLAYER_WALK
- lda Aim
- clc
- adc #$10
- sta Aim
+ jsr AdvancePlayerGait
  ENDIF
  inc PY
  lda PY

@@ -161,7 +161,11 @@ AssistReturn:
  rts
  include "final_plan_data.inc"
  IF POLISH
+ IF PLAYER_WALK
+ ORG $fe52
+ ELSE
  ORG $fe4e
+ ENDIF
 NpcStride:
  cmp #8
  bcs NpcFastStride

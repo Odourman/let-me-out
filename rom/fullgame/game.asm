@@ -275,6 +275,15 @@ AUDV0=$19
  include "progression_collision.inc"
  IF FINAL_ARCADE
  include "final_mod_low.inc"
+ IF PLAYER_WALK
+ ; Bank 2 tail gap after FinalModLow, before the fixed FD00 assist planner.
+AdvancePlayerGait:
+ lda Aim
+ clc
+ adc #$10
+ sta Aim
+ rts
+ ENDIF
  ENDIF
  IF FINAL_GAME
  include "final_plan_tail.inc"
