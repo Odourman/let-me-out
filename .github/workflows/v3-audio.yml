@@ -1,0 +1,59 @@
+name: V3 TIA audio gameplay preview
+on:
+  push:
+    branches: [rom-dev/v2b-proportions-curve-tia]
+    paths: ['.github/workflows/v3-audio.yml']
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y dasm python3-pil ffmpeg xvfb xauth libsdl2-dev libgl1 libgl1-mesa-dri
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl --fail --location --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+      - name: Short native gameplay and exact playback
+        run: |
+          set -euxo pipefail
+          cd rom/fullgame
+          r="$RUNNER_TEMP/v3-audio"
+          mkdir -p "$r"
+          python3 build_finish.py --polish --new-gait --aggression 5 --fast-box --animation-polish --curve-audio --dasm /usr/bin/dasm --out "$r/build" >"$r/build.log" 2>&1 || { cat "$r/build.log"; exit 1; }
+          rom="$r/build/let-me-out.bin"
+          echo "236be0e0eafdc5d4b130411e6ab3c362970329c31236e71a1302bcef7b391ead  $rom" | sha256sum -c
+          export LMO_ANIMATION_POLISH=1 LMO_CURVE_AUDIO=1
+          python3 play_keyblind.py "$rom" "$r/natural" --limit 1100 --exits 10 >"$r/natural.log" 2>&1
+          grep '"event": "finish"' "$r/natural.log"
+          python3 audit_keyblind_replay.py "$rom" "$r/natural.log" "$r/video" --new-gait >"$r/video.log" 2>&1
+          grep '"event": "video_summary"' "$r/video.log"
+          python3 stack_replay_v.py "$rom" "$r/natural.log" >"$r/stack.log" 2>&1
+          grep '"event": "stack_replay_end"' "$r/stack.log"
+          gcc -Wall -shared -fPIC lmo_sdl_refresh_shim.c -ldl -o "$r/sdlshim.so"
+      - name: Authentic native TIA WAV capture
+        if: always()
+        run: |
+          set -euxo pipefail
+          r="$RUNNER_TEMP/v3-audio"
+          test -f "$r/video/polish.playback"
+          mkdir -p "$r/audio"
+          cd "$r/audio"
+          export SDL_AUDIODRIVER=dummy HOME="$r/audio" XDG_CONFIG_HOME="$r/audio" XDG_DATA_HOME="$r/audio" XDG_CACHE_HOME="$r/audio"
+          timeout 150 xvfb-run -a -s '-screen 0 1280x720x24' env LD_PRELOAD="$r/sdlshim.so" /workspace/.g5ar-env01/bin/gopher2600 RUN -wav -tv NTSC -fpscap=false -playbackIgnoreDigest "$r/video/polish.playback" >audio.log 2>&1 || { tail -60 audio.log; exit 1; }
+          find . -type f -name '*.wav' -print
+          wav="$(find . -type f -name '*.wav' | head -1)"
+          test -n "$wav"
+          cp "$wav" "$r/tia-native.wav"
+          ffprobe -v error -show_format -show_streams "$r/tia-native.wav" >"$r/tia-wav-probe.txt"
+          ffmpeg -v error -y -i "$r/video/gameplay-silent.mp4" -i "$r/tia-native.wav" -c:v copy -c:a aac -b:a 128k "$r/gameplay-tia-replay.mp4"
+          ffprobe -v error -show_format -show_streams "$r/gameplay-tia-replay.mp4" >"$r/av-probe.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v3-tia-audio-preview
+          path: ${{ runner.temp }}/v3-audio/
