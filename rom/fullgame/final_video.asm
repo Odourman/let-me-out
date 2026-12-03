@@ -1,4 +1,7 @@
  processor 6502
+ IFNCONST D3_PLANNER
+D3_PLANNER=0
+ ENDIF
  IFNCONST PLAYER_WALK
 PLAYER_WALK=0
  ENDIF
@@ -581,7 +584,11 @@ StartBank:
  jmp VideoStart
  ORG $ffa1
 FinalPlanCall:
+ IF D3_PLANNER
+ sta $fff7
+ ELSE
  sta $fff8
+ ENDIF
  ORG $ffb0
  rts
  ORG $ffb4

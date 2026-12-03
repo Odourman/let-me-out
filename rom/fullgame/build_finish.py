@@ -3,7 +3,7 @@ import argparse,subprocess,re,json,hashlib
 from pathlib import Path
 from build import HERE,ROOT,emit,DOOR_ROWS
 from map_bank import load_maps
-p=argparse.ArgumentParser();p.add_argument('--edge',choices=['top','bottom'],default='top');p.add_argument('--polish',action='store_true');p.add_argument('--dasm',default='/workspace/.g5ar-env01/bin/dasm');p.add_argument('--out',type=Path,required=True);p.add_argument('--late',action='store_true',default=True);p.add_argument("--four-room",action="store_true");p.add_argument("--aggression",type=int,choices=[0,2,3,4,5],default=0);p.add_argument("--new-gait",action="store_true");p.add_argument("--fast-box",action="store_true");p.add_argument("--animation-polish",action="store_true");p.add_argument("--curve-audio",action="store_true");p.add_argument("--music-v4",action="store_true");p.add_argument("--fair-key",action="store_true");p.add_argument("--dual-priority",action="store_true");p.add_argument("--fast-touch",action="store_true");p.add_argument("--event-priority",action="store_true");a=p.parse_args();assert not a.event_priority or a.fast_touch;assert not a.fast_touch or a.dual_priority;assert not a.dual_priority or a.music_v4;assert not a.fair_key or a.music_v4;assert not a.music_v4 or a.curve_audio;assert not a.curve_audio or a.animation_polish;assert not a.animation_polish or (a.polish and a.new_gait and a.fast_box and a.aggression==5 and not a.four_room);assert not a.fast_box or (a.polish and a.aggression);assert a.polish or not (a.aggression or a.new_gait);a.out=a.out.resolve();a.out.mkdir(parents=True,exist_ok=True)
+p=argparse.ArgumentParser();p.add_argument('--edge',choices=['top','bottom'],default='top');p.add_argument('--polish',action='store_true');p.add_argument('--dasm',default='/workspace/.g5ar-env01/bin/dasm');p.add_argument('--out',type=Path,required=True);p.add_argument('--late',action='store_true',default=True);p.add_argument("--four-room",action="store_true");p.add_argument("--aggression",type=int,choices=[0,2,3,4,5],default=0);p.add_argument("--new-gait",action="store_true");p.add_argument("--fast-box",action="store_true");p.add_argument("--animation-polish",action="store_true");p.add_argument("--curve-audio",action="store_true");p.add_argument("--music-v4",action="store_true");p.add_argument("--fair-key",action="store_true");p.add_argument("--dual-priority",action="store_true");p.add_argument("--fast-touch",action="store_true");p.add_argument("--event-priority",action="store_true");p.add_argument("--d3-planner",action="store_true");a=p.parse_args();assert not a.d3_planner or (a.event_priority and a.fair_key and not a.four_room);assert not a.event_priority or a.fast_touch;assert not a.fast_touch or a.dual_priority;assert not a.dual_priority or a.music_v4;assert not a.fair_key or a.music_v4;assert not a.music_v4 or a.curve_audio;assert not a.curve_audio or a.animation_polish;assert not a.animation_polish or (a.polish and a.new_gait and a.fast_box and a.aggression==5 and not a.four_room);assert not a.fast_box or (a.polish and a.aggression);assert a.polish or not (a.aggression or a.new_gait);a.out=a.out.resolve();a.out.mkdir(parents=True,exist_ok=True)
 # Existing dynamic builder generates the exact shared arcade and map data.
 subprocess.run(['python3','build.py','--dasm',str(a.dasm),'--edge',a.edge,'--blink','8','--logic-bank2','--progression','--dynamic-arcade'],cwd=HERE,check=True)
 # Native layout for the health-optimized simulation. Disable the old unused
@@ -14,7 +14,7 @@ flags=[f'-DEVENT_PRIORITY={int(a.event_priority)}',f'-DFAST_TOUCH={int(a.fast_to
 boot_labels={parts[0]:parts[1] for l in (HERE/'logic.sym').read_text().splitlines() if len(parts:=l.split())>=2}
 # Allocate additional overscan time without changing the historical builds.
 if not a.four_room:
- subprocess.run([a.dasm,'game.asm',f'-DMUSIC_V4={int(a.music_v4)}','-DLOGIC_BANK2=1','-DPROGRESSION=1','-DROOM_VIDEO=0','-DLOGIC_MAP=0','-DMAP_COLLISION=0','-DR2_EVENT=14','-DBLINK_ON=8',f'-DTOP_DOOR={int(a.edge=="top")}','-DLOGIC=1','-DDOOR_PLAYER_FIRST=0','-DCAP_KERNEL=0','-DBOOT_ONLY=1','-DFIVE=1','-DGENERAL=1','-DEVENTPLAN=0','-DARCADE=1','-DFLEX=1','-DFINAL_OVERSCAN=1',f'-DPOLISH={int(a.polish)}',f'-DBOOT_SPAWN_ORG=${boot_labels["SpawnX"]}','-f3','-ologic.bank','-slogic.sym','-llogic.lst'],cwd=HERE,check=True)
+ boot_args=[a.dasm,'game.asm',f'-DMUSIC_V4={int(a.music_v4)}','-DLOGIC_BANK2=1','-DPROGRESSION=1','-DROOM_VIDEO=0','-DLOGIC_MAP=0','-DMAP_COLLISION=0','-DR2_EVENT=14','-DBLINK_ON=8',f'-DTOP_DOOR={int(a.edge=="top")}','-DLOGIC=1','-DDOOR_PLAYER_FIRST=0','-DCAP_KERNEL=0','-DBOOT_ONLY=1','-DFIVE=1','-DGENERAL=1','-DEVENTPLAN=0','-DARCADE=1','-DFLEX=1','-DFINAL_OVERSCAN=1',f'-DPOLISH={int(a.polish)}',f'-DBOOT_SPAWN_ORG=${boot_labels["SpawnX"]}','-f3','-ologic.bank','-slogic.sym','-llogic.lst'];subprocess.run(boot_args,cwd=HERE,check=True)
 ram=(HERE/'game.asm').read_text();ram=ram[ram.index('VSYNC=$00'):ram.index(' MAC DrawPF')]
 # Directly select the same address aliases as the arcade build.
 (HERE/'final_ram.inc').write_text(ram)
@@ -67,7 +67,7 @@ for group,bank in [(0,'video'),(1,'room-video')]:
     data.append(emit(f'PF{n}Map{k}',[pack(rows[group*2+k][y//8],lo,hi,order) for y in range(176)]))
   for n in (1,2): data.append(f'PF{n}Lo:\n byte <PF{n}Map0,<PF{n}Map1\nPF{n}Hi:\n byte >PF{n}Map0,>PF{n}Map1\n')
  (HERE/'final_data.inc').write_text(''.join(data))
- subprocess.run([a.dasm,'final_video.asm',f'-DPLAYER_WALK={int(a.animation_polish)}',f'-DPOLISH={int(a.polish)}','-DLOGIC_BANK2=1','-DROOM_VIDEO=1','-DARCADE=1',f'-DFINAL_LATE={int(a.late)}','-DFIVE=0',f'-DFINAL_ARCADE={int(not a.four_room)}','-DBLINK_ON=8',f'-DTOP_DOOR={int(a.edge=="top")}', '-f3',f'-o{bank}.bank',f'-s{bank}.sym',f'-l{bank}.lst'],cwd=HERE,check=True)
+ subprocess.run([a.dasm,'final_video.asm',f'-DD3_PLANNER={int(a.d3_planner)}',f'-DPLAYER_WALK={int(a.animation_polish)}',f'-DPOLISH={int(a.polish)}','-DLOGIC_BANK2=1','-DROOM_VIDEO=1','-DARCADE=1',f'-DFINAL_LATE={int(a.late)}','-DFIVE=0',f'-DFINAL_ARCADE={int(not a.four_room)}','-DBLINK_ON=8',f'-DTOP_DOOR={int(a.edge=="top")}', '-f3',f'-o{bank}.bank',f'-s{bank}.sym',f'-l{bank}.lst'],cwd=HERE,check=True)
  (a.out/f'{bank}-data.inc').write_bytes((HERE/'final_data.inc').read_bytes())
 # Plan table references must agree in both video banks.
 syms=lambda n:{p[0]:int(p[1],16) for l in (HERE/f'{n}.sym').read_text().splitlines() if len(p:=l.split())>=2 and re.fullmatch('[0-9a-f]{4}',p[1])}
@@ -101,6 +101,13 @@ if a.fast_box:
  boxmask=[sum(1<<j for j in range(x//4,min(7,(x+7)//4)+1)) for x in range(32)]
  (HERE/'collision.inc').write_text(collision[:start]+emit('ColumnMask',[1<<(x//4) for x in range(32)])+emit('BoxMask',boxmask)+' include "fast_box.inc"\n'+collision[end:])
 subprocess.run([a.dasm,'game.asm','-DLOGIC_BANK2=1','-DLOGIC_MAP=1','-DMAP_COLLISION=0','-DPROGRESSION=1','-DROOM_VIDEO=0','-DLOGIC=1','-DR2_EVENT=0','-DCAP_KERNEL=0','-DUNIFIED=0','-DFIVE=0','-DGENERAL=0','-DEVENTPLAN=0','-DARCADE=1','-DFLEX=0','-DBLINK_ON=8',f'-DTOP_DOOR={int(a.edge=="top")}',*flags,'-f3','-omap-service.bank','-smap-service.sym','-lmap-service.lst'],cwd=HERE,check=True)
+if a.d3_planner:
+ # Assemble the D3 boot bank only after the actual video-mask symbols and tables exist.
+ (HERE/'d3_setup_data.inc').write_text(' ORG $f100\n'+emit('D3SetupTable',starts))
+ (HERE/'d3_position_data.inc').write_text(' ORG $f300\n'+emit('D3PositionTable',[position_byte(x) for x in range(160)]))
+ d3_names=('PlayerMaskAddress','PriorityTable','ShapeLo','ShapeHi','ShapeEnd','ActorBits')
+ (HERE/'d3_plan_data.inc').write_text(re.sub(r'\b('+ '|'.join(d3_names)+r')\b',lambda m:'D3'+m[0],plan_data))
+ subprocess.run(boot_args+['-DD3_PLANNER=1'],cwd=HERE,check=True)
 banks=[(HERE/f'{name}.bank').read_bytes() for name in ['video','logic','map-service','room-video']]
 assert all(len(b)==4096 and b[0xffa:]==bytes.fromhex('80ff80ff80ff') for b in banks)
 rom=b''.join(banks);(a.out/'let-me-out.bin').write_bytes(rom)

@@ -243,4 +243,7 @@ MenuDigitLine:
  include "music_v4.inc"
  ENDIF
  include "polish_menu_data.inc"
+ IF D3_PLANNER
+ include "d3_assist.inc"
+ ENDIF
  include "arcade_hud_font3.inc"

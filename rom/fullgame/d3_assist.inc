@@ -1,0 +1,145 @@
+; D3: exact active D2 assist path; generated shape addresses unchanged.
+ ORG $fd00
+D3AssistPlan:
+ ldx FrameClock
+ lda D3PriorityTable,x
+ and #7
+ clc
+ adc #2
+ cmp #5
+ bcc D3AssistIdReady
+ sbc #5
+D3AssistIdReady:
+ sta AssistId
+ lda #5
+ sta AssistTry
+D3AssistScan:
+ ldx AssistId
+ lda D3ActorBits,x
+ bit ChosenMask
+ bne D3AssistReject
+ lda Life,x
+ bpl D3AssistReject
+ jmp D3AssistCompare
+D3AssistReject:
+ jmp D3AssistNext
+D3AssistCompare:
+ lda NY,x
+ clc
+ adc #9
+ cmp PY
+ bcc D3AssistUpper
+ ; Lower NPC: player and any yellow shot finish before the switch.
+ ldy NY,x
+ lda D3SetupTable,y
+ beq D3AssistReject
+ sta QueueY+1
+ lda PY
+ clc
+ adc #9
+ cmp QueueY+1
+ bcc D3AssistLowerShot
+ beq D3AssistLowerShot
+ bcs D3AssistReject
+D3AssistLowerShot:
+ lda Shot
+ beq D3AssistLower
+ lda BY
+ cmp QueueY+1
+ bcs D3AssistReject
+D3AssistLower:
+ lda NX,x
+ sta QueueX+1
+ lda NDir,x
+ lsr
+ lsr
+ and #7
+ cmp #4
+ bcc .GaitReady
+ adc #1
+.GaitReady:
+ tay
+ lda D3ShapeLo,y
+ sec
+ sbc NY,x
+ sta QueueLo+1
+ lda D3ShapeHi,y
+ sbc #0
+ sta QueueHi+1
+ lda #$86 ; NPC P0 assist never reflected
+ sta QueueColor+1
+ jmp D3AssistAccepted
+D3AssistUpper:
+ ; Upper NPC is drawn from VBLANK, then P0 returns to the player.
+ ldy PY
+ lda D3SetupTable,y
+ beq D3AssistNext
+ sta QueueY+1
+ lda NY,x
+ clc
+ adc #9
+ cmp QueueY+1
+ bcc D3AssistUpperShot
+ beq D3AssistUpperShot
+ bcs D3AssistNext
+D3AssistUpperShot:
+ lda Shot
+ beq D3AssistUpperInstall
+ lda QueueY+1
+ clc
+ adc #2
+ cmp BY
+ bcc D3AssistUpperInstall
+ beq D3AssistUpperInstall
+ bcs D3AssistNext
+D3AssistUpperInstall:
+ lda PX
+ sta QueueX+1
+ lda P0Ptr
+ sta QueueLo+1
+ lda P0Ptr+1
+ sta QueueHi+1
+ lda P0InitialColor ; retain actual player phase for the return switch
+ ora #$80
+ sta QueueColor+1
+ lda NX,x
+ sta P0InitialX
+ lda #$06 ; white, no reflection
+ sta P0InitialColor
+ lda NDir,x
+ lsr
+ lsr
+ and #7
+ cmp #4
+ bcc .GaitReadyUpper
+ adc #1
+.GaitReadyUpper:
+ tay
+ lda D3ShapeLo,y
+ sec
+ sbc NY,x
+ sta P0Ptr
+ lda D3ShapeHi,y
+ sbc #0
+ sta P0Ptr+1
+D3AssistAccepted:
+ inc PlanCount
+ rts
+D3AssistNext:
+ inc AssistId
+ lda AssistId
+ cmp #5
+ bcc D3AssistContinue
+ lda #0
+ sta AssistId
+D3AssistContinue:
+ dec AssistTry
+ beq D3AssistReturn
+ jmp D3AssistScan
+D3AssistReturn:
+ rts
+
+ include "d3_plan_data.inc"
+ IF * > $fe99
+ ERR
+ ENDIF

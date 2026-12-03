@@ -1,4 +1,7 @@
  processor 6502
+ IFNCONST D3_PLANNER
+D3_PLANNER=0
+ ENDIF
  IFNCONST EVENT_PRIORITY
 EVENT_PRIORITY=0
  ENDIF
@@ -1306,6 +1309,20 @@ StartBank:
  jmp VideoStart
  ELSE
  jmp StartBank
+ ENDIF
+ IF D3_PLANNER && LOGIC && BOOT_ONLY
+ ; Same final-plan call/return addresses as the original bank-2 path.
+ ORG $ffa1
+ sta $fff7
+ jmp D3Plan
+D3FinalPlanReturn:
+ lda RoomNumber
+ cmp #2
+ bcs D3ReturnRoomCD
+ sta $fff6
+ ORG $ffb1
+D3ReturnRoomCD:
+ sta $fff9
  ENDIF
  IF LOGIC && BOOT_ONLY && POLISH
  ORG $ffb5

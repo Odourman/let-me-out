@@ -205,15 +205,27 @@ LogicUpdate = $f07c
  IF ARCADE
  include "arcade_hud_setup.inc"
  ENDIF
+ IF D3_PLANNER
+ include "d3_measure.inc"
+ ENDIF
  IF POLISH
  include "arcade_hud_rows012.inc"
+ IF D3_PLANNER
+ include "d3_position_data.inc"
+ ENDIF
  include "arcade_hud_lives.inc"
  include "arcade_hud_rows34.inc"
+ IF D3_PLANNER
+ include "d3_sort.inc"
+ ENDIF
  ELSE
  include "unified_schedule.inc"
  ENDIF
  ORG BOOT_SPAWN_ORG
  include "boot_spawns.inc"
+ IF D3_PLANNER
+ include "d3_finish.inc"
+ ENDIF
  ELSE
 LogicUpdate:
  IF ARCADE
