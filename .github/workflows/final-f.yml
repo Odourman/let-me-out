@@ -1,0 +1,138 @@
+name: Final F native variant trials
+on:
+  push:
+    branches: [rom-dev/final-f-render-aware]
+    paths: ['rom/fullgame/**', '.github/workflows/final-f.yml', 'tests/final-f/**']
+permissions:
+  contents: read
+env:
+  FLAGS: "--polish --new-gait --aggression 5 --fast-box --animation-polish --curve-audio --music-v4 --fair-key --dual-priority --fast-touch --event-priority --d3-planner"
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [d3, fair, ai, horizontal, combined]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: sudo apt-get update && sudo apt-get install -y dasm
+      - name: Native reproducibility and exact baseline
+        run: |
+          set -euxo pipefail
+          v=${{ matrix.variant }};r="$RUNNER_TEMP/f";mkdir -p "$r"
+          case "$v" in
+            d3) ext="";;
+            fair) ext="--f-fair";;
+            ai) ext="--f-ai";;
+            horizontal) ext="--f-horizontal";;
+            combined) ext="--f-fair --f-ai --f-horizontal";;
+          esac
+          for n in 1 2;do
+            (cd rom/fullgame;python3 build_finish.py $FLAGS $ext --dasm /usr/bin/dasm --out "$r/build$n") >"$r/build$n.log" 2>&1 || { tail -100 "$r/build$n.log";exit 1; }
+          done
+          cmp "$r/build1/let-me-out.bin" "$r/build2/let-me-out.bin"
+          test "$(stat -c %s "$r/build1/let-me-out.bin")" -eq 16384
+          sha256sum "$r/build1/let-me-out.bin" | tee "$r/SHA256SUMS"
+          if test "$v" = d3;then echo "3b537293cebb76bd9e1b0eb5abe578a5455e20673a978852786e4425d7e1ef32  $r/build1/let-me-out.bin" | sha256sum -c;fi
+          git rev-parse HEAD >"$r/SOURCE_COMMIT"
+          dpkg-query -W dasm >"$r/dasm-version.txt"
+          git archive --format=zip --output="$r/source.zip" HEAD rom/fullgame design tests .github/workflows/final-f.yml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: F-build-${{ matrix.variant }}
+          path: ${{ runner.temp }}/f/
+  native:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [d3, fair, ai, horizontal, combined]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: F-build-${{ matrix.variant }}
+          path: ${{ runner.temp }}/f
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y dasm python3-pil python3-numpy libsdl2-2.0-0 libgl1
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+          git fetch origin 867a5b2467562c82e981798b05dc5ef88504100b
+          git archive FETCH_HEAD health-d3/tools health-d3/evidence/fixture-legality.json | tar -x
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path('health-d3/evidence/fixture-legality.json')
+          (p.parent/'budget-fixtures.jsonl').write_text(json.dumps(dict(event='budget_fixture',expired=True,initial=json.loads(p.read_text())['initial_ram_80_bf']))+'\n')
+          PY
+      - name: Native exact raster, dense timing and directed witness
+        run: |
+          set -euxo pipefail
+          r="$RUNNER_TEMP/e";mkdir -p "$r";b="$RUNNER_TEMP/f/build1";rom="$b/let-me-out.bin"
+          sha256sum "$rom"
+          python3 health-d3/tools/fixture_no_phase_breaks.py "$rom" "$r/witness" >"$r/witness.jsonl" 2>&1
+          python3 health-d3/tools/budget_fixtures.py "$rom" >"$r/dense.jsonl" 2>&1
+          python3 health-d3/tools/new_dense128.py "$rom" >"$r/dense128.jsonl" 2>&1
+          python3 health-d3/tools/raster_lab.py "$b" "$r/edge" --suite edge >"$r/edge.jsonl" 2>&1
+          python3 health-d3/tools/raster_lab.py "$b" "$r/broad" --suite broad --phases 12 >"$r/broad.jsonl" 2>&1
+          cat "$r/edge/summary.json" "$r/broad/summary.json"
+          grep -hE 'fixture_summary|uninterrupted_frame' "$r/"*.jsonl
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: F-native-${{ matrix.variant }}
+          path: ${{ runner.temp }}/e
+  natural:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [d3, fair, ai, horizontal, combined]
+        seed: [777,911]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: F-build-${{ matrix.variant }}
+          path: ${{ runner.temp }}/f
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-pil python3-numpy libsdl2-2.0-0 libgl1
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+          git fetch origin 867a5b2467562c82e981798b05dc5ef88504100b
+          git archive FETCH_HEAD health-d3/tools | tar -x
+      - name: Stress and phase probes
+        run: |
+          set -euxo pipefail
+          r="$RUNNER_TEMP/e";mkdir -p "$r";rom="$RUNNER_TEMP/f/build1/let-me-out.bin"
+          python3 health-d3/tools/budget_probe.py "$rom" ${{ matrix.seed }} 10000 >"$r/budget.jsonl" 2>&1
+          grep '"event": "budget_summary"' "$r/budget.jsonl"
+          cd rom/fullgame
+          python3 stress_finish.py "$rom" ${{ matrix.seed }} >"$r/stress.jsonl" 2>&1
+          grep '"event": "stress_summary"' "$r/stress.jsonl"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: F-natural-${{ matrix.variant }}-${{ matrix.seed }}
+          path: ${{ runner.temp }}/e
