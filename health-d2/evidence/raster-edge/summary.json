@@ -1,0 +1,73 @@
+{
+  "rom_sha256": "55ca3e615b7f21237c038da0dda990fe4b371c091e516d05bea957adb57c67e7",
+  "summary": {
+    "frames": 840,
+    "regular262": 840,
+    "absent": 1696,
+    "white_extra": 0,
+    "player_missing": 0,
+    "yellow_extra": 0,
+    "shot_missing": 0,
+    "wall_missing": 0,
+    "gold_extra": 0,
+    "active_frames": 840,
+    "simultaneous_0": 496,
+    "key_frames": 720,
+    "key_full": 480,
+    "key_lit_frames": 480,
+    "key_lit_missing": 0,
+    "full": 344,
+    "simultaneous_1": 344
+  },
+  "actors": [
+    {
+      "living": 600,
+      "absent": 512,
+      "full": 88
+    },
+    {
+      "living": 720,
+      "absent": 584,
+      "full": 136
+    },
+    {
+      "living": 360,
+      "absent": 304,
+      "full": 56
+    },
+    {
+      "living": 240,
+      "absent": 200,
+      "full": 40
+    },
+    {
+      "living": 120,
+      "absent": 96,
+      "full": 24
+    }
+  ],
+  "max_absence": [
+    14,
+    14,
+    14,
+    8,
+    4
+  ],
+  "absence_histogram": {
+    "1": 8,
+    "2": 132,
+    "3": 16,
+    "4": 108,
+    "5": 60,
+    "8": 8,
+    "9": 12,
+    "11": 8,
+    "12": 4,
+    "14": 24
+  },
+  "absence_p95": 14,
+  "absence_p99": 14,
+  "raw_frame_stream_sha256": "189b7afcbf1f166a1f1ac19bb17ff2b8777f4f2d043e01e84b60de6f1b1639f7",
+  "public_state_stream_sha256": "22735c79c89ab3b2c02806753a01bc2326e57d6e75a3cd7bfc39459ce35b7290",
+  "scope": "RAM-injected native fixtures"
+}

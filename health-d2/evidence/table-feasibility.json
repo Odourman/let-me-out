@@ -1,0 +1,318 @@
+{
+  "status": "OFFLINE_MODEL_NOT_IMPLEMENTED",
+  "checks": 3840,
+  "table_bytes_each": 640,
+  "E3_table_sha256": "3a5b81c1ee53ca784d4e435cfa8c445b6434a263910e1ddfb5752ac3d18b0a12",
+  "improved_table_sha256": "ac89ea5f1d88a12b2375e0907bce3b29d5c1b751c1f129e2dd1b72485183f9af",
+  "rank_schedule_three": [
+    0,
+    1,
+    2,
+    0,
+    1,
+    2,
+    0,
+    0,
+    1,
+    2,
+    0,
+    1,
+    2,
+    1,
+    0,
+    1,
+    2,
+    0,
+    1,
+    2
+  ],
+  "model_absence": [
+    {
+      "improved": false,
+      "living": 1,
+      "maximum_periodic_absence": [
+        2
+      ],
+      "domain": "same-Y, key lit 2/3, ideal reserved actor visible on every dark-key frame; model only"
+    },
+    {
+      "improved": false,
+      "living": 2,
+      "maximum_periodic_absence": [
+        5,
+        5
+      ],
+      "domain": "same-Y, key lit 2/3, ideal reserved actor visible on every dark-key frame; model only"
+    },
+    {
+      "improved": false,
+      "living": 3,
+      "maximum_periodic_absence": [
+        8,
+        8,
+        14
+      ],
+      "domain": "same-Y, key lit 2/3, ideal reserved actor visible on every dark-key frame; model only"
+    },
+    {
+      "improved": false,
+      "living": 4,
+      "maximum_periodic_absence": [
+        11,
+        11,
+        11,
+        11
+      ],
+      "domain": "same-Y, key lit 2/3, ideal reserved actor visible on every dark-key frame; model only"
+    },
+    {
+      "improved": false,
+      "living": 5,
+      "maximum_periodic_absence": [
+        14,
+        14,
+        14,
+        14,
+        14
+      ],
+      "domain": "same-Y, key lit 2/3, ideal reserved actor visible on every dark-key frame; model only"
+    },
+    {
+      "improved": true,
+      "living": 1,
+      "maximum_periodic_absence": [
+        2
+      ],
+      "domain": "same-Y, key lit 2/3, ideal reserved actor visible on every dark-key frame; model only"
+    },
+    {
+      "improved": true,
+      "living": 2,
+      "maximum_periodic_absence": [
+        5,
+        5
+      ],
+      "domain": "same-Y, key lit 2/3, ideal reserved actor visible on every dark-key frame; model only"
+    },
+    {
+      "improved": true,
+      "living": 3,
+      "maximum_periodic_absence": [
+        11,
+        11,
+        11
+      ],
+      "domain": "same-Y, key lit 2/3, ideal reserved actor visible on every dark-key frame; model only"
+    },
+    {
+      "improved": true,
+      "living": 4,
+      "maximum_periodic_absence": [
+        11,
+        11,
+        11,
+        11
+      ],
+      "domain": "same-Y, key lit 2/3, ideal reserved actor visible on every dark-key frame; model only"
+    },
+    {
+      "improved": true,
+      "living": 5,
+      "maximum_periodic_absence": [
+        14,
+        14,
+        14,
+        14,
+        14
+      ],
+      "domain": "same-Y, key lit 2/3, ideal reserved actor visible on every dark-key frame; model only"
+    }
+  ],
+  "placement": [
+    {
+      "name": "rows0to7",
+      "address": "f500",
+      "bytes": 256
+    },
+    {
+      "name": "rows8to19",
+      "address": "fd00",
+      "bytes": 384
+    },
+    {
+      "name": "RowLow61",
+      "address": "f100",
+      "bytes": 61
+    },
+    {
+      "name": "RowHigh61",
+      "address": "f140",
+      "bytes": 61
+    },
+    {
+      "name": "Default61",
+      "address": "f180",
+      "bytes": 61
+    },
+    {
+      "name": "helper_capacity",
+      "address": "f200",
+      "bytes": 91
+    },
+    {
+      "name": "bank1_return_bridge",
+      "address": "f6aa",
+      "bytes": 3
+    }
+  ],
+  "reserved_bank1_bytes": 917,
+  "runtime_cycle_ledger_key_floor": {
+    "key_floor_gate": 7,
+    "switch_and_dispatch": 7,
+    "live_mask_BIT_TAY_max": 39,
+    "zero_mask_branch_not_taken": 2,
+    "row_pointer_lookup": 22,
+    "cache_store": 3,
+    "return_bridge": 10
+  },
+  "cycles_sum": 90,
+  "no_floor_key_gate_cycles": 8,
+  "lookup_row_low_61": [
+    0,
+    0,
+    0,
+    32,
+    32,
+    32,
+    64,
+    64,
+    64,
+    96,
+    96,
+    96,
+    128,
+    128,
+    128,
+    160,
+    160,
+    160,
+    192,
+    192,
+    192,
+    224,
+    224,
+    224,
+    0,
+    0,
+    0,
+    32,
+    32,
+    32,
+    64,
+    64,
+    64,
+    96,
+    96,
+    96,
+    128,
+    128,
+    128,
+    160,
+    160,
+    160,
+    192,
+    192,
+    192,
+    224,
+    224,
+    224,
+    0,
+    0,
+    0,
+    32,
+    32,
+    32,
+    64,
+    64,
+    64,
+    96,
+    96,
+    96,
+    0
+  ],
+  "lookup_row_high_61": [
+    245,
+    245,
+    245,
+    245,
+    245,
+    245,
+    245,
+    245,
+    245,
+    245,
+    245,
+    245,
+    245,
+    245,
+    245,
+    245,
+    245,
+    245,
+    245,
+    245,
+    245,
+    245,
+    245,
+    245,
+    253,
+    253,
+    253,
+    253,
+    253,
+    253,
+    253,
+    253,
+    253,
+    253,
+    253,
+    253,
+    253,
+    253,
+    253,
+    253,
+    253,
+    253,
+    253,
+    253,
+    253,
+    253,
+    253,
+    253,
+    254,
+    254,
+    254,
+    254,
+    254,
+    254,
+    254,
+    254,
+    254,
+    254,
+    254,
+    254,
+    245
+  ],
+  "tables_hex": {
+    "False": "00000100020001000300010002000100040001000200010003000100020001000000010102020201030303010302020104040401040202010403030103020201000001000200010203000103020303020400010402040402030404030403030200000101020202000303030003000103040404000400010404000104020404030000010002000101030001010202020004000101020202000303030003000104000001010202020203030303030303010404040404040401040404010402020000000100020001000300010002000102040001000200010203000103020303010000010102020201030303010302020304040401040202040403030403040402000001000200010203000103020303000400010402040400030404000400010300000101020202000303030003000101040404000400010104000101020202040000010002000101030001010202020204000101020202020303030303030300000001010202020203030303030303030404040404040404040404040404040100000100020001000300010002000100040001000200010003000100020001020000010102020201030303010302020104040401040202010403030103020203000001000200010203000103020303020400010402040402030404030403030400000101020202000303030003000103040404000400010404000104020404000000010002000101030001010202020004000101020202000303030003000101000001010202020203030303030303010404040404040401040404010402020200000100020001000300010002000102040001000200010203000103020303030000010102020201030303010302020304040401040202040403030403040404",
+    "True": "00000100020001000300010002000100040001000200010003000100020001000000010102020201030303010302020104040401040202010403030103020201000001000200010203000103020303020400010402040402030404030403030200000101020202000303030003000103040404000400010404000104020404030000010002000101030001010202020004000101020202000303030003000104000001010202020203030303030303010404040404040401040404010402020000000100020001000300010002000102040001000200010203000103020303010000010102020200030303000300010304040400040001040400010402040402000001000200010103000101020202000400010102020200030303000300010300000101020202020303030303030301040404040404040104040401040202040000010002000100030001000200010204000100020001020300010302030300000001010202020103030301030202030404040104020204040303040304040100000100020001020300010302030300040001040204040003040400040001020000010102020201030303010302020104040401040202010403030103020203000001000200010003000100020001020400010002000102030001030203030400000101020202010303030103020203040404010402020404030304030404000000010002000102030001030203030004000104020404000304040004000101000001010202020003030300030001010404040004000101040001010202020200000100020001010300010102020202040001010202020203030303030303030000010102020202030303030303030304040404040404040404040404040404"
+  },
+  "RAM": {
+    "cross_phase_cache": "$f5 overwritten by PlanOrigin only after consumption",
+    "pointer": "$ec/$ed after logic and after preceding raster; planner resets before subsequent reads",
+    "saved_for_refine": "$ee before SortNext initialises PlanMin",
+    "new_allocated_bytes": 0,
+    "new_lifetime_bytes": 1
+  },
+  "warning": "Not a proven safe budget. Frozen D2 has a reproduced legal-box injected VBLANK underflow. Complete baseline repair and new independent phase timing first."
+}
