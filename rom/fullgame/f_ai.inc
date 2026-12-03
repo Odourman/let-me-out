@@ -179,6 +179,8 @@ FPrepDone:
  jmp FinalPlanReturn
 FToken:
  byte $80,$90,$a0,$b0,$c0
+FTokenLow:
+ byte $00,$10,$20,$30,$40
  IF * > $f800
  ERR
  ENDIF
@@ -231,8 +233,6 @@ FRetryStore:
  and #3
  sta TryDir
  jmp FRetryContinue
-FTokenLow:
- byte $00,$10,$20,$30,$40
  IF * > $f900
  ERR
  ENDIF
