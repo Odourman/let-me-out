@@ -19,6 +19,11 @@ D3PlayerPhaseReady:
  lda #>D3PlayerMaskAddress
  sbc #0
  sta P0Ptr+1
+ IF F_MULTI
+ lda PlanCount
+ beq D3PlanSentinel
+ jsr FPair
+ ENDIF
  lda PlanCount
  cmp #1
  IF F_TAIL
@@ -26,7 +31,7 @@ D3PlayerPhaseReady:
  ELSE
  bne D3PlanSentinel
  ENDIF
- IF F_HORIZONTAL
+ IF F_HORIZONTAL && F_MULTI=0
  jsr FPair
  ENDIF
  jsr D3AssistPlan

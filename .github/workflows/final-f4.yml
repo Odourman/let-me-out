@@ -1,7 +1,7 @@
-name: F4.1 native build and stress variants
+name: F4.1 multi-band horizontal pair native build
 on:
   push:
-    branches: [rom-dev/final-f41-advanced]
+    branches: [rom-dev/final-f41-multi-pair]
     paths: ['rom/fullgame/**', '.github/workflows/final-f4.yml', 'tests/final-f4/**']
 permissions:
   contents: read
@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [f4, tail, pack20, pack40, gated, yellow, pack-tail]
+        variant: [multi, multi-tail]
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y dasm
@@ -22,13 +22,8 @@ jobs:
           set -euxo pipefail
           r="$RUNNER_TEMP/f";mkdir -p "$r"
           case "${{ matrix.variant }}" in
-            f4) ext="--f-ai --f-four";;
-            tail) ext="--f-ai --f-four --f-tail";;
-            pack20) ext="--f-ai --f-four --f-throughput 1";;
-            pack40) ext="--f-ai --f-four --f-throughput 2";;
-            gated) ext="--f-ai --f-four --f-gate";;
-            yellow) ext="--f-ai --f-four --f-yellow";;
-            pack-tail) ext="--f-ai --f-four --f-throughput 1 --f-tail";;
+            multi) ext="--f-ai --f-four --f-multi";;
+            multi-tail) ext="--f-ai --f-four --f-multi --f-tail";;
           esac
           for n in 1 2;do
             # Generator rewrites collision.inc. Restore source between builds.
@@ -53,7 +48,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [f4, tail, pack20, pack40, gated, yellow, pack-tail]
+        variant: [multi, multi-tail]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4

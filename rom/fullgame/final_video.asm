@@ -1,3 +1,6 @@
+ IFNCONST F_MULTI
+F_MULTI=0
+ ENDIF
  IFNCONST F_YELLOW
 F_YELLOW=0
  ENDIF
@@ -392,6 +395,9 @@ MotionRow:
  sta HMOVE
  ENDIF
  lda #0
+ IF F_MULTI
+ sta NUSIZ1 ; prior P1 band cleared on setup, next band single copy
+ ENDIF
  cpy BLine
  bne MotionNoShot
  lda #2
