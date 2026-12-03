@@ -21,4 +21,4 @@ with Session([str(BIN),'HEADLESS',str(rom)],'health-recovered-stress',session_li
   lives,room,done=peek(s,[0xac,0xba,0xb3])
   if lives and not done:active+=1
   if total!=262:bad.append([i+1,total]);break
- record('stress_summary',completed=i+1,intended=10000,hist=dict(hist),bad=bad,active=active,resets=resets)
+ record('stress_summary',completed=i+1,intended=20000,hist=dict(hist),bad=bad,active=active,resets=resets)
