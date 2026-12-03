@@ -1,0 +1,49 @@
+name: Final D2 freeze native builds
+on:
+  push:
+    branches: [rom-dev/final-d2-timing-pixel]
+    paths: ['.github/workflows/final-d2-freeze.yml']
+permissions:
+  contents: write
+jobs:
+  archive:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: sudo apt-get update && sudo apt-get install -y dasm
+      - name: Reproduce all four exact source identities and archive native output
+        run: |
+          set -euxo pipefail
+          r="$RUNNER_TEMP/archive"
+          mkdir -p "$r"
+          dest="$GITHUB_WORKSPACE/rom/fullgame/results/final-d2-timing-pixel"
+          mkdir -p "$dest"
+          flags="--polish --new-gait --aggression 5 --fast-box --animation-polish --curve-audio --music-v4 --fair-key --dual-priority --fast-touch --event-priority"
+          for spec in "D1 b7bca289f3d2d53760a02693fd1d479eb24c4d0d 7c247e277a02b8c14679bda7440b02e7aa76eb67848cfb02499ab9d48a98c054" "timing 63fedeb666222632533e4352faa5d0e1ba957025 e3f75606d771b3c635d1c52f5ea761abb83688b4c112613d481506e80c8b8506" "pixel 581c5679e8dc46957fdfa1bb7ad77b0ee5d4c95d 722fa8717bcbaeafd40ad6ad3a99515bd685c538531ed233146c4f2e9cacba7d" "D2 c0dd2241a5589a8d79cd016963fa309b7666c96f 55ca3e615b7f21237c038da0dda990fe4b371c091e516d05bea957adb57c67e7"; do
+            read -r n source hash <<< "$spec"
+            git worktree add --detach "$r/src-$n" "$source"
+            (cd "$r/src-$n/rom/fullgame"; for pass in 1 2; do
+              python3 build_finish.py $flags --dasm /usr/bin/dasm --out "$r/$n-$pass" >"$r/$n-$pass.log" 2>&1 || { cat "$r/$n-$pass.log"; exit 1; }
+              echo "$hash  $r/$n-$pass/let-me-out.bin" | sha256sum -c
+            done; cmp "$r/$n-1/let-me-out.bin" "$r/$n-2/let-me-out.bin"; python3 rom_inventory.py "$r/$n-1" >"$r/$n-inventory.json")
+            cp "$r/$n-1/let-me-out.bin" "$dest/$n.bin"
+            printf '%s %s %s\n' "$n" "$source" "$hash" >>"$dest/IDENTITIES.txt"
+            git archive --format=zip --output="$r/$n-source.zip" "$source" rom/fullgame design
+            git worktree remove --force "$r/src-$n"
+          done
+          cp "$dest/D2.bin" "$dest/let-me-out.bin"
+          (cd "$dest"; sha256sum *.bin > SHA256SUMS)
+          printf '%s\n' 'DEVELOPER_CANDIDATE_NOT_PROMOTED; exact D1 frozen; timing and pixel checkpoints preserved' >"$dest/STATUS.txt"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f "$dest"
+          git commit -m "Archive native D2 and separate timing/pixel checkpoints with exact hashes; no promotion"
+          git push origin HEAD:refs/heads/rom-dev/final-d2-timing-pixel
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: FINAL-D2-NATIVE-ARCHIVE
+          path: ${{ runner.temp }}/archive/
