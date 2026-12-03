@@ -1,0 +1,34 @@
+name: F4.2 independent joystick port diagnostic instrument
+on:
+  push:
+    branches: [rom-dev/f42-input-recovery]
+    paths: ['.github/workflows/f42-portcheck.yml','tests/f42/portcheck*']
+permissions:
+  contents: read
+jobs:
+  portcheck:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -euxo pipefail
+          sudo apt-get update
+          sudo apt-get install -y dasm stella xvfb xdotool python3-pil
+          r="$RUNNER_TEMP/e";mkdir -p "$r"
+          dasm tests/f42/portcheck.asm -f3 -o"$r/LMO-PORTCHECK-NTSC.bin" -l"$r/portcheck.lst" -s"$r/portcheck.sym"
+          dasm tests/f42/portcheck.asm -f3 -o"$r/second.bin"
+          cmp "$r/LMO-PORTCHECK-NTSC.bin" "$r/second.bin"
+          test "$(stat -c%s "$r/LMO-PORTCHECK-NTSC.bin")" -eq 4096
+          sha256sum "$r/LMO-PORTCHECK-NTSC.bin" >"$r/SHA256SUM"
+          md5="$(md5sum "$r/LMO-PORTCHECK-NTSC.bin" | cut -d' ' -f1)"
+          printf '"Cart.MD5" "%s"\n"Cart.Type" "4K"\n"Controller.Left" "JOYSTICK"\n"Controller.Right" "JOYSTICK"\n"Console.SwapPorts" "NO"\n"Display.Format" "NTSC"\n\n' "$md5" >"$r/LMO-PORTCHECK-NTSC.pro"
+          cp tests/f42/portcheck.asm "$r/"
+          xvfb-run -a -s '-screen 0 960x720x24' python3 tests/f42/portcheck_stella.py "$r/LMO-PORTCHECK-NTSC.bin" "$r/captures" >"$r/results.jsonl" 2>&1 || { tail -50 "$r/results.jsonl";exit 1; }
+          cat "$r/results.jsonl"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: F42-portcheck
+          path: ${{ runner.temp }}/e
+          retention-days: 30
