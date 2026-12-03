@@ -362,7 +362,14 @@ CardinalY:
  ENDIF
  include "init_forms.inc"
  IF FINAL_ARCADE
+ IF F_AI
+ ORG $ff26
+ ; Bank1 VBLANK bridge: STA $FFF8 executes there, next PC here.
+ ds 3,$ff
+ jmp FPrep
+ ELSE
  include "final_pos_high.inc"
+ ENDIF
  ENDIF
  IF MAP_COLLISION
  ORG $ff30
@@ -1336,6 +1343,10 @@ D3FinalPlanReturn:
  ORG $ffb1
 D3ReturnRoomCD:
  sta $fff9
+ ENDIF
+ IF F_AI && D3_PLANNER && LOGIC && BOOT_ONLY
+ ; placed before the fixed bridge area, no stack push
+ ; actual origin emitted before reset in the bank1 menu tail.
  ENDIF
  IF LOGIC && BOOT_ONLY && POLISH
  ORG $ffb5

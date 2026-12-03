@@ -76,7 +76,7 @@ jobs:
           import json
           from pathlib import Path
           p=Path('health-d3/evidence/fixture-legality.json')
-          (p.parent/'budget-fixtures.jsonl').write_text(json.dumps(dict(event='budget_fixture',expired=True,initial=json.loads(p.read_text())['initial_ram_80_bf']))+'\n')
+          (p.parent/'prior-budget-fixtures.jsonl').write_text(json.dumps(dict(event='budget_fixture',expired=True,initial=json.loads(p.read_text())['initial_ram_80_bf']))+'\n')
           PY
       - name: Native exact raster, dense timing and directed witness
         run: |
@@ -131,6 +131,14 @@ jobs:
           cd rom/fullgame
           python3 stress_finish.py "$rom" ${{ matrix.seed }} >"$r/stress.jsonl" 2>&1
           grep '"event": "stress_summary"' "$r/stress.jsonl"
+          python3 - "$r" <<'PY'
+          import json,sys
+          from pathlib import Path
+          p=Path(sys.argv[1])
+          for f,event in [('budget.jsonl','budget_summary'),('stress.jsonl','stress_summary')]:
+           d=next(json.loads(l) for l in (p/f).open() if l.startswith('{') and json.loads(l).get('event')==event)
+           assert d['completed']==10000 and not d['bad'] and not d.get('expired',0),d
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:

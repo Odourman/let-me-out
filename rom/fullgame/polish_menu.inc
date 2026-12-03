@@ -262,3 +262,8 @@ MenuDigitLine:
  include "d3_assist.inc"
  ENDIF
  include "arcade_hud_font3.inc"
+ IF F_AI && D3_PLANNER
+ ORG $ff26
+FPrepBridge:
+ sta $fff8
+ ENDIF

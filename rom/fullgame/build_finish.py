@@ -107,7 +107,7 @@ if a.d3_planner:
  (HERE/'d3_position_data.inc').write_text(' ORG $f300\n'+emit('D3PositionTable',[position_byte(x) for x in range(160)]))
  d3_names=('PlayerMaskAddress','PriorityTable','ShapeLo','ShapeHi','ShapeEnd','ActorBits')
  (HERE/'d3_plan_data.inc').write_text(re.sub(r'\b('+ '|'.join(d3_names)+r')\b',lambda m:'D3'+m[0],plan_data))
- subprocess.run(boot_args+['-DD3_PLANNER=1',f'-DF_FAIR={int(a.f_fair)}',f'-DF_HORIZONTAL={int(a.f_horizontal)}'],cwd=HERE,check=True)
+ subprocess.run(boot_args+['-DD3_PLANNER=1',f'-DF_FAIR={int(a.f_fair)}',f'-DF_HORIZONTAL={int(a.f_horizontal)}',f'-DF_AI={int(a.f_ai)}'],cwd=HERE,check=True)
 banks=[(HERE/f'{name}.bank').read_bytes() for name in ['video','logic','map-service','room-video']]
 assert all(len(b)==4096 and b[0xffa:]==bytes.fromhex('80ff80ff80ff') for b in banks)
 rom=b''.join(banks);(a.out/'let-me-out.bin').write_bytes(rom)

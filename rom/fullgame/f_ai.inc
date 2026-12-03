@@ -1,107 +1,121 @@
- ; Reclaim only old unreachable bank-2 planner F690..F7FF.
- ; Retain old setup and position data, all active sound/collision tables.
+; Final F2: calculate all-peer vertical band delta in VBLANK, consume cheaply
+; at the next scheduled hunt update. No extra RAM, no additional retries.
+; Old D3-inactive bank2 Plan region only. F800 setup table retained.
  include "final_alias.inc"
  ORG $f690
 Plan:
- ; The frozen D3 never enters this old bank-2 planner. Fail-safe return.
  jmp FinalPlanReturn
-; No extra retry, no altered displacement. Evaluate two already-existing
-; forward attempts against all remaining nonzero render bands. Timer gate
-; limits extra overscan work; baseline is used when budget or geometry fails.
-FChoose:
+FPrep:
  lda #0
  sta PlanOrigin
- lda #2
- sta Retry
  lda Hunt
- bne FGuard558
- jmp FAIDone
-FGuard558:
- ldx Actor
+ bne FPGuard327
+ jmp FPrepDone
+FPGuard327:
+ ldx Quota
+ lda Life,x
+ bmi FPGuard365
+ jmp FPrepDone
+FPGuard365:
  lda NDir,x
- bpl FGuard594
- jmp FAIDone
-FGuard594:
+ bpl FPGuard392
+ jmp FPrepDone
+FPGuard392:
  lda $0285
- bpl FGuard619
- jmp FAIDone
-FGuard619:
+ bpl FPGuard418
+ jmp FPrepDone
+FPGuard418:
  lda INTIM
- cmp #21
- bcs FGuard652
- jmp FAIDone
-FGuard652:
- ; The player must be distant in both axes; never trade away close contact.
+ cmp #19
+ bcs FPGuard453
+ jmp FPrepDone
+FPGuard453:
+ ; Player can move at most one unit per axis before the update. With
+ ; both distances >=12 the cached signs stay valid and no close contact
+ ; is traded away. Room/reset/menu paths skip movement before fresh plan.
  lda PX
  sec
  sbc NX,x
- bcc FLeft
+ bcc FPLeft
  cmp #12
- bcs FGuard784
- jmp FAIDone
-FGuard784:
+ bcs FPGuard727
+ jmp FPrepDone
+FPGuard727:
  lda #0
- beq FHReady
-FLeft:
+ beq FPHReady
+FPLeft:
  eor #255
  adc #1
  cmp #12
- bcs FGuard852
- jmp FAIDone
-FGuard852:
+ bcs FPGuard799
+ jmp FPrepDone
+FPGuard799:
  lda #2
-FHReady:
+FPHReady:
  sta $ed
  lda PY
  sec
  sbc NY,x
- bcc FUp
+ bcc FPUp
  cmp #12
- bcs FGuard932
- jmp FAIDone
-FGuard932:
+ bcs FPGuard883
+ jmp FPrepDone
+FPGuard883:
  ldy #1
- bne FVReady
-FUp:
+ bne FPVReady
+FPUp:
  eor #255
  adc #1
  cmp #12
- bcs FGuard998
- jmp FAIDone
-FGuard998:
+ bcs FPGuard953
+ jmp FPrepDone
+FPGuard953:
  ldy #3
-FVReady:
+FPVReady:
  sty $ee
- ; The alternative must be the baseline's second clockwise attempt,
- ; and also advance toward the player along the other axis.
- lda TryDir
- clc
- adc #1
- and #3
- sta $de
- cmp $ed
- beq FTwoForward
- cmp $ee
- beq FGuard1242
- jmp FAIDone
-FGuard1242:
-FTwoForward:
- lda TryDir
- cmp $ed
- beq FScore
- cmp $ee
- beq FGuard1310
- jmp FAIDone
-FGuard1310:
-FScore:
- jsr AggressiveStride
+ ; Exact stride at the following logic FrameClock+1, including 60.
+ lda CapStart
+ cmp #4
+ bcc FOuterStride
+ cmp #8
+ bcs FOuterStride
+ ; FrameClock even => next odd => 3-pixel; odd => next even => 2.
+ ldx FrameClock
+ txa
+ and #1
+ beq FMediumTriple
+ tya
+ ora #4
+ bne FStrideReady
+FMediumTriple:
+ tya
+ ora #8
+ bne FStrideReady
+FOuterStride:
+ ldx FrameClock
+ inx
+ lda FinalModLow,x
+ cmp #$40
+ lda #0
+ rol
+ tax
+ lda CapStart
+ cmp #8
+ txa
+ rol
+ tax
+ tya
+ ora CurveOffsets,x
+FStrideReady:
+ tay
+ ldx Quota
  lda NY,x
  clc
  adc CardinalY,y
  cmp #8
- bcc FAIDone
+ bcc FPrepDone
  cmp #160
- bcs FAIDone
+ bcs FPrepDone
  tay
  lda SetupTable,y
  sta Tmp
@@ -117,81 +131,108 @@ FScore:
  adc #9
  sta TY
  lda #0
- sta Sound
+ sta $de
  ldx #4
 FPeer:
- cpx Actor
+ cpx Quota
  beq FPeerNext
  lda Life,x
- beq FPeerNext
+ cmp #2
+ bcc FPeerNext ; Life0 absent; Life1 vanishes in DeathTicks before move.
  ldy NY,x
  lda SetupTable,y
- sta $dc
+ sta $d9
  tya
  clc
  adc #9
- sta $ef
- ; Conflict iff peer setup < our end and our setup < peer end.
- lda $dc
+ sta $da
+ lda $d9
  cmp TY
  bcs FNewConflict
  lda TX
- cmp $ef
+ cmp $da
  bcs FNewConflict
- dec Sound
+ dec $de
 FNewConflict:
- lda $dc
+ lda $d9
  cmp Tile
  bcs FPeerNext
  lda Tmp
- cmp $ef
+ cmp $da
  bcs FPeerNext
- inc Sound
+ inc $de
 FPeerNext:
  dex
  bpl FPeer
- lda Sound
- beq FAIDone
+ lda $de
+ beq FPrepDone
  bmi FPreferVertical
  lda $ed
- bpl FPrefer
+ bpl FEncode
 FPreferVertical:
  lda $ee
-FPrefer:
+FEncode:
+ ldx Quota
+ ora FToken,x
+ sta PlanOrigin
+FPrepDone:
+ jmp FinalPlanReturn
+FToken:
+ byte $80,$90,$a0,$b0,$c0
+ IF * > $f800
+ ERR
+ ENDIF
+ include "final_setup_table.inc"
+ ORG $f8b0
+FChoose:
+ lda #2
+ sta Retry
+ lda PlanOrigin
+ bpl FChooseDone
+ and #$70
+ ldx Actor
+ cmp FTokenLow,x
+ bne FChooseDone
+ lda PlanOrigin
+ and #3
+ sta $de
+ lda TryDir
+ clc
+ adc #1
+ and #3
  cmp $de
- bne FAIDone
+ bne FChooseDone
  sta TryDir
  lda #1
  sta PlanOrigin
-FAIDone:
+FChooseDone:
  jmp TryMove
 FRetry:
  lda PlanOrigin
- beq FRetryNormal
  cmp #1
- bne FRetryBoth
- ; First reordered attempt failed. Try the original primary now.
+ beq FRetryFirst
+ cmp #2
+ beq FRetryBoth
+ lda TryDir
+ clc
+ adc #1
+ bne FRetryStore
+FRetryFirst:
  inc PlanOrigin
  lda TryDir
  clc
  adc #3
  bne FRetryStore
 FRetryBoth:
- ; Both original attempts failed. Preserve the baseline blocked heading.
  lda TryDir
  clc
  adc #2
- bne FRetryStore
-FRetryNormal:
- lda TryDir
- clc
- adc #1
 FRetryStore:
  and #3
  sta TryDir
  jmp FRetryContinue
- IF * > $f800
+FTokenLow:
+ byte $00,$10,$20,$30,$40
+ IF * > $f900
  ERR
  ENDIF
- include "final_setup_table.inc"
- include "final_pos_low.inc"

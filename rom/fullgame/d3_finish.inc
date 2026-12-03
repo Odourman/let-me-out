@@ -48,7 +48,11 @@ D3PlanPosition:
  dey
  bpl D3PlanPosition
 D3PlanDone:
+ IF F_AI
+ jmp FPrepBridge
+ ELSE
  jmp D3FinalPlanReturn
+ ENDIF
 
 
 
