@@ -1,14 +1,13 @@
  ORG $ff00
 InitForms:
  IF ARCADE
- ; Accepted 16-bit room draw: five disjoint two-bit fields, all 4^5
- ; combinations. ChooseCarrier has already selected the independent
- ; mod-5 remainder from the same accepted 61440-state domain.
+ ; Accepted room draw: independent two-bit form fields, carrier chosen
+ ; separately by ChooseCarrier. F_FOUR uses low8 and high2 of 1..FC00.
  lda RNGHi
  sta Tile
  lda RandomState
  sta Tmp
- ldx #4
+ ldx #NPCCount-1
 ArcadeForms:
  lda Tmp
  and #3
@@ -35,7 +34,7 @@ ArcadeForms:
  jsr Random
  eor #$69
  sta Tmp
- ldx #4
+ ldx #NPCCount-1
 RoomForms:
  lda Tmp
  and #3

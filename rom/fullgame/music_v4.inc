@@ -90,7 +90,9 @@ MusicBass:
  ora Life+1
  ora Life+2
  ora Life+3
+ IF F_FOUR=0
  ora Life+4
+ ENDIF
  bpl MusicAdvance
  iny
  lda CapStart

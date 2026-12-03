@@ -3,7 +3,7 @@
  include "d3_setup_data.inc"
  ORG $f1b0
 D3Plan:
- ldx #4
+ ldx #NPCCount-1
 D3PlanMeasure:
  lda #255
  sta Candidates,x
@@ -17,6 +17,9 @@ D3PlanMeasureNext:
  bpl D3PlanMeasure
  lda #255
  sta Candidates+5
+ IF F_FOUR
+ sta Candidates+4 ; reserved old slot, never selectable
+ ENDIF
  ; The renderer begins looking at slot 1 even when no first P1 object exists.
  ; Initialize it before sorting; a real second object may overwrite it.
  sta QueueY+1

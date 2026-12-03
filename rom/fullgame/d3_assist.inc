@@ -6,12 +6,12 @@ D3AssistPlan:
  and #7
  clc
  adc #2
- cmp #5
+ cmp #NPCCount
  bcc D3AssistIdReady
- sbc #5
+ sbc #NPCCount
 D3AssistIdReady:
  sta AssistId
- lda #5
+ lda #NPCCount
  sta AssistTry
 D3AssistScan:
  ldx AssistId
@@ -128,7 +128,7 @@ D3AssistAccepted:
 D3AssistNext:
  inc AssistId
  lda AssistId
- cmp #5
+ cmp #NPCCount
  bcc D3AssistContinue
  lda #0
  sta AssistId

@@ -13,6 +13,12 @@ FPrep:
  jmp FPrepDone
 FPGuard327:
  ldx Quota
+ IF F_FOUR
+ cpx #NPCCount
+ bcc FPrepActor
+ jmp FPrepDone
+FPrepActor:
+ ENDIF
  lda Life,x
  bmi FPGuard365
  jmp FPrepDone
@@ -132,7 +138,7 @@ FStrideReady:
  sta TY
  lda #0
  sta $de
- ldx #4
+ ldx #NPCCount-1
 FPeer:
  cpx Quota
  beq FPeerNext

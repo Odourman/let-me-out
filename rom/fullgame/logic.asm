@@ -26,6 +26,13 @@ InitRoom:
  sta KeyState
  sta Unlocked
  sta Quota
+ IF F_FOUR
+ ; Fifth physical storage slot is permanently inactive, not an actor.
+ sta Life+4
+ sta NX+4
+ sta NY+4
+ sta NDir+4
+ ENDIF
  lda #12
  sta PX
  lda #82
@@ -85,9 +92,25 @@ SpawnLoop:
  ldy #0
 SpawnNext:
  inx
- cpx #5
+ cpx #NPCCount
  bcc SpawnLoop
 ChooseCarrier:
+ IF F_FOUR
+ ; Accept states 1..FC00 inclusive: exactly 63*1024 nonzero states.
+ ; Four forms occupy low byte; carrier = high byte &3, independent.
+ jsr Random
+ lda RNGHi
+ cmp #$fc
+ bcc FourCarrierValid
+ bne ChooseCarrier
+ lda RandomState
+ bne ChooseCarrier
+FourCarrierValid:
+ lda RNGHi
+ and #3
+ sta Carrier
+ rts
+ ELSE
  jsr Random
  IF ARCADE
  ; Accept the 61440-state domain, exactly 12 * 4^5 * 5.
@@ -150,6 +173,7 @@ CarrierModulo:
  ENDIF
  ENDIF
 
+ ENDIF ; F_FOUR
  IF PROGRESSION && LOGIC_MAP
 InitLaterSpawns:
  lda LaterSpawnX,y
@@ -172,7 +196,7 @@ InitLaterSpawns:
  ldy #0
 LaterSpawnNext:
  inx
- cpx #5
+ cpx #NPCCount
  bcc InitLaterSpawns
  jmp ChooseCarrier
  ENDIF
@@ -619,7 +643,7 @@ CommitExit:
  ENDIF
  lda #100
  jsr AddScore
- ldx #4
+ ldx #NPCCount-1
 Survivors:
  lda Life,x
  bpl NextSurvivor
@@ -705,7 +729,7 @@ ScoreDone:
  ENDIF
 
 ShotTarget:
- ldx #4
+ ldx #NPCCount-1
 TargetLoop:
  lda Life,x
  bpl NextTarget
@@ -765,7 +789,7 @@ NextTarget:
  rts
 
 DeathTicks:
- ldx #4
+ ldx #NPCCount-1
 DeathLoop:
  lda Life,x
  bmi DeathNext
@@ -815,7 +839,9 @@ NpcBudgetDone:
  ENDIF
 UpdateNpc:
  ldx Quota
+ IF F_FOUR=0
  stx Actor
+ ENDIF
  inc Quota
  lda Quota
  cmp #5
@@ -823,6 +849,13 @@ UpdateNpc:
  lda #0
  sta Quota
 QuotaValid:
+ IF F_FOUR
+ cpx #NPCCount
+ bne FourActorUpdate
+ rts ; explicit idle phase: preserves 12 movement opportunities/actor/60 frames
+FourActorUpdate:
+ stx Actor
+ ENDIF
  lda Life,x
  bmi NpcAlive
  rts
@@ -908,7 +941,7 @@ NpcStrideReady:
  sta TY
  jsr HitBox
  bcs TryAnother
- ldx #4
+ ldx #NPCCount-1
 NpcOverlapLoop:
  cpx Actor
  beq NpcOverlapNext
@@ -1021,7 +1054,7 @@ Touch:
  lda PY
  sta TY
  ENDIF
- ldx #4
+ ldx #NPCCount-1
 TouchLoop:
  lda Life,x
  bpl TouchNext
@@ -1123,7 +1156,9 @@ EndShotAlarm:
  ora Life+1
  ora Life+2
  ora Life+3
+ IF F_FOUR=0
  ora Life+4
+ ENDIF
  bmi AlarmSurvivor
  IF MUSIC_V4
  ; Bass returns to patrol on the next tick; preserve phase and let kill cue play.

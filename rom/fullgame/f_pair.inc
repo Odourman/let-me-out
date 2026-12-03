@@ -8,7 +8,7 @@ FPair:
  lda QueueColor
  cmp #$0e
  bne FPairDone
- ldx #4
+ ldx #NPCCount-1
 FPairAnchor:
  lda D3ActorBits,x
  bit ChosenMask
@@ -22,7 +22,7 @@ FPairFound:
  lda NDir,x
  and #$1c
  sta PlanMin
- ldx #4
+ ldx #NPCCount-1
 FPairScan:
  lda D3ActorBits,x
  bit ChosenMask

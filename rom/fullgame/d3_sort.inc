@@ -14,6 +14,7 @@ D3SortNext:
  sta PlanMin
  ldx #5
 D3ScanSkip5:
+ IF F_FOUR=0
  lda Candidates+4
  cmp PlanMin
  bcs D3ScanSkip4
@@ -22,6 +23,7 @@ D3ScanSkip5:
  sta PlanMin
  ldx #4
 D3ScanSkip4:
+ ENDIF
  lda Candidates+3
  cmp PlanMin
  bcs D3ScanSkip3

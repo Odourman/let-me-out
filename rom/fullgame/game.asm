@@ -1,4 +1,7 @@
  processor 6502
+ IFNCONST F_FOUR
+F_FOUR=0
+ ENDIF
  IFNCONST F_FAIR
 F_FAIR=0
  ENDIF
@@ -151,7 +154,7 @@ KeyColor=$1e
 KeyColor=$1a
  ENDIF
 
-NPCCount=5
+NPCCount=5-F_FOUR
 NX=$91
 NY=$96
 NDir=$9b

@@ -1,4 +1,4 @@
-import sys,json,random,hashlib
+import sys,json,random,hashlib,os
 from pathlib import Path
 from time import monotonic
 from collections import Counter
@@ -20,5 +20,7 @@ with Session([str(BIN),'HEADLESS',str(rom)],'health-recovered-stress',session_li
   total=int(s.command('TV FRAME').decode().strip().split('total: ')[1]);hist[total]+=1
   lives,room,done=peek(s,[0xac,0xba,0xb3])
   if lives and not done:active+=1
+  if os.environ.get('LMO_FOUR')=='1':
+   carrier,quota,life5=peek(s,[0xae,0xa6,0xa4]);assert carrier<4 and quota<=4 and life5==0,(i,carrier,quota,life5)
   if total!=262:bad.append([i+1,total]);break
  record('stress_summary',completed=i+1,intended=10000,hist=dict(hist),bad=bad,active=active,resets=resets)
