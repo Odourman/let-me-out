@@ -1,0 +1,53 @@
+name: Independent HEALTH D2 Stella cross-check
+on:
+  push:
+    branches: [audit/health-d2-budget-20261203]
+    paths: ['.github/workflows/health-d2-stella.yml']
+permissions:
+  contents: read
+jobs:
+  stella:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y dasm stella xvfb xauth xdotool x11-utils libgl1-mesa-dri ffmpeg
+      - name: Native exact D and stock Stella
+        run: |
+          set -euxo pipefail
+          cd rom/fullgame
+          r="$RUNNER_TEMP/stella"
+          mkdir -p "$r/profile" "$r/shots"
+          python3 build_finish.py --polish --new-gait --aggression 5 --fast-box --animation-polish --curve-audio --music-v4 --fair-key --dual-priority --fast-touch --event-priority --dasm /usr/bin/dasm --out "$r/build" >"$r/build.log" 2>&1
+          echo "55ca3e615b7f21237c038da0dda990fe4b371c091e516d05bea957adb57c67e7  $r/build/let-me-out.bin" | sha256sum -c
+          dpkg-query -W stella | tee "$r/version.txt"
+          export SDL_AUDIODRIVER=dummy LIBGL_ALWAYS_SOFTWARE=1 SDL_RENDER_DRIVER=software
+          xvfb-run -a -e "$r/xvfb.log" -s '-screen 0 1600x1200x24 -nolisten tcp' bash -c '
+            set -euxo pipefail
+            r="$1"; export HOME="$r/profile" XDG_CONFIG_HOME="$r/profile" SDL_VIDEODRIVER=x11
+            xdpyinfo >"$r/display.txt"
+            stella -video software -audio.enabled 0 -format NTSC -type F6 -ss1x 1 -sssingle 0 -snapname rom -snapsavedir "$r/shots" "$r/build/let-me-out.bin" >"$r/stella.stdout" 2>"$r/stella.stderr" &
+            p=$!; trap "kill $p 2>/dev/null || true" EXIT
+            window=""
+            for i in $(seq 1 60); do
+              kill -0 "$p" || break
+              window="$(xdotool search --onlyvisible --name . 2>/dev/null | tail -1 || true)"
+              test -z "$window" || break
+              sleep .25
+            done
+            xwininfo -root -tree >"$r/windows.txt"
+            test -n "$window"
+            xdotool windowfocus --sync "$window"; xdotool key F12
+            xdotool keydown space; sleep .3; xdotool keyup space; sleep .5; xdotool key F12
+            for key in Right Up Left Down; do
+              xdotool keydown "$key"; sleep .3; xdotool keyup "$key"; xdotool key F12; sleep .2
+            done
+            xdotool keydown space; sleep .2; xdotool keyup space; sleep .5; xdotool key F12
+          ' _ "$r" | tee "$r/visual.log"
+          find "$r/shots" -name '*.png' -print
+          test "$(find "$r/shots" -name '*.png' | wc -l)" -ge 5
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: health-d2-stock-stella
+          path: ${{ runner.temp }}/stella/
