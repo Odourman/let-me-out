@@ -22,3 +22,5 @@ python3 health-d2/tools/table_feasibility.py
 The fixture's box legality is proven; natural reachability is not. The table generator is an offline advisory model and writes JSON only. No candidate renderer binary is built or patched.
 
 G5_FORMAL_OPEN; INDEPENDENT_VERIFICATION=NOT_RUN.
+
+[Report copy on official Drive](https://drive.google.com/file/d/1J11sOcrLBDv_Tz9v-Pw3LopaN5MzL80N/view). Report and ZIP were downloaded again: report byte-identical, ZIP SHA/size/292 entries/CRC match. See reports/DELIVERY_READBACK.json.
