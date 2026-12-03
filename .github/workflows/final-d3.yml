@@ -1,0 +1,502 @@
+name: Final D3 native closure
+on:
+  push:
+    branches: [rom-dev/final-d3-vblank-repair]
+permissions:
+  contents: read
+env:
+  FLAGS: "--polish --new-gait --aggression 5 --fast-box --animation-polish --curve-audio --music-v4 --fair-key --dual-priority --fast-touch --event-priority"
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y dasm
+          python3 -m pip install --break-system-packages --target /tmp/health-py65 py65==1.2.0
+      - name: Native builds and CPU equivalence
+        run: |
+          set -euxo pipefail
+          r="$RUNNER_TEMP/d3";mkdir -p "$r"
+          git fetch origin 70d8963ae23408b8c0a8fc81fda43ab61f8a71dd
+          git archive 70d8963ae23408b8c0a8fc81fda43ab61f8a71dd health-d2/tools health-d2/evidence/fixture-legality.json | tar -x
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path('health-d2/evidence/fixture-legality.json')
+          (p.parent/'budget-fixtures.jsonl').write_text(json.dumps(dict(event='budget_fixture',expired=True,initial=json.loads(p.read_text())['initial_ram_80_bf']))+'\n')
+          PY
+          git worktree add --detach "$RUNNER_TEMP/d2-source" c0dd2241a5589a8d79cd016963fa309b7666c96f
+          for n in 1 2;do
+           (cd "$RUNNER_TEMP/d2-source/rom/fullgame";python3 build_finish.py $FLAGS --dasm /usr/bin/dasm --out "$r/d2-$n") >"$r/d2-$n.log" 2>&1 || { tail -100 "$r/d2-$n.log";exit 1; }
+           echo "55ca3e615b7f21237c038da0dda990fe4b371c091e516d05bea957adb57c67e7  $r/d2-$n/let-me-out.bin" | sha256sum -c
+          done
+          cmp "$r/d2-1/let-me-out.bin" "$r/d2-2/let-me-out.bin"
+          for n in 1 2;do
+           (cd rom/fullgame;python3 build_finish.py $FLAGS --d3-planner --dasm /usr/bin/dasm --out "$r/d3-$n") >"$r/d3-$n.log" 2>&1 || { tail -100 "$r/d3-$n.log";exit 1; }
+          done
+          cmp "$r/d3-1/let-me-out.bin" "$r/d3-2/let-me-out.bin"
+          sha256sum "$r/d3-1/let-me-out.bin" | tee "$r/D3-SHA256.txt"
+          test "$(stat -c %s "$r/d3-1/let-me-out.bin")" -eq 16384
+          python3 tests/final-d3/planner_equivalence.py "$r/d2-1" "$r/d3-1" | tee "$r/planner-equivalence.json"
+          (cd rom/fullgame;python3 rom_inventory.py "$r/d3-1") >"$r/rom-inventory.json"
+          git rev-parse HEAD >"$r/SOURCE_COMMIT"
+          dpkg-query -W dasm >"$r/dasm-version.txt"
+          git archive --format=zip --output="$r/D3-source.zip" HEAD rom/fullgame design tests/final-d3 .github/workflows/final-d3.yml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: D3-native-builds
+          path: ${{ runner.temp }}/d3/
+          retention-days: 30
+  witness:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: D3-native-builds
+          path: ${{ runner.temp }}/d3
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y dasm python3-pil python3-numpy libsdl2-2.0-0 libgl1
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+      - run: |
+          git fetch origin 70d8963ae23408b8c0a8fc81fda43ab61f8a71dd
+          git archive 70d8963ae23408b8c0a8fc81fda43ab61f8a71dd health-d2/tools health-d2/evidence/fixture-legality.json | tar -x
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path('health-d2/evidence/fixture-legality.json')
+          (p.parent/'budget-fixtures.jsonl').write_text(json.dumps(dict(event='budget_fixture',expired=True,initial=json.loads(p.read_text())['initial_ram_80_bf']))+'\n')
+          PY
+      - name: Exact negative and positive witness and variants
+        run: |
+          set -euxo pipefail
+          r="$RUNNER_TEMP/d3";e="$RUNNER_TEMP/fixture";mkdir -p "$e"
+          for label in d2 d3;do
+           python3 health-d2/tools/fixture_no_phase_breaks.py "$r/$label-1/let-me-out.bin" "$e/$label-no-phase" >"$e/$label-no-phase.jsonl" 2>&1
+           python3 health-d2/tools/fixture_variants.py "$r/$label-1/let-me-out.bin" "$e/$label-exact" >"$e/$label-exact.jsonl" 2>&1
+          done
+          for spec in 'tier0|{"0xa9":0}' 'calm|{"0x88":0}' 'shot-up|{"0x86":110}' 'shot-right|{"0x85":80}' 'no-shot|{"0x84":0}' 'no-key|{"0xaf":0}' 'no-key-shot|{"0xaf":0,"0x84":0}' 'calm-no-shot|{"0x88":0,"0xa9":0,"0x84":0}';do
+           n="${spec%%|*}";patch="${spec#*|}"
+           FIXTURE_PATCH="$patch" python3 health-d2/tools/fixture_variants.py "$r/d3-1/let-me-out.bin" "$e/$n" >"$e/$n.jsonl" 2>&1
+          done
+          python3 - "$e" <<'PY'
+          import json,sys,re
+          from pathlib import Path
+          p=Path(sys.argv[1])
+          def rows(n):return [json.loads(l) for l in (p/n).read_text().splitlines() if l.startswith('{')]
+          def totals(n):return [int(re.search('total: (\\d+)',r['total'])[1]) for r in rows(n) if r.get('event')=='uninterrupted_frame']
+          assert totals('d2-no-phase.jsonl')[-1]==289,totals('d2-no-phase.jsonl')
+          assert totals('d3-no-phase.jsonl')==[262,262],totals('d3-no-phase.jsonl')
+          for f in p.glob('*.jsonl'):
+           for x in rows(f.name):
+            if x.get('event') in ('isolated_point','isolated_frame','uninterrupted_frame'):print(f.name,x.get('phase'),x.get('timer'),x.get('total'),x.get('tv'))
+           if f.name.startswith('d2') or 'no-phase' in f.name:continue
+           a=rows(f.name);q=[x for x in a if x.get('event')=='isolated_frame'];assert q and all('total: 262' in x['total'] for x in q),f
+           q=[x for x in a if x.get('event')=='isolated_point' and x['phase'] in ('WaitBlank','Overscan')];assert len(q)==2 and all('TIMINT=false' in x['timer'] for x in q),f
+          print('EXACT_WITNESS_D2_289_D3_262_AND_VARIANTS_PASS')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: D3-witness
+          path: ${{ runner.temp }}/fixture/
+          retention-days: 30
+  dense:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: D3-native-builds
+          path: ${{ runner.temp }}/d3
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y dasm python3-pil python3-numpy libsdl2-2.0-0 libgl1
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+      - run: |
+          git fetch origin 70d8963ae23408b8c0a8fc81fda43ab61f8a71dd
+          git archive 70d8963ae23408b8c0a8fc81fda43ab61f8a71dd health-d2/tools health-d2/evidence/fixture-legality.json | tar -x
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path('health-d2/evidence/fixture-legality.json')
+          (p.parent/'budget-fixtures.jsonl').write_text(json.dumps(dict(event='budget_fixture',expired=True,initial=json.loads(p.read_text())['initial_ram_80_bf']))+'\n')
+          PY
+      - name: All 384 original dense budget cases
+        run: |
+          set -euxo pipefail
+          e="$RUNNER_TEMP/dense";mkdir -p "$e"
+          python3 health-d2/tools/budget_fixtures.py "$RUNNER_TEMP/d3/d3-1/let-me-out.bin" >"$e/matrix.jsonl" 2>&1 || { tail -30 "$e/matrix.jsonl";exit 1; }
+          grep '"event": "fixture_summary"' "$e/matrix.jsonl"
+          python3 - "$e/matrix.jsonl" <<'PY'
+          import json,sys
+          r=next(json.loads(l) for l in open(sys.argv[1]) if l.startswith('{') and json.loads(l).get('event')=='fixture_summary')
+          assert r['cases']==384 and r['points']==768 and r['expired']==0,r
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: D3-dense-matrix
+          path: ${{ runner.temp }}/dense/
+          retention-days: 30
+  stress:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [403,404,17,29,101,313,701,911,1223,2026,777,39,808,1357,4096]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: D3-native-builds
+          path: ${{ runner.temp }}/d3
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y dasm python3-pil python3-numpy libsdl2-2.0-0 libgl1
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+      - name: Stock emulator actual stress
+        run: |
+          set -euxo pipefail
+          r="$RUNNER_TEMP/stress";mkdir -p "$r"
+          cd rom/fullgame
+          python3 stress_finish.py "$RUNNER_TEMP/d3/d3-1/let-me-out.bin" ${{ matrix.seed }} >"$r/stress.jsonl" 2>&1 || { tail -30 "$r/stress.jsonl";exit 1; }
+          grep '"event": "stress_summary"' "$r/stress.jsonl"
+          python3 - "$r/stress.jsonl" <<'PY'
+          import json,sys
+          d=next(json.loads(l) for l in open(sys.argv[1]) if l.startswith('{') and json.loads(l).get('event')=='stress_summary')
+          assert d['completed']==10000 and d['hist']=={'262':9977} and not d['bad'],d
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: D3-stress-${{ matrix.seed }}
+          path: ${{ runner.temp }}/stress/
+          retention-days: 30
+  budget:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [777,911]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: D3-native-builds
+          path: ${{ runner.temp }}/d3
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y dasm python3-pil python3-numpy libsdl2-2.0-0 libgl1
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+      - run: |
+          git fetch origin 70d8963ae23408b8c0a8fc81fda43ab61f8a71dd
+          git archive 70d8963ae23408b8c0a8fc81fda43ab61f8a71dd health-d2/tools health-d2/evidence/fixture-legality.json | tar -x
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path('health-d2/evidence/fixture-legality.json')
+          (p.parent/'budget-fixtures.jsonl').write_text(json.dumps(dict(event='budget_fixture',expired=True,initial=json.loads(p.read_text())['initial_ram_80_bf']))+'\n')
+          PY
+      - run: |
+          set -euxo pipefail
+          r="$RUNNER_TEMP/budget";mkdir -p "$r"
+          python3 health-d2/tools/budget_probe.py "$RUNNER_TEMP/d3/d3-1/let-me-out.bin" ${{ matrix.seed }} 10000 >"$r/budget.jsonl" 2>&1 || { tail -25 "$r/budget.jsonl";exit 1; }
+          grep '"event": "budget_summary"' "$r/budget.jsonl"
+          python3 - "$r/budget.jsonl" <<'PY'
+          import json,sys
+          r=next(json.loads(l) for l in open(sys.argv[1]) if l.startswith('{') and json.loads(l).get('event')=='budget_summary')
+          assert r['completed']==10000 and not r['bad'] and not r['expired'],r
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: D3-budget-${{ matrix.seed }}
+          path: ${{ runner.temp }}/budget/
+          retention-days: 30
+  directed:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: D3-native-builds
+          path: ${{ runner.temp }}/d3
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y dasm python3-pil python3-numpy libsdl2-2.0-0 libgl1
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+      - run: |
+          git fetch origin 70d8963ae23408b8c0a8fc81fda43ab61f8a71dd
+          git archive 70d8963ae23408b8c0a8fc81fda43ab61f8a71dd health-d2/tools health-d2/evidence/fixture-legality.json | tar -x
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path('health-d2/evidence/fixture-legality.json')
+          (p.parent/'budget-fixtures.jsonl').write_text(json.dumps(dict(event='budget_fixture',expired=True,initial=json.loads(p.read_text())['initial_ram_80_bf']))+'\n')
+          PY
+          python3 -m pip install --break-system-packages --target /tmp/health-py65 py65==1.2.0
+      - run: |
+          set -euxo pipefail
+          r="$RUNNER_TEMP/directed";mkdir -p "$r"
+          b="$RUNNER_TEMP/d3/d3-1";rom="$b/let-me-out.bin"
+          export HEALTH_EXPECT_HASH="$(sha256sum "$rom" | cut -d' ' -f1)"
+          python3 health-d2/tools/cardinal_cpu.py "$rom" D3 >"$r/cardinal.jsonl"
+          python3 health-d2/tools/cpu_domains.py "$rom" >"$r/domains.jsonl"
+          python3 health-d2/tools/native_events.py "$rom" "$r/events" >"$r/events.jsonl" 2>&1
+          python3 health-d2/tools/axes.py "$rom" >"$r/axes.jsonl" 2>&1
+          python3 health-d2/tools/bottom_probe.py "$b" "$r/bottom" >"$r/bottom.jsonl" 2>&1
+          python3 health-d2/tools/raster_lab.py "$b" "$r/same-y" --suite edge >"$r/same-y.jsonl" 2>&1
+          python3 - "$r" <<'PY'
+          import sys,json
+          from pathlib import Path
+          r=Path(sys.argv[1])
+          d=next(json.loads(l) for l in (r/'bottom.jsonl').open() if l.startswith('{') and json.loads(l).get('event')=='bottom_summary')
+          assert d['cases']==448 and d['extra']==d['missing']==0,d
+          d=json.loads((r/'same-y/summary.json').read_text())
+          assert d['summary']['frames']==840 and d['summary']['regular262']==840,d
+          assert d['raw_frame_stream_sha256']=='189b7afcbf1f166a1f1ac19bb17ff2b8777f4f2d043e01e84b60de6f1b1639f7',d
+          assert d['public_state_stream_sha256']=='22735c79c89ab3b2c02806753a01bc2326e57d6e75a3cd7bfc39459ce35b7290',d
+          print('SAME_Y_RASTER_AND_PUBLIC_STATE_EXACT_D2_PASS')
+          PY
+          cat "$r/cardinal.jsonl" "$r/domains.jsonl"
+          grep -hE '"event": "(health_summary|partial_axis_summary|bottom_summary|lab_summary)"' "$r/"*.jsonl
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: D3-directed
+          path: ${{ runner.temp }}/directed/
+          retention-days: 30
+  natural:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        wait: [24,53,89,127,173,211]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: D3-native-builds
+          path: ${{ runner.temp }}/d3
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y dasm python3-pil python3-numpy libsdl2-2.0-0 libgl1
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+      - run: |
+          set -euxo pipefail
+          r="$RUNNER_TEMP/natural";mkdir -p "$r"
+          cd rom/fullgame
+          python3 play_keyblind.py "$RUNNER_TEMP/d3/d3-1/let-me-out.bin" "$r/game" --limit 11000 --exits 12 --menu-wait ${{ matrix.wait }} >"$r/game.log" 2>&1 || { tail -30 "$r/game.log";exit 1; }
+          grep '"event": "finish"' "$r/game.log"
+          python3 audit_keyblind_policy.py "$r/game.log" >"$r/policy.log" 2>&1
+          grep '"event": "policy_audit"' "$r/policy.log"
+          python3 - "$r/game.log" <<'PY'
+          import sys,json
+          d=[json.loads(l) for l in open(sys.argv[1]) if l.startswith('{')]
+          obs=[x for x in d if x.get('event')=='observation']
+          assert obs[0]['scanlines']==40 and all(x['scanlines']==262 for x in obs[1:])
+          print('NATURAL_RASTER_PASS',len(obs)-1)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: D3-natural-${{ matrix.wait }}
+          path: ${{ runner.temp }}/natural/
+          retention-days: 30
+  media:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: D3-native-builds
+          path: ${{ runner.temp }}/d3
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y dasm python3-pil python3-numpy libsdl2-2.0-0 libgl1
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.0'
+          cache: false
+      - run: |
+          sudo apt-get install -y ffmpeg
+          git clone --depth 1 --branch v0.57.2 https://github.com/JetSetIlly/Gopher2600.git "$RUNNER_TEMP/gopher"
+          cd "$RUNNER_TEMP/gopher"
+          mkdir -p cmd/lmoheadless
+          cp "$GITHUB_WORKSPACE/rom/fullgame/lmoheadless.go.txt" cmd/lmoheadless/main.go
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('hardware/television/television.go');s=p.read_text()
+          a='// process all pixel renderers\n'
+          assert s.count(a)==1
+          p.write_text(s.replace(a,'tv.flushAudioSignal()\n\t'+a))
+          PY
+          git diff >"$RUNNER_TEMP/gopher-capture.patch"
+          go build -o "$RUNNER_TEMP/lmoheadless" ./cmd/lmoheadless
+      - run: |
+          set -euxo pipefail
+          cd rom/fullgame
+          r="$RUNNER_TEMP/media";mkdir -p "$r"
+          cp "$RUNNER_TEMP/gopher-capture.patch" "$r/"
+          git -C "$RUNNER_TEMP/gopher" rev-parse HEAD >"$r/gopher-source-commit.txt"
+          rom="$RUNNER_TEMP/d3/d3-1/let-me-out.bin"
+          export LMO_ANIMATION_POLISH=1 LMO_CURVE_AUDIO=1
+          python3 play_keyblind.py "$rom" "$r/natural" --limit 11000 --exits 12 --menu-wait 127 >"$r/natural.log" 2>&1
+          grep '"event": "finish"' "$r/natural.log"
+          cp "$RUNNER_TEMP/lmoheadless" /workspace/.g5ar-env01/bin/gopher2600
+          LMO_PCM_PREFIX="$r/tia" python3 audit_keyblind_replay.py "$rom" "$r/natural.log" "$r/video" --new-gait >"$r/video.log" 2>&1
+          grep '"event": "video_summary"' "$r/video.log"
+          python3 mux_native_pcm.py "$r"
+          LMO_PCM_PREFIX="$r/d2-tia" python3 audit_keyblind_replay.py "$RUNNER_TEMP/d3/d2-1/let-me-out.bin" "$r/natural.log" "$r/d2-video" --no-video --new-gait >"$r/d2-video.log" 2>&1
+          python3 - "$r" <<'PY'
+          import csv,json,sys
+          from pathlib import Path
+          p=Path(sys.argv[1])
+          def frames(n):return list(csv.DictReader((p/(n+'.frames.csv')).open()))
+          a,b=frames('d2-tia'),frames('tia')
+          assert a==b,('register or frame sequence differs',len(a),len(b))
+          def stats(n):return next(json.loads(l) for l in (p/n).open() if l.startswith('{') and json.loads(l).get('event')=='video_summary')
+          a,b=stats('d2-video.log'),stats('video.log')
+          for k in ('frames','active','scanlines','absent_max','npc','movement','replay_end'):assert a[k]==b[k],(k,a[k],b[k])
+          print('MATCHED_CONTROLLER_REGISTER_AND_RENDER_SUMMARIES_PASS')
+          PY
+          ffprobe -v error -show_streams -show_format -of json "$r/gameplay-native-tia.mp4" >"$r/ffprobe.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: D3-native-media
+          path: ${{ runner.temp }}/media/
+          retention-days: 30
+  stella:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: D3-native-builds
+          path: ${{ runner.temp }}/d3
+      - run: sudo apt-get update && sudo apt-get install -y stella xvfb xauth xdotool x11-utils libgl1-mesa-dri ffmpeg
+      - run: |
+          set -euxo pipefail
+          r="$RUNNER_TEMP/stella";mkdir -p "$r/profile" "$r/shots"
+          cp "$RUNNER_TEMP/d3/d3-1/let-me-out.bin" "$r/"
+          dpkg-query -W stella | tee "$r/version.txt"
+          export SDL_AUDIODRIVER=dummy LIBGL_ALWAYS_SOFTWARE=1 SDL_RENDER_DRIVER=software
+          xvfb-run -a -e "$r/xvfb.log" -s '-screen 0 1600x1200x24 -nolisten tcp' bash -c '
+            set -euxo pipefail
+            r="$1";export HOME="$r/profile" XDG_CONFIG_HOME="$r/profile" SDL_VIDEODRIVER=x11
+            stella -video software -audio.enabled 0 -format NTSC -type F6 -ss1x 1 -sssingle 0 -snapname rom -snapsavedir "$r/shots" "$r/let-me-out.bin" >"$r/stella.stdout" 2>"$r/stella.stderr" &
+            p=$!;trap "kill $p 2>/dev/null || true" EXIT
+            window=""
+            for i in $(seq 1 60);do
+              kill -0 "$p" || break
+              window="$(xdotool search --onlyvisible --name . 2>/dev/null | tail -1 || true)"
+              test -z "$window" || break
+              sleep .25
+            done
+            test -n "$window"
+            xdotool windowfocus --sync "$window";xdotool key F12
+            xdotool keydown space;sleep .3;xdotool keyup space;sleep .5;xdotool key F12
+            for key in Right Up Left Down;do xdotool keydown "$key";sleep .3;xdotool keyup "$key";xdotool key F12;sleep .2;done
+            xdotool keydown space;sleep .2;xdotool keyup space;sleep .5;xdotool key F12
+          ' _ "$r" | tee "$r/visual.log"
+          test "$(find "$r/shots" -name '*.png' | wc -l)" -ge 5
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: D3-stock-Stella
+          path: ${{ runner.temp }}/stella/
+          retention-days: 30
+  archive:
+    needs: [build,witness]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: D3-native-builds
+          path: ${{ runner.temp }}/d3
+      - run: |
+          set -euxo pipefail
+          r="$RUNNER_TEMP/d3"
+          dest=rom/fullgame/results/final-d3-vblank-repair
+          mkdir -p "$dest"
+          cp "$r/d3-1/let-me-out.bin" "$dest/let-me-out.bin"
+          cp "$r/planner-equivalence.json" "$r/rom-inventory.json" "$dest/"
+          cp "$r/SOURCE_COMMIT" "$dest/"
+          (cd "$dest";sha256sum let-me-out.bin >SHA256SUMS)
+          printf '%s\n' 'DEVELOPER_TEST_CANDIDATE; exact witness repaired; full campaign and independent acceptance pending' >"$dest/STATUS.txt"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f "$dest"
+          git commit -m "Archive native D3 candidate after exact witness; no promotion"
+          git push origin HEAD:refs/heads/rom-dev/final-d3-vblank-repair
