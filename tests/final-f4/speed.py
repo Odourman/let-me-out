@@ -35,4 +35,4 @@ with Session([str(BIN),'HEADLESS',str(a.rom.resolve())],'speed-directed',session
      dx,dy=new[0][i]-old[0][i],new[1][i]-old[1][i];dd=abs(dx)+abs(dy);dist[i]+=dd;steps[i]+=bool(dd);maxstep[i]=max(maxstep[i],dd);gait_errors+=int(bool(dd)!=bool((new[2][i]^old[2][i])&16));assert new[3][i]==255 and not done,(level,phase,new,done)
      assert not (dx and dy) and all(walkable(rows,(old[0][i]+(1 if dx>0 else -1 if dx<0 else 0)*k,old[1][i]+(1 if dy>0 else -1 if dy<0 else 0)*k)) for k in range(1,dd+1))
     old=new
-   record('speed_fixture',level=level,phase=phase,frames=30,distance=dist,updates=steps,maxstep=maxstep,px_sec=[round(d*49.94/30,2) for d in dist],gait_errors=gait_errors,bad=bad,hunt_seen=sorted(set(hunt_seen)),first_fire=hits)
+   record('speed_fixture',level=level,phase=phase,frames=30,distance=dist,updates=steps,maxstep=maxstep,px_sec=[round(d*59.94/30,2) for d in dist],gait_errors=gait_errors,bad=bad,hunt_seen=sorted(set(hunt_seen)),first_fire=hits)
