@@ -5,9 +5,7 @@ PlanRefine:
  lda Priority
  cmp #5
  bne PlanRefineDone
- ldx FrameClock
- lda PriorityTable,x
- and #7
+ lda PlanMin
  sta Priority
  jmp ReservePriority
 PlanRefineDone:

@@ -12,6 +12,7 @@ MenuDigit4=$8d
 MenuIndex=$8e
 MenuStop=$8f
 MenuHeight=$a5
+ include "health_priority_bridge.inc"
  ORG $f700
 PolishMenu:
  lda #0

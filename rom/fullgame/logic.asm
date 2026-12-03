@@ -209,6 +209,7 @@ LogicUpdate = $f07c
  include "arcade_hud_rows012.inc"
  include "arcade_hud_lives.inc"
  include "arcade_hud_rows34.inc"
+ include "health_priority.inc"
  ELSE
  include "unified_schedule.inc"
  ENDIF

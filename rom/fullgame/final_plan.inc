@@ -23,12 +23,16 @@ PlanMeasureNext:
  ; Initialize it before sorting; a real second object may overwrite it.
  sta QueueY+1
  ENDIF
- ldx FrameClock
- lda PriorityTable,x
- IF POLISH
- and #7
+HealthPriorityStart:
+ IF HealthPriorityStart != $f6aa
+ ERR
  ENDIF
- sta Priority
+ sta $fff7
+ jmp HealthPriorityDone
+ nop
+ nop
+ nop
+HealthPriorityDone:
  lda KeyState
  cmp #1
  bne ReservePriority
