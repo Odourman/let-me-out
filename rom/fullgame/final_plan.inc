@@ -59,7 +59,7 @@ ReservePriority:
 ReserveKeyEnd:
  lda KeyY
  clc
- adc #7
+ adc #6
 ReserveEndReady:
  sta ReserveEnd
  ldx #5
@@ -78,7 +78,7 @@ ReserveLoop:
 OtherKeyEnd:
  lda KeyY
  clc
- adc #7
+ adc #6
 OtherEndReady:
  cmp ReserveStart
  bcc ReserveNext
