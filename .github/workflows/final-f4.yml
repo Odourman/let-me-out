@@ -1,7 +1,7 @@
-name: Final F4 four-android native builds
+name: F4 dynamic tail P0 experiment
 on:
   push:
-    branches: [rom-dev/final-f4-four-android]
+    branches: [rom-dev/final-f4-tail-assist]
     paths: ['rom/fullgame/**', '.github/workflows/final-f4.yml', 'tests/final-f4/**']
 permissions:
   contents: read
@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [f3, f4, f4-no-ai]
+        variant: [f4-tail]
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y dasm
@@ -22,9 +22,7 @@ jobs:
           set -euxo pipefail
           r="$RUNNER_TEMP/f";mkdir -p "$r"
           case "${{ matrix.variant }}" in
-            f3) ext="--f-ai";;
-            f4) ext="--f-ai --f-four";;
-            f4-no-ai) ext="--f-four";;
+            f4-tail) ext="--f-ai --f-four --f-tail";;
           esac
           for n in 1 2;do
             # Generator rewrites collision.inc. Restore source between builds.
@@ -49,7 +47,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [f3, f4, f4-no-ai]
+        variant: [f4-tail]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
