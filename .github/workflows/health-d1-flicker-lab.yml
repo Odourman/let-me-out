@@ -1,0 +1,103 @@
+name: HEALTH D1 frozen baseline and blank-row experiments
+on:
+  push:
+    branches: [audit/health-d1-flicker-20261203]
+    paths: [.github/workflows/health-d1-flicker-lab.yml]
+permissions:
+  contents: read
+jobs:
+  stress:
+    strategy:
+      fail-fast: false
+      matrix:
+        candidate: [D1, E1]
+        seed: [911,313,101,1223,2,17,53,403,777,2026]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.candidate == 'D1' && 'b7bca289f3d2d53760a02693fd1d479eb24c4d0d' || 'ab0ed3f90b69166c48527ca118f641a377a7b6f8' }}
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y dasm python3-pil libsdl2-2.0-0 libgl1
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+      - name: Hash-bound native 10000-step campaign
+        env:
+          CANDIDATE: ${{ matrix.candidate }}
+          SEED: ${{ matrix.seed }}
+        run: |
+          set -euxo pipefail
+          r="$RUNNER_TEMP/health-d1"
+          mkdir -p "$r"
+          cd rom/fullgame
+          python3 build_finish.py --polish --new-gait --aggression 5 --fast-box --animation-polish --curve-audio --music-v4 --fair-key --dual-priority --fast-touch --event-priority --dasm /usr/bin/dasm --out "$r/build" >"$r/build.log" 2>&1
+          expected=7c247e277a02b8c14679bda7440b02e7aa76eb67848cfb02499ab9d48a98c054
+          if test "$CANDIDATE" = E1; then expected=3c63c165460b306cf9b228b0d2637583c64b564d009f4c2c5aa2bc50e7aad375; fi
+          echo "$expected  $r/build/let-me-out.bin" | sha256sum -c
+          python3 stress_finish.py "$r/build/let-me-out.bin" "$SEED" >"$r/stress.jsonl" 2>&1
+          python3 - "$r/stress.jsonl" "$r/summary.json" <<'PY'
+          import json,sys
+          rows=[json.loads(l) for l in open(sys.argv[1]) if l.startswith('{')]
+          d=next(x for x in rows if x.get('event')=='stress_summary')
+          json.dump(d,open(sys.argv[2],'w'),indent=2)
+          print(json.dumps(d))
+          assert d['completed']==10000 and d['hist']=={'262':9977} and d['bad']==[],d
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: HEALTH-D1-LAB-${{ matrix.candidate }}-${{ matrix.seed }}
+          path: ${{ runner.temp }}/health-d1/
+  stella:
+    strategy:
+      fail-fast: false
+      matrix:
+        candidate: [D1, E1]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.candidate == 'D1' && 'b7bca289f3d2d53760a02693fd1d479eb24c4d0d' || 'ab0ed3f90b69166c48527ca118f641a377a7b6f8' }}
+      - run: sudo apt-get update && sudo apt-get install -y dasm stella xvfb xauth xdotool x11-utils python3-pil libgl1-mesa-dri
+      - name: Stock Stella limited visual crosscheck
+        env:
+          SDL_AUDIODRIVER: dummy
+          SDL_RENDER_DRIVER: software
+          LIBGL_ALWAYS_SOFTWARE: 1
+        run: |
+          set -euxo pipefail
+          r="$RUNNER_TEMP/stella"
+          mkdir -p "$r/profile" "$r/shots"
+          python3 rom/fullgame/build_finish.py --polish --new-gait --aggression 5 --fast-box --animation-polish --curve-audio --music-v4 --fair-key --dual-priority --fast-touch --event-priority --dasm /usr/bin/dasm --out "$r/build" >"$r/build.log" 2>&1
+          dpkg-query -W stella >"$r/version.txt"
+          xvfb-run -a -s '-screen 0 1600x1200x24 -nolisten tcp' bash -c '
+            set -euxo pipefail
+            r="$1"; export HOME="$r/profile" XDG_CONFIG_HOME="$r/profile" SDL_VIDEODRIVER=x11
+            stella -video software -audio.enabled 0 -format NTSC -type F6 -ss1x 1 -sssingle 0 -snapname rom -snapsavedir "$r/shots" "$r/build/let-me-out.bin" >"$r/stdout" 2>"$r/stderr" &
+            p=$!; trap "kill $p 2>/dev/null || true" EXIT
+            window=""
+            for i in $(seq 1 60); do
+              window="$(xdotool search --onlyvisible --name . 2>/dev/null | tail -1 || true)"
+              test -z "$window" || break
+              sleep .25
+            done
+            test -n "$window"
+            xdotool windowfocus --sync "$window"; xdotool key F12
+            xdotool keydown space; sleep .3; xdotool keyup space; sleep .5; xdotool key F12
+            for key in Right Up Left Down; do
+              xdotool keydown "$key"; sleep .3; xdotool keyup "$key"; xdotool key F12; sleep .2
+            done
+            xdotool keydown space; sleep .2; xdotool keyup space; sleep .5; xdotool key F12
+          ' _ "$r"
+          test "$(find "$r/shots" -name '*.png' | wc -l)" -ge 5
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: HEALTH-D1-LAB-STELLA-${{ matrix.candidate }}
+          path: ${{ runner.temp }}/stella/
