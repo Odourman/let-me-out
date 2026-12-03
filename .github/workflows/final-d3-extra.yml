@@ -1,0 +1,76 @@
+name: D3 frozen supplemental regression
+on:
+  push:
+    branches: [rom-dev/final-d3-extra-regressions]
+    paths: ['.github/workflows/final-d3-extra.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  extra:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [walls-keys, doors-lifecycle, boot-player-audio]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47086267276
+          name: D3-native-builds
+          path: /tmp/d3
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y dasm python3-pil xvfb
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown -R "$USER" /workspace/.g5ar-env01
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+      - run: |
+          git fetch origin 70d8963ae23408b8c0a8fc81fda43ab61f8a71dd
+          git archive FETCH_HEAD health-d2/tools | tar -x
+      - run: |
+          set -euxo pipefail
+          mkdir -p /tmp/d3extra
+          rom=/tmp/d3/d3-1/let-me-out.bin
+          echo '3b537293cebb76bd9e1b0eb5abe578a5455e20673a978852786e4425d7e1ef32  '"$rom" | sha256sum -c
+          export LMO_ANIMATION_POLISH=1 LMO_CURVE_AUDIO=1
+          export HEALTH_EXPECT_HASH=3b537293cebb76bd9e1b0eb5abe578a5455e20673a978852786e4425d7e1ef32
+          root="$PWD"
+          r=/tmp/d3extra
+          cd rom/fullgame
+          case "${{ matrix.group }}" in
+            walls-keys)
+              python3 probe_fast_box.py "$rom" >"$r/walls.jsonl"
+              python3 probe_final_fair_keys.py "$rom" "$r/keys" >"$r/keys.jsonl"
+              python3 - "$r" <<'PY'
+          import json,sys,pathlib
+          p=pathlib.Path(sys.argv[1])
+          def rows(f):return [json.loads(l) for l in (p/f).read_text().splitlines() if l.startswith('{')]
+          w=rows('walls.jsonl'); assert any(x.get('event')=='box_summary' and x['actual_cpu_cases']==856 for x in w) or any(x.get('event')=='box_summary' and x['actual_cpu_cases']==860 for x in w)
+          k=[x for x in rows('keys.jsonl') if x.get('event')=='key_all'];assert len(k)==120
+          assert all(x['key_expected']==x['key_visible'] and x['shot_expected']==x['shot_visible'] and not any(x[y] for y in ('player_missing','white_extra','yellow_extra','gold_extra','pf_missing','pf_extra')) and set(x['scanlines'])=={'262'} for x in k), [x for x in k if x['key_expected']!=x['key_visible'] or x['yellow_extra']]
+          print('WALL_CPU_AND_KEYS_120_PASS')
+          PY
+              ;;
+            doors-lifecycle)
+              python3 probe_polish_rules.py "$rom" "$r/doors" >"$r/doors.jsonl"
+              python3 probe_finish_lifecycle.py "$rom" "$r/lifecycle" >"$r/lifecycle.jsonl"
+              ;;
+            boot-player-audio)
+              python3 prove_boot.py "$rom" "$r/boot" >"$r/boot.jsonl"
+              python3 probe_player_natural_eight.py "$rom" "$r/player" >"$r/player.jsonl"
+              cd "$root"
+              python3 health-d2/tools/audio_events.py "$rom" "$r/audio" >"$r/audio.jsonl"
+              ;;
+          esac
+          grep -hE 'summary|geometry_equivalence|"event": "door"|"event": "boot"|"event": "best"|"event": "lifecycle"' "$r/"*.jsonl || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: D3-extra-${{ matrix.group }}
+          path: /tmp/d3extra
