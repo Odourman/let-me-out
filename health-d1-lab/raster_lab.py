@@ -21,6 +21,7 @@ from prove_progression import walkable
 p=argparse.ArgumentParser();p.add_argument('build',type=Path);p.add_argument('out',type=Path)
 p.add_argument('--replay',type=Path);p.add_argument('--video',action='store_true');p.add_argument('--phases',type=int,default=30)
 p.add_argument('--suite',choices=('broad','edge'),default='broad')
+p.add_argument('--emulator',type=Path)
 a=p.parse_args();a.build=a.build.resolve();a.out=a.out.resolve();a.out.mkdir(parents=True,exist_ok=False)
 rom=(a.build/'let-me-out.bin').read_bytes()
 sy={q[0]:int(q[1],16) for l in (a.build/'video.sym').read_text().splitlines() if len(q:=l.split())>=2 and re.fullmatch('[0-9a-f]{4}',q[1])}
@@ -120,7 +121,7 @@ def corpus():
     yield f'{room}-{kind}-{count}',room,player,chosen,tuple(rng.randrange(4) for _ in chosen),count<5
 
 record('identity',rom_sha256=hashlib.sha256(rom).hexdigest(),mode='controller-only replay' if a.replay else 'RAM-injected native fixtures',masks=masks)
-with Session([str(BIN),'HEADLESS',str(a.build/'let-me-out.bin')],'HEALTH-d1-raster-lab',session_limit=1800) as s:
+with Session([str(a.emulator or BIN),'HEADLESS',str(a.build/'let-me-out.bin')],'HEALTH-d1-raster-lab',session_limit=1800) as s:
  s.receive(monotonic()+30)
  if a.replay:
   # Read all RAM at a bank-validated video Frame entry, before the next raster.

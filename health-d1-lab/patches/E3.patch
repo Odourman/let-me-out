@@ -1,0 +1,145 @@
+diff --git a/rom/fullgame/final_plan.inc b/rom/fullgame/final_plan.inc
+index d97df54..635d988 100644
+--- a/rom/fullgame/final_plan.inc
++++ b/rom/fullgame/final_plan.inc
+@@ -23,12 +23,16 @@ PlanMeasureNext:
+  ; Initialize it before sorting; a real second object may overwrite it.
+  sta QueueY+1
+  ENDIF
+- ldx FrameClock
+- lda PriorityTable,x
+- IF POLISH
+- and #7
++HealthPriorityStart:
++ IF HealthPriorityStart != $f6aa
++ ERR
+  ENDIF
+- sta Priority
++ sta $fff7
++ jmp HealthPriorityDone
++ nop
++ nop
++ nop
++HealthPriorityDone:
+  lda KeyState
+  cmp #1
+  bne ReservePriority
+diff --git a/rom/fullgame/final_refine_priority.inc b/rom/fullgame/final_refine_priority.inc
+index 06ea833..8ef07fe 100644
+--- a/rom/fullgame/final_refine_priority.inc
++++ b/rom/fullgame/final_refine_priority.inc
+@@ -5,9 +5,7 @@ PlanRefine:
+  lda Priority
+  cmp #5
+  bne PlanRefineDone
+- ldx FrameClock
+- lda PriorityTable,x
+- and #7
++ lda PlanMin
+  sta Priority
+  jmp ReservePriority
+ PlanRefineDone:
+diff --git a/rom/fullgame/health_priority.inc b/rom/fullgame/health_priority.inc
+new file mode 100644
+index 0000000..966482a
+--- /dev/null
++++ b/rom/fullgame/health_priority.inc
+@@ -0,0 +1,62 @@
++; HEALTH test-only. Bank 1 hole, no new RAM, no stack frame.
++; Separate key's 3-frame lighting cadence from survivor rotation.
++; $ec/$ee are planner scratch, assigned before their first normal reads.
++ ORG $f4df
++HealthPriorityPick:
++ lda KeyState
++ cmp #1
++ bne HealthPriorityDefault
++ lda #0
++ sta $ec
++ ldx #4
++HealthCountLoop:
++ lda Life,x
++ bpl HealthCountNext
++ inc $ec
++HealthCountNext:
++ dex
++ bpl HealthCountLoop
++ lda $ec
++ beq HealthPriorityDefault
++ lda FrameClock
++ ldy #0
++ sec
++HealthDivideThree:
++ sbc #3
++ bcc HealthThirdReady
++ iny
++ bne HealthDivideThree
++HealthThirdReady:
++ tya
++ sec
++HealthModuloLive:
++ sbc $ec
++ bcs HealthModuloLive
++ adc $ec
++ tay
++ ldx #0
++HealthFindLive:
++ lda Life,x
++ bpl HealthFindNext
++ dey
++ bmi HealthPrioritySelected
++HealthFindNext:
++ inx
++ cpx #5
++ bcc HealthFindLive
++HealthPriorityDefault:
++ lda FrameClock
++ sec
++HealthModuloFive:
++ sbc #5
++ bcs HealthModuloFive
++ adc #5
++ tax
++HealthPrioritySelected:
++ stx $dc
++ stx $ee
++ ldx FrameClock
++ jmp $f6aa
++ IF * > $f607
++ ERR
++ ENDIF
+diff --git a/rom/fullgame/health_priority_bridge.inc b/rom/fullgame/health_priority_bridge.inc
+new file mode 100644
+index 0000000..07b0c9d
+--- /dev/null
++++ b/rom/fullgame/health_priority_bridge.inc
+@@ -0,0 +1,6 @@
++ ORG $f6aa
++ sta $fff8
++ jmp HealthPriorityPick
++ IF * > $f700
++ ERR
++ ENDIF
+diff --git a/rom/fullgame/logic.asm b/rom/fullgame/logic.asm
+index 7f2ad7f..eaebfc4 100644
+--- a/rom/fullgame/logic.asm
++++ b/rom/fullgame/logic.asm
+@@ -209,6 +209,7 @@ LogicUpdate = $f07c
+  include "arcade_hud_rows012.inc"
+  include "arcade_hud_lives.inc"
+  include "arcade_hud_rows34.inc"
++ include "health_priority.inc"
+  ELSE
+  include "unified_schedule.inc"
+  ENDIF
+diff --git a/rom/fullgame/polish_menu.inc b/rom/fullgame/polish_menu.inc
+index ddcc4c6..5d5b653 100644
+--- a/rom/fullgame/polish_menu.inc
++++ b/rom/fullgame/polish_menu.inc
+@@ -12,6 +12,7 @@ MenuDigit4=$8d
+ MenuIndex=$8e
+ MenuStop=$8f
+ MenuHeight=$a5
++ include "health_priority_bridge.inc"
+  ORG $f700
+ PolishMenu:
+  lda #0

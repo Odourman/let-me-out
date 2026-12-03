@@ -1,0 +1,62 @@
+{
+  "identities": {
+    "D1": {
+      "source": "b7bca289f3d2d53760a02693fd1d479eb24c4d0d",
+      "archive": "4f4b901dc3f631c3a9d60a5269cf6bf9cffb8444",
+      "build": "baseline1",
+      "sha256": "7c247e277a02b8c14679bda7440b02e7aa76eb67848cfb02499ab9d48a98c054",
+      "bytes": 16384,
+      "git_blob": "73ff197f365fe87d8431da032ed9327bba4cf8c8",
+      "mapper": "F6",
+      "format": "NTSC",
+      "role": "frozen independent baseline audit"
+    },
+    "E1": {
+      "source": "ab0ed3f90b69166c48527ca118f641a377a7b6f8",
+      "build": "E1-trim",
+      "sha256": "3c63c165460b306cf9b228b0d2637583c64b564d009f4c2c5aa2bc50e7aad375",
+      "bytes": 16384,
+      "git_blob": "0dd8789eee25e200d8a2a3e4424ab4532b292e6d",
+      "mapper": "F6",
+      "format": "NTSC",
+      "role": "HEALTH own experiment, not independent verification"
+    },
+    "E2": {
+      "source": "abe091d0e78b1ac732da8619d9985118c27e13c2",
+      "build": "E2-tail",
+      "sha256": "7cd5e49742b1d4af547e78d1b57c55313b860fa21db88b677494d768ab5ff502",
+      "bytes": 16384,
+      "git_blob": "2b6cef748c5dda509ff8fd0c017d7d9f293a8a7f",
+      "mapper": "F6",
+      "format": "NTSC",
+      "role": "HEALTH own experiment, not independent verification"
+    },
+    "E3": {
+      "source": "fe332b2143d79fef2f9ff344359e0b870b9c4d21",
+      "build": "E3-fair",
+      "sha256": "3e0f20d745d55269500a8aff9d375b2f52371fdf69166695090e7f16728425aa",
+      "bytes": 16384,
+      "git_blob": "0b574c51ce10a40c399af4e71f20d6ee3d307533",
+      "mapper": "F6",
+      "format": "NTSC",
+      "role": "HEALTH own experiment, not independent verification"
+    },
+    "E4": {
+      "source": "581c5679e8dc46957fdfa1bb7ad77b0ee5d4c95d",
+      "build": "E4-pixel",
+      "sha256": "722fa8717bcbaeafd40ad6ad3a99515bd685c538531ed233146c4f2e9cacba7d",
+      "bytes": 16384,
+      "git_blob": "67c475ba6e0c70743f96d5d32be19b1ba41449f8",
+      "mapper": "F6",
+      "format": "NTSC",
+      "role": "HEALTH own experiment, not independent verification"
+    }
+  },
+  "D_to_D1": [
+    {
+      "offset": 11260,
+      "D": 255,
+      "D1": 0
+    }
+  ]
+}

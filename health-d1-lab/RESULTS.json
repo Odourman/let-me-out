@@ -1,0 +1,2417 @@
+{
+  "verdict": "HEALTH_BASELINE_FAIL",
+  "baseline": {
+    "source": "b7bca289f3d2d53760a02693fd1d479eb24c4d0d",
+    "archive": "4f4b901dc3f631c3a9d60a5269cf6bf9cffb8444",
+    "build": "baseline1",
+    "sha256": "7c247e277a02b8c14679bda7440b02e7aa76eb67848cfb02499ab9d48a98c054",
+    "bytes": 16384,
+    "git_blob": "73ff197f365fe87d8431da032ed9327bba4cf8c8",
+    "mapper": "F6",
+    "format": "NTSC",
+    "role": "frozen independent baseline audit"
+  },
+  "experiments": {
+    "D1": {
+      "source": "b7bca289f3d2d53760a02693fd1d479eb24c4d0d",
+      "archive": "4f4b901dc3f631c3a9d60a5269cf6bf9cffb8444",
+      "build": "baseline1",
+      "sha256": "7c247e277a02b8c14679bda7440b02e7aa76eb67848cfb02499ab9d48a98c054",
+      "bytes": 16384,
+      "git_blob": "73ff197f365fe87d8431da032ed9327bba4cf8c8",
+      "mapper": "F6",
+      "format": "NTSC",
+      "role": "frozen independent baseline audit"
+    },
+    "E1": {
+      "source": "ab0ed3f90b69166c48527ca118f641a377a7b6f8",
+      "build": "E1-trim",
+      "sha256": "3c63c165460b306cf9b228b0d2637583c64b564d009f4c2c5aa2bc50e7aad375",
+      "bytes": 16384,
+      "git_blob": "0dd8789eee25e200d8a2a3e4424ab4532b292e6d",
+      "mapper": "F6",
+      "format": "NTSC",
+      "role": "HEALTH own experiment, not independent verification"
+    },
+    "E2": {
+      "source": "abe091d0e78b1ac732da8619d9985118c27e13c2",
+      "build": "E2-tail",
+      "sha256": "7cd5e49742b1d4af547e78d1b57c55313b860fa21db88b677494d768ab5ff502",
+      "bytes": 16384,
+      "git_blob": "2b6cef748c5dda509ff8fd0c017d7d9f293a8a7f",
+      "mapper": "F6",
+      "format": "NTSC",
+      "role": "HEALTH own experiment, not independent verification"
+    },
+    "E3": {
+      "source": "fe332b2143d79fef2f9ff344359e0b870b9c4d21",
+      "build": "E3-fair",
+      "sha256": "3e0f20d745d55269500a8aff9d375b2f52371fdf69166695090e7f16728425aa",
+      "bytes": 16384,
+      "git_blob": "0b574c51ce10a40c399af4e71f20d6ee3d307533",
+      "mapper": "F6",
+      "format": "NTSC",
+      "role": "HEALTH own experiment, not independent verification"
+    },
+    "E4": {
+      "source": "581c5679e8dc46957fdfa1bb7ad77b0ee5d4c95d",
+      "build": "E4-pixel",
+      "sha256": "722fa8717bcbaeafd40ad6ad3a99515bd685c538531ed233146c4f2e9cacba7d",
+      "bytes": 16384,
+      "git_blob": "67c475ba6e0c70743f96d5d32be19b1ba41449f8",
+      "mapper": "F6",
+      "format": "NTSC",
+      "role": "HEALTH own experiment, not independent verification"
+    }
+  },
+  "findings": [
+    {
+      "id": "H-D1-01",
+      "status": "FAIL",
+      "seed": 777,
+      "step": 9336,
+      "observed_scanlines": 263,
+      "local_and_CI": true,
+      "repair": "NOT_IMPLEMENTED; measured late overscan / frame phase, no VBLANK underflow in this witness"
+    },
+    {
+      "id": "H-D1-02",
+      "status": "REPAIR_OBSERVED",
+      "position": [
+        35,
+        159
+      ],
+      "extra_pixel": [
+        40,
+        181
+      ],
+      "baseline_extra_observations": 15,
+      "E4_extra_observations": 0,
+      "fixture_frames_each": 1080,
+      "not_global_pixel_certification": true
+    },
+    {
+      "id": "H-D1-03",
+      "status": "NO_SAFE_FLICKER_CANDIDATE",
+      "fixture_max_absence_D1": 14,
+      "E3": 11,
+      "E3_timing_negative": {
+        "seed": 777,
+        "step": 3767,
+        "scanlines": 289,
+        "INTIM": "e2",
+        "TIMINT": true
+      }
+    }
+  ],
+  "suites": {
+    "fixture-D1": {
+      "rom_sha256": "7c247e277a02b8c14679bda7440b02e7aa76eb67848cfb02499ab9d48a98c054",
+      "summary": {
+        "frames": 1080,
+        "regular262": 1080,
+        "full": 2204,
+        "white_extra": 0,
+        "player_missing": 0,
+        "yellow_extra": 15,
+        "shot_missing": 0,
+        "wall_missing": 130,
+        "gold_extra": 0,
+        "active_frames": 1080,
+        "simultaneous_2": 588,
+        "absent": 556,
+        "simultaneous_1": 290,
+        "key_frames": 480,
+        "key_full": 270,
+        "key_lit_frames": 320,
+        "key_lit_missing": 600,
+        "simultaneous_3": 85,
+        "simultaneous_4": 102,
+        "simultaneous_5": 15
+      },
+      "actors": [
+        {
+          "living": 1080,
+          "full": 986,
+          "absent": 94
+        },
+        {
+          "living": 960,
+          "full": 752,
+          "absent": 208
+        },
+        {
+          "living": 360,
+          "absent": 120,
+          "full": 240
+        },
+        {
+          "living": 240,
+          "absent": 128,
+          "full": 112
+        },
+        {
+          "living": 120,
+          "absent": 6,
+          "full": 114
+        }
+      ],
+      "max_absence": [
+        9,
+        11,
+        12,
+        8,
+        1
+      ],
+      "absence_histogram": {
+        "1": 71,
+        "2": 103,
+        "3": 13,
+        "4": 36,
+        "5": 6,
+        "6": 1,
+        "8": 1,
+        "9": 2,
+        "11": 2,
+        "12": 1
+      },
+      "absence_p95": 5,
+      "absence_p99": 9,
+      "raw_frame_stream_sha256": "f66e5b34bd44e2107c17e0bf08a97b8e2c56be06996738760a3ab0b3719fb400",
+      "public_state_stream_sha256": "826bfbf5fbf6b316f51685a7a1e3d81b6878f8705f9e1e81e4b89bfac0814b3d",
+      "scope": "RAM-injected native fixtures"
+    },
+    "fixture-E1": {
+      "rom_sha256": "3c63c165460b306cf9b228b0d2637583c64b564d009f4c2c5aa2bc50e7aad375",
+      "summary": {
+        "frames": 1080,
+        "regular262": 1080,
+        "full": 2261,
+        "white_extra": 0,
+        "player_missing": 0,
+        "yellow_extra": 15,
+        "shot_missing": 0,
+        "wall_missing": 130,
+        "gold_extra": 0,
+        "active_frames": 1080,
+        "simultaneous_2": 627,
+        "simultaneous_1": 248,
+        "key_frames": 480,
+        "key_full": 270,
+        "key_lit_frames": 320,
+        "key_lit_missing": 600,
+        "absent": 499,
+        "simultaneous_3": 76,
+        "simultaneous_4": 114,
+        "simultaneous_5": 15
+      },
+      "actors": [
+        {
+          "living": 1080,
+          "full": 992,
+          "absent": 88
+        },
+        {
+          "living": 960,
+          "full": 800,
+          "absent": 160
+        },
+        {
+          "living": 360,
+          "absent": 117,
+          "full": 243
+        },
+        {
+          "living": 240,
+          "absent": 119,
+          "full": 121
+        },
+        {
+          "living": 120,
+          "absent": 15,
+          "full": 105
+        }
+      ],
+      "max_absence": [
+        9,
+        11,
+        12,
+        8,
+        4
+      ],
+      "absence_histogram": {
+        "1": 57,
+        "2": 103,
+        "3": 8,
+        "4": 29,
+        "5": 6,
+        "6": 1,
+        "8": 1,
+        "9": 2,
+        "11": 2,
+        "12": 1
+      },
+      "absence_p95": 5,
+      "absence_p99": 9,
+      "raw_frame_stream_sha256": "45a55e97e68b7ee595f3f7f8de979109f4d8154a8dfe3dd51deb04706d90a996",
+      "public_state_stream_sha256": "826bfbf5fbf6b316f51685a7a1e3d81b6878f8705f9e1e81e4b89bfac0814b3d",
+      "scope": "RAM-injected native fixtures"
+    },
+    "fixture-E2": {
+      "rom_sha256": "7cd5e49742b1d4af547e78d1b57c55313b860fa21db88b677494d768ab5ff502",
+      "summary": {
+        "frames": 1080,
+        "regular262": 1080,
+        "full": 2204,
+        "white_extra": 0,
+        "player_missing": 0,
+        "yellow_extra": 15,
+        "shot_missing": 0,
+        "wall_missing": 130,
+        "gold_extra": 0,
+        "active_frames": 1080,
+        "simultaneous_2": 588,
+        "absent": 556,
+        "simultaneous_1": 290,
+        "key_frames": 480,
+        "key_full": 270,
+        "key_lit_frames": 320,
+        "key_lit_missing": 600,
+        "simultaneous_3": 85,
+        "simultaneous_4": 102,
+        "simultaneous_5": 15
+      },
+      "actors": [
+        {
+          "living": 1080,
+          "full": 986,
+          "absent": 94
+        },
+        {
+          "living": 960,
+          "full": 752,
+          "absent": 208
+        },
+        {
+          "living": 360,
+          "absent": 120,
+          "full": 240
+        },
+        {
+          "living": 240,
+          "absent": 128,
+          "full": 112
+        },
+        {
+          "living": 120,
+          "absent": 6,
+          "full": 114
+        }
+      ],
+      "max_absence": [
+        9,
+        11,
+        12,
+        8,
+        1
+      ],
+      "absence_histogram": {
+        "1": 71,
+        "2": 103,
+        "3": 13,
+        "4": 36,
+        "5": 6,
+        "6": 1,
+        "8": 1,
+        "9": 2,
+        "11": 2,
+        "12": 1
+      },
+      "absence_p95": 5,
+      "absence_p99": 9,
+      "raw_frame_stream_sha256": "f66e5b34bd44e2107c17e0bf08a97b8e2c56be06996738760a3ab0b3719fb400",
+      "public_state_stream_sha256": "826bfbf5fbf6b316f51685a7a1e3d81b6878f8705f9e1e81e4b89bfac0814b3d",
+      "scope": "RAM-injected native fixtures"
+    },
+    "fixture-E4": {
+      "rom_sha256": "722fa8717bcbaeafd40ad6ad3a99515bd685c538531ed233146c4f2e9cacba7d",
+      "summary": {
+        "frames": 1080,
+        "regular262": 1080,
+        "full": 2204,
+        "white_extra": 0,
+        "player_missing": 0,
+        "yellow_extra": 0,
+        "shot_missing": 0,
+        "wall_missing": 130,
+        "gold_extra": 0,
+        "active_frames": 1080,
+        "simultaneous_2": 588,
+        "absent": 556,
+        "simultaneous_1": 290,
+        "key_frames": 480,
+        "key_full": 270,
+        "key_lit_frames": 320,
+        "key_lit_missing": 600,
+        "simultaneous_3": 85,
+        "simultaneous_4": 102,
+        "simultaneous_5": 15
+      },
+      "actors": [
+        {
+          "living": 1080,
+          "full": 986,
+          "absent": 94
+        },
+        {
+          "living": 960,
+          "full": 752,
+          "absent": 208
+        },
+        {
+          "living": 360,
+          "absent": 120,
+          "full": 240
+        },
+        {
+          "living": 240,
+          "absent": 128,
+          "full": 112
+        },
+        {
+          "living": 120,
+          "absent": 6,
+          "full": 114
+        }
+      ],
+      "max_absence": [
+        9,
+        11,
+        12,
+        8,
+        1
+      ],
+      "absence_histogram": {
+        "1": 71,
+        "2": 103,
+        "3": 13,
+        "4": 36,
+        "5": 6,
+        "6": 1,
+        "8": 1,
+        "9": 2,
+        "11": 2,
+        "12": 1
+      },
+      "absence_p95": 5,
+      "absence_p99": 9,
+      "raw_frame_stream_sha256": "32b5fafdaa66927a6d9c52d8f3e2d9a15b3f7096b522a6054d1b2b458cd62e74",
+      "public_state_stream_sha256": "826bfbf5fbf6b316f51685a7a1e3d81b6878f8705f9e1e81e4b89bfac0814b3d",
+      "scope": "RAM-injected native fixtures"
+    },
+    "edge2-D1": {
+      "rom_sha256": "7c247e277a02b8c14679bda7440b02e7aa76eb67848cfb02499ab9d48a98c054",
+      "summary": {
+        "frames": 840,
+        "regular262": 840,
+        "absent": 1696,
+        "white_extra": 0,
+        "player_missing": 0,
+        "yellow_extra": 0,
+        "shot_missing": 0,
+        "wall_missing": 0,
+        "gold_extra": 0,
+        "active_frames": 840,
+        "simultaneous_0": 496,
+        "key_frames": 720,
+        "key_full": 480,
+        "key_lit_frames": 480,
+        "key_lit_missing": 0,
+        "full": 344,
+        "simultaneous_1": 344
+      },
+      "actors": [
+        {
+          "living": 600,
+          "absent": 512,
+          "full": 88
+        },
+        {
+          "living": 720,
+          "absent": 584,
+          "full": 136
+        },
+        {
+          "living": 360,
+          "absent": 304,
+          "full": 56
+        },
+        {
+          "living": 240,
+          "absent": 200,
+          "full": 40
+        },
+        {
+          "living": 120,
+          "absent": 96,
+          "full": 24
+        }
+      ],
+      "max_absence": [
+        14,
+        14,
+        14,
+        8,
+        4
+      ],
+      "absence_histogram": {
+        "1": 8,
+        "2": 132,
+        "3": 16,
+        "4": 108,
+        "5": 60,
+        "8": 8,
+        "9": 12,
+        "11": 8,
+        "12": 4,
+        "14": 24
+      },
+      "absence_p95": 14,
+      "absence_p99": 14,
+      "raw_frame_stream_sha256": "189b7afcbf1f166a1f1ac19bb17ff2b8777f4f2d043e01e84b60de6f1b1639f7",
+      "public_state_stream_sha256": "22735c79c89ab3b2c02806753a01bc2326e57d6e75a3cd7bfc39459ce35b7290",
+      "scope": "RAM-injected native fixtures"
+    },
+    "edge2-E1": {
+      "rom_sha256": "3c63c165460b306cf9b228b0d2637583c64b564d009f4c2c5aa2bc50e7aad375",
+      "summary": {
+        "frames": 840,
+        "regular262": 840,
+        "absent": 1720,
+        "white_extra": 0,
+        "player_missing": 0,
+        "yellow_extra": 0,
+        "shot_missing": 0,
+        "wall_missing": 0,
+        "gold_extra": 0,
+        "active_frames": 840,
+        "simultaneous_0": 520,
+        "key_frames": 720,
+        "key_full": 480,
+        "key_lit_frames": 480,
+        "key_lit_missing": 0,
+        "full": 320,
+        "simultaneous_1": 320
+      },
+      "actors": [
+        {
+          "living": 600,
+          "absent": 508,
+          "full": 92
+        },
+        {
+          "living": 720,
+          "absent": 606,
+          "full": 114
+        },
+        {
+          "living": 360,
+          "absent": 308,
+          "full": 52
+        },
+        {
+          "living": 240,
+          "absent": 202,
+          "full": 38
+        },
+        {
+          "living": 120,
+          "absent": 96,
+          "full": 24
+        }
+      ],
+      "max_absence": [
+        14,
+        14,
+        14,
+        14,
+        4
+      ],
+      "absence_histogram": {
+        "1": 8,
+        "2": 111,
+        "3": 19,
+        "4": 108,
+        "5": 49,
+        "6": 1,
+        "8": 7,
+        "9": 11,
+        "11": 13,
+        "12": 5,
+        "14": 28
+      },
+      "absence_p95": 14,
+      "absence_p99": 14,
+      "raw_frame_stream_sha256": "a2b9d5aeefcd87859f0e1385e6adaf97122b3f1842e24b3e8803b195e6785814",
+      "public_state_stream_sha256": "22735c79c89ab3b2c02806753a01bc2326e57d6e75a3cd7bfc39459ce35b7290",
+      "scope": "RAM-injected native fixtures"
+    },
+    "edge-E3": {
+      "rom_sha256": "3e0f20d745d55269500a8aff9d375b2f52371fdf69166695090e7f16728425aa",
+      "summary": {
+        "frames": 840,
+        "regular262": 840,
+        "absent": 1680,
+        "white_extra": 0,
+        "player_missing": 0,
+        "yellow_extra": 0,
+        "shot_missing": 0,
+        "wall_missing": 0,
+        "gold_extra": 0,
+        "active_frames": 840,
+        "simultaneous_0": 480,
+        "key_frames": 720,
+        "key_full": 480,
+        "key_lit_frames": 480,
+        "key_lit_missing": 0,
+        "full": 360,
+        "simultaneous_1": 360
+      },
+      "actors": [
+        {
+          "living": 600,
+          "absent": 488,
+          "full": 112
+        },
+        {
+          "living": 720,
+          "absent": 572,
+          "full": 148
+        },
+        {
+          "living": 360,
+          "absent": 316,
+          "full": 44
+        },
+        {
+          "living": 240,
+          "absent": 208,
+          "full": 32
+        },
+        {
+          "living": 120,
+          "absent": 96,
+          "full": 24
+        }
+      ],
+      "max_absence": [
+        11,
+        11,
+        11,
+        11,
+        4
+      ],
+      "absence_histogram": {
+        "1": 8,
+        "2": 140,
+        "3": 20,
+        "4": 108,
+        "5": 44,
+        "6": 8,
+        "8": 36,
+        "9": 4,
+        "11": 28
+      },
+      "absence_p95": 11,
+      "absence_p99": 11,
+      "raw_frame_stream_sha256": "23e4f9ff9df4d0d6f2bf25000a1db694fe9b7363ec664f2cae84011e0c552621",
+      "public_state_stream_sha256": "22735c79c89ab3b2c02806753a01bc2326e57d6e75a3cd7bfc39459ce35b7290",
+      "scope": "RAM-injected native fixtures"
+    },
+    "locked-D1": {
+      "rom_sha256": "7c247e277a02b8c14679bda7440b02e7aa76eb67848cfb02499ab9d48a98c054",
+      "summary": {
+        "frames": 4423,
+        "regular262": 4422,
+        "full": 15740,
+        "white_extra": 32,
+        "player_missing": 0,
+        "yellow_extra": 152,
+        "shot_missing": 0,
+        "wall_missing": 0,
+        "gold_extra": 0,
+        "active_frames": 4145,
+        "simultaneous_5": 542,
+        "absent": 4980,
+        "simultaneous_4": 2315,
+        "simultaneous_3": 1194,
+        "simultaneous_2": 94,
+        "partial": 5
+      },
+      "actors": [
+        {
+          "living": 4145,
+          "full": 3329,
+          "absent": 815,
+          "partial": 1
+        },
+        {
+          "living": 4145,
+          "full": 3106,
+          "absent": 1035,
+          "partial": 4
+        },
+        {
+          "living": 4145,
+          "full": 3227,
+          "absent": 918
+        },
+        {
+          "living": 4145,
+          "full": 2938,
+          "absent": 1207
+        },
+        {
+          "living": 4145,
+          "full": 3140,
+          "absent": 1005
+        }
+      ],
+      "max_absence": [
+        4,
+        4,
+        4,
+        4,
+        4
+      ],
+      "absence_histogram": {
+        "1": 980,
+        "2": 107,
+        "3": 26,
+        "4": 927
+      },
+      "absence_p95": 4,
+      "absence_p99": 4,
+      "raw_frame_stream_sha256": "06f104267f093a18a4e26f98ed40421e07714805f3b7403306d48383925f3752",
+      "public_state_stream_sha256": "c6c3aa564274805df2223317ca31e767cd73dbdcbaf468e715ea60047aca1510",
+      "scope": "controller-only replay"
+    },
+    "locked-E1": {
+      "rom_sha256": "3c63c165460b306cf9b228b0d2637583c64b564d009f4c2c5aa2bc50e7aad375",
+      "summary": {
+        "frames": 4423,
+        "regular262": 4422,
+        "full": 16025,
+        "white_extra": 32,
+        "player_missing": 0,
+        "yellow_extra": 152,
+        "shot_missing": 0,
+        "wall_missing": 0,
+        "gold_extra": 0,
+        "active_frames": 4145,
+        "simultaneous_5": 720,
+        "absent": 4695,
+        "simultaneous_4": 2232,
+        "simultaneous_3": 1111,
+        "simultaneous_2": 82,
+        "partial": 5
+      },
+      "actors": [
+        {
+          "living": 4145,
+          "full": 3292,
+          "absent": 852,
+          "partial": 1
+        },
+        {
+          "living": 4145,
+          "full": 3194,
+          "absent": 947,
+          "partial": 4
+        },
+        {
+          "living": 4145,
+          "full": 3278,
+          "absent": 867
+        },
+        {
+          "living": 4145,
+          "full": 3003,
+          "absent": 1142
+        },
+        {
+          "living": 4145,
+          "full": 3258,
+          "absent": 887
+        }
+      ],
+      "max_absence": [
+        4,
+        4,
+        4,
+        4,
+        4
+      ],
+      "absence_histogram": {
+        "1": 902,
+        "2": 97,
+        "3": 29,
+        "4": 878
+      },
+      "absence_p95": 4,
+      "absence_p99": 4,
+      "raw_frame_stream_sha256": "826a7c5105cc82ad6f669fa699efbda273e61e5b0a07fbb8dcca8c2b9e25c375",
+      "public_state_stream_sha256": "c6c3aa564274805df2223317ca31e767cd73dbdcbaf468e715ea60047aca1510",
+      "scope": "controller-only replay"
+    },
+    "locked-E3": {
+      "rom_sha256": "3e0f20d745d55269500a8aff9d375b2f52371fdf69166695090e7f16728425aa",
+      "summary": {
+        "frames": 4423,
+        "regular262": 4422,
+        "full": 15740,
+        "white_extra": 32,
+        "player_missing": 0,
+        "yellow_extra": 152,
+        "shot_missing": 0,
+        "wall_missing": 0,
+        "gold_extra": 0,
+        "active_frames": 4145,
+        "simultaneous_5": 542,
+        "absent": 4980,
+        "simultaneous_4": 2315,
+        "simultaneous_3": 1194,
+        "simultaneous_2": 94,
+        "partial": 5
+      },
+      "actors": [
+        {
+          "living": 4145,
+          "full": 3329,
+          "absent": 815,
+          "partial": 1
+        },
+        {
+          "living": 4145,
+          "full": 3106,
+          "absent": 1035,
+          "partial": 4
+        },
+        {
+          "living": 4145,
+          "full": 3227,
+          "absent": 918
+        },
+        {
+          "living": 4145,
+          "full": 2938,
+          "absent": 1207
+        },
+        {
+          "living": 4145,
+          "full": 3140,
+          "absent": 1005
+        }
+      ],
+      "max_absence": [
+        4,
+        4,
+        4,
+        4,
+        4
+      ],
+      "absence_histogram": {
+        "1": 980,
+        "2": 107,
+        "3": 26,
+        "4": 927
+      },
+      "absence_p95": 4,
+      "absence_p99": 4,
+      "raw_frame_stream_sha256": "06f104267f093a18a4e26f98ed40421e07714805f3b7403306d48383925f3752",
+      "public_state_stream_sha256": "c6c3aa564274805df2223317ca31e767cd73dbdcbaf468e715ea60047aca1510",
+      "scope": "controller-only replay"
+    },
+    "av-D1": {
+      "rom_sha256": "7c247e277a02b8c14679bda7440b02e7aa76eb67848cfb02499ab9d48a98c054",
+      "summary": {
+        "frames": 1600,
+        "regular262": 1599,
+        "full": 5327,
+        "white_extra": 0,
+        "player_missing": 0,
+        "yellow_extra": 97,
+        "shot_missing": 0,
+        "wall_missing": 0,
+        "gold_extra": 0,
+        "active_frames": 1480,
+        "simultaneous_5": 121,
+        "absent": 2073,
+        "simultaneous_4": 734,
+        "simultaneous_3": 536,
+        "simultaneous_2": 89
+      },
+      "actors": [
+        {
+          "living": 1480,
+          "full": 1255,
+          "absent": 225
+        },
+        {
+          "living": 1480,
+          "full": 859,
+          "absent": 621
+        },
+        {
+          "living": 1480,
+          "full": 991,
+          "absent": 489
+        },
+        {
+          "living": 1480,
+          "full": 1062,
+          "absent": 418
+        },
+        {
+          "living": 1480,
+          "full": 1160,
+          "absent": 320
+        }
+      ],
+      "max_absence": [
+        4,
+        4,
+        4,
+        4,
+        4
+      ],
+      "absence_histogram": {
+        "1": 362,
+        "2": 77,
+        "3": 15,
+        "4": 378
+      },
+      "absence_p95": 4,
+      "absence_p99": 4,
+      "raw_frame_stream_sha256": "549693d2a7cf6b633e87196e59c92b4379fec7ee4ac6db4add408ff8b5f021ae",
+      "public_state_stream_sha256": "3ccb0c16a36638104e836a80bf5296e1533590a10893ec4534ccf45ba6ab14ef",
+      "scope": "controller-only replay"
+    },
+    "av-E3": {
+      "rom_sha256": "3e0f20d745d55269500a8aff9d375b2f52371fdf69166695090e7f16728425aa",
+      "summary": {
+        "frames": 1600,
+        "regular262": 1599,
+        "full": 5327,
+        "white_extra": 0,
+        "player_missing": 0,
+        "yellow_extra": 97,
+        "shot_missing": 0,
+        "wall_missing": 0,
+        "gold_extra": 0,
+        "active_frames": 1480,
+        "simultaneous_5": 121,
+        "absent": 2073,
+        "simultaneous_4": 734,
+        "simultaneous_3": 536,
+        "simultaneous_2": 89
+      },
+      "actors": [
+        {
+          "living": 1480,
+          "full": 1255,
+          "absent": 225
+        },
+        {
+          "living": 1480,
+          "full": 859,
+          "absent": 621
+        },
+        {
+          "living": 1480,
+          "full": 991,
+          "absent": 489
+        },
+        {
+          "living": 1480,
+          "full": 1062,
+          "absent": 418
+        },
+        {
+          "living": 1480,
+          "full": 1160,
+          "absent": 320
+        }
+      ],
+      "max_absence": [
+        4,
+        4,
+        4,
+        4,
+        4
+      ],
+      "absence_histogram": {
+        "1": 362,
+        "2": 77,
+        "3": 15,
+        "4": 378
+      },
+      "absence_p95": 4,
+      "absence_p99": 4,
+      "raw_frame_stream_sha256": "549693d2a7cf6b633e87196e59c92b4379fec7ee4ac6db4add408ff8b5f021ae",
+      "public_state_stream_sha256": "3ccb0c16a36638104e836a80bf5296e1533590a10893ec4534ccf45ba6ab14ef",
+      "scope": "controller-only replay"
+    }
+  },
+  "independent_verification": "NOT_RUN",
+  "hardware": "NOT_RUN",
+  "G5": "FORMAL_OPEN",
+  "no_promotion": true,
+  "natural_without_carrier": {
+    "exits": 6,
+    "frames": 2860,
+    "active": 2814,
+    "score": 365,
+    "lives": 0
+  },
+  "carrier_aware_run_not_qualification": {
+    "exits": 9,
+    "frames": 4423
+  },
+  "corrections": [
+    "broad same-y stratum is mixed Y; use edge suite",
+    "some broad artificial key positions are not legal; do not score as product wall/key failures",
+    "old pixel masks/cadence superseded",
+    "first STEP FRAME raster oracle superseded by explicit Frame boundary",
+    "deadline-777-D1 old text bounded PASS is erroneous; 263 is FAIL"
+  ],
+  "CI_receipts": [
+    {
+      "id": 15692421424,
+      "name": "HEALTH-D1-LAB-D1-313",
+      "bytes": 1592770,
+      "sha256": "4c4c2d1b795fd2d4af280776907ed74a5fe7685dd737962b84224bae386ec124",
+      "entries": 18,
+      "summaries": [
+        {
+          "path": "summary.json",
+          "text": "{\n  \"event\": \"stress_summary\",\n  \"unix_ns\": 1796278595628875090,\n  \"completed\": 10000,\n  \"intended\": 10000,\n  \"hist\": {\n    \"262\": 9977\n  },\n  \"bad\": [],\n  \"active\": 9818,\n  \"resets\": 5\n}"
+        }
+      ]
+    },
+    {
+      "id": 15692366811,
+      "name": "HEALTH-D1-LAB-D1-2",
+      "bytes": 1732310,
+      "sha256": "824a81e99f4aba81879e135822082a50d6fa80bec09a2c9a222031ad5b4fc538",
+      "entries": 18,
+      "summaries": [
+        {
+          "path": "summary.json",
+          "text": "{\n  \"event\": \"stress_summary\",\n  \"unix_ns\": 1796278639995818827,\n  \"completed\": 10000,\n  \"intended\": 10000,\n  \"hist\": {\n    \"262\": 9977\n  },\n  \"bad\": [],\n  \"active\": 9770,\n  \"resets\": 5\n}"
+        }
+      ]
+    },
+    {
+      "id": 15692326792,
+      "name": "HEALTH-D1-LAB-E1-1223",
+      "bytes": 1592313,
+      "sha256": "06b2d50222247940b6c2a377439b43521d3e8cd87eb734d7b0c76d86a4054bf5",
+      "entries": 18,
+      "summaries": [
+        {
+          "path": "summary.json",
+          "text": "{\n  \"event\": \"stress_summary\",\n  \"unix_ns\": 1796278591768094994,\n  \"completed\": 10000,\n  \"intended\": 10000,\n  \"hist\": {\n    \"262\": 9977\n  },\n  \"bad\": [],\n  \"active\": 9755,\n  \"resets\": 5\n}"
+        }
+      ]
+    },
+    {
+      "id": 15692316661,
+      "name": "HEALTH-D1-LAB-E1-403",
+      "bytes": 1707408,
+      "sha256": "ead18638df165c2bf154007b5d912e7a4216a3077b482b0e1e6caf1edd3e2d39",
+      "entries": 18,
+      "summaries": [
+        {
+          "path": "summary.json",
+          "text": "{\n  \"event\": \"stress_summary\",\n  \"unix_ns\": 1796278565359730418,\n  \"completed\": 10000,\n  \"intended\": 10000,\n  \"hist\": {\n    \"262\": 9977\n  },\n  \"bad\": [],\n  \"active\": 9651,\n  \"resets\": 5\n}"
+        }
+      ]
+    },
+    {
+      "id": 15692281948,
+      "name": "HEALTH-D1-LAB-E1-101",
+      "bytes": 1593896,
+      "sha256": "e8f50f12e046335710e4f001139a11837424ec385a4c42163ea22d73d0d8d343",
+      "entries": 18,
+      "summaries": [
+        {
+          "path": "summary.json",
+          "text": "{\n  \"event\": \"stress_summary\",\n  \"unix_ns\": 1796278598823118716,\n  \"completed\": 10000,\n  \"intended\": 10000,\n  \"hist\": {\n    \"262\": 9977\n  },\n  \"bad\": [],\n  \"active\": 9660,\n  \"resets\": 5\n}"
+        }
+      ]
+    },
+    {
+      "id": 15692235685,
+      "name": "HEALTH-D1-LAB-D1-1223",
+      "bytes": 1592724,
+      "sha256": "8b5a4132cd99c587c15f7361403614aaf40288b45326152d9c0816a490ce6244",
+      "entries": 18,
+      "summaries": [
+        {
+          "path": "summary.json",
+          "text": "{\n  \"event\": \"stress_summary\",\n  \"unix_ns\": 1796278598545330676,\n  \"completed\": 10000,\n  \"intended\": 10000,\n  \"hist\": {\n    \"262\": 9977\n  },\n  \"bad\": [],\n  \"active\": 9755,\n  \"resets\": 5\n}"
+        }
+      ]
+    },
+    {
+      "id": 15692212140,
+      "name": "HEALTH-D1-LAB-D1-403",
+      "bytes": 1588945,
+      "sha256": "c22a97eed6ddbb406efb168632faaa95a0c3d0b8b0677b8083afe89cd7202464",
+      "entries": 18,
+      "summaries": [
+        {
+          "path": "summary.json",
+          "text": "{\n  \"event\": \"stress_summary\",\n  \"unix_ns\": 1796278593651267413,\n  \"completed\": 10000,\n  \"intended\": 10000,\n  \"hist\": {\n    \"262\": 9977\n  },\n  \"bad\": [],\n  \"active\": 9651,\n  \"resets\": 5\n}"
+        }
+      ]
+    },
+    {
+      "id": 15692125872,
+      "name": "HEALTH-D1-LAB-E1-2026",
+      "bytes": 1593879,
+      "sha256": "338e2b9777be9db95b8e2386cfd638506eaf4ad0b17ea3e4fde959186de82c1e",
+      "entries": 18,
+      "summaries": [
+        {
+          "path": "summary.json",
+          "text": "{\n  \"event\": \"stress_summary\",\n  \"unix_ns\": 1796278599319873772,\n  \"completed\": 10000,\n  \"intended\": 10000,\n  \"hist\": {\n    \"262\": 9977\n  },\n  \"bad\": [],\n  \"active\": 9679,\n  \"resets\": 5\n}"
+        }
+      ]
+    },
+    {
+      "id": 15692115884,
+      "name": "HEALTH-D1-LAB-E1-313",
+      "bytes": 1590798,
+      "sha256": "c6da9185ae9f991f21b936df0dd35c4bdb79fc5de67f794bd741a0fa916d9c4c",
+      "entries": 18,
+      "summaries": [
+        {
+          "path": "summary.json",
+          "text": "{\n  \"event\": \"stress_summary\",\n  \"unix_ns\": 1796278591145130377,\n  \"completed\": 10000,\n  \"intended\": 10000,\n  \"hist\": {\n    \"262\": 9977\n  },\n  \"bad\": [],\n  \"active\": 9818,\n  \"resets\": 5\n}"
+        }
+      ]
+    },
+    {
+      "id": 15692100953,
+      "name": "HEALTH-D1-LAB-D1-777",
+      "bytes": 1621635,
+      "sha256": "253d4d75f4c7d185218e6fb05c1fb692e86b63dfc50a7cecb34b730e06fd24c1",
+      "entries": 18,
+      "summaries": [
+        {
+          "path": "summary.json",
+          "text": "{\n  \"event\": \"stress_summary\",\n  \"unix_ns\": 1796278608083537222,\n  \"completed\": 9336,\n  \"intended\": 10000,\n  \"hist\": {\n    \"262\": 9312,\n    \"263\": 1\n  },\n  \"bad\": [\n    [\n      9336,\n      263\n    ]\n  ],\n  \"active\": 9110,\n  \"resets\": 5\n}"
+        }
+      ]
+    },
+    {
+      "id": 15692072511,
+      "name": "HEALTH-D1-LAB-D1-17",
+      "bytes": 1591879,
+      "sha256": "3eccc8544b00480f026d78b0595b25771a4595fcf6dc447ae4c692de18b15de6",
+      "entries": 18,
+      "summaries": [
+        {
+          "path": "summary.json",
+          "text": "{\n  \"event\": \"stress_summary\",\n  \"unix_ns\": 1796278602667422975,\n  \"completed\": 10000,\n  \"intended\": 10000,\n  \"hist\": {\n    \"262\": 9977\n  },\n  \"bad\": [],\n  \"active\": 9753,\n  \"resets\": 5\n}"
+        }
+      ]
+    },
+    {
+      "id": 15691902675,
+      "name": "HEALTH-D1-LAB-STELLA-D1",
+      "bytes": 138527,
+      "sha256": "43749f4b13cae9d864db47c451552658e44f7af581633b1dff269349eca5cb46",
+      "entries": 29,
+      "summaries": [
+        {
+          "path": "version.txt",
+          "text": "stella\t6.7.1+dfsg-1build2\n"
+        }
+      ]
+    },
+    {
+      "id": 15691871384,
+      "name": "HEALTH-D1-LAB-E1-2",
+      "bytes": 1593242,
+      "sha256": "6837af8b9c966b5804fa63cd15c208aaa057a858d42786ec0f72b488457d7acc",
+      "entries": 18,
+      "summaries": [
+        {
+          "path": "summary.json",
+          "text": "{\n  \"event\": \"stress_summary\",\n  \"unix_ns\": 1796278601253232495,\n  \"completed\": 10000,\n  \"intended\": 10000,\n  \"hist\": {\n    \"262\": 9977\n  },\n  \"bad\": [],\n  \"active\": 9770,\n  \"resets\": 5\n}"
+        }
+      ]
+    },
+    {
+      "id": 15691856349,
+      "name": "HEALTH-D1-LAB-E1-17",
+      "bytes": 1288879,
+      "sha256": "141b00b612191cd8b772d51f5188e7727bc70184836178b2b84f42177e8d9d93",
+      "entries": 18,
+      "summaries": [
+        {
+          "path": "summary.json",
+          "text": "{\n  \"event\": \"stress_summary\",\n  \"unix_ns\": 1796278589415842109,\n  \"completed\": 7919,\n  \"intended\": 10000,\n  \"hist\": {\n    \"262\": 7895,\n    \"289\": 1\n  },\n  \"bad\": [\n    [\n      7919,\n      289\n    ]\n  ],\n  \"active\": 7736,\n  \"resets\": 4\n}"
+        }
+      ]
+    },
+    {
+      "id": 15691748212,
+      "name": "HEALTH-D1-LAB-STELLA-E1",
+      "bytes": 139749,
+      "sha256": "f06ad6055daa50dcb30c774115b259d914e8f224145c96055ef06cf8a60fe5e1",
+      "entries": 29,
+      "summaries": [
+        {
+          "path": "version.txt",
+          "text": "stella\t6.7.1+dfsg-1build2\n"
+        }
+      ]
+    },
+    {
+      "id": 15691549037,
+      "name": "HEALTH-D1-LAB-D1-101",
+      "bytes": 1767041,
+      "sha256": "cb1ee9bad4dd538d0c6b95192b41bb3d2e8f9b94ff731bcdf9ade187ff645963",
+      "entries": 18,
+      "summaries": [
+        {
+          "path": "summary.json",
+          "text": "{\n  \"event\": \"stress_summary\",\n  \"unix_ns\": 1796278566573865981,\n  \"completed\": 10000,\n  \"intended\": 10000,\n  \"hist\": {\n    \"262\": 9977\n  },\n  \"bad\": [],\n  \"active\": 9660,\n  \"resets\": 5\n}"
+        }
+      ]
+    },
+    {
+      "id": 15691544491,
+      "name": "HEALTH-D1-LAB-D1-53",
+      "bytes": 1731058,
+      "sha256": "493e180e84c377488a159946ee73df85d45f5a78308f59d92bbf87d2e41e7774",
+      "entries": 18,
+      "summaries": [
+        {
+          "path": "summary.json",
+          "text": "{\n  \"event\": \"stress_summary\",\n  \"unix_ns\": 1796278619976468415,\n  \"completed\": 10000,\n  \"intended\": 10000,\n  \"hist\": {\n    \"262\": 9977\n  },\n  \"bad\": [],\n  \"active\": 9816,\n  \"resets\": 5\n}"
+        }
+      ]
+    },
+    {
+      "id": 15691487367,
+      "name": "HEALTH-D1-LAB-E1-777",
+      "bytes": 1701307,
+      "sha256": "8ab8d00c0571a0c07d7dea77b60843008817064fead118fb82b32eee3705c996",
+      "entries": 18,
+      "summaries": [
+        {
+          "path": "summary.json",
+          "text": "{\n  \"event\": \"stress_summary\",\n  \"unix_ns\": 1796278557773491023,\n  \"completed\": 9336,\n  \"intended\": 10000,\n  \"hist\": {\n    \"262\": 9312,\n    \"263\": 1\n  },\n  \"bad\": [\n    [\n      9336,\n      263\n    ]\n  ],\n  \"active\": 9110,\n  \"resets\": 5\n}"
+        }
+      ]
+    },
+    {
+      "id": 15690973561,
+      "name": "HEALTH-D1-LAB-D1-911",
+      "bytes": 1590357,
+      "sha256": "dd4765632fd284507644f542e55e43222e876c6c2bce682ce8f0c0ee19469433",
+      "entries": 18,
+      "summaries": [
+        {
+          "path": "summary.json",
+          "text": "{\n  \"event\": \"stress_summary\",\n  \"unix_ns\": 1796278590661308563,\n  \"completed\": 10000,\n  \"intended\": 10000,\n  \"hist\": {\n    \"262\": 9977\n  },\n  \"bad\": [],\n  \"active\": 9656,\n  \"resets\": 5\n}"
+        }
+      ]
+    },
+    {
+      "id": 15690898668,
+      "name": "HEALTH-D1-LAB-E1-911",
+      "bytes": 1597549,
+      "sha256": "b0d149a45ab9b7221e83bceb9ae2973e14fc61f00e8ece213d815b5c4d1c2d72",
+      "entries": 18,
+      "summaries": [
+        {
+          "path": "summary.json",
+          "text": "{\n  \"event\": \"stress_summary\",\n  \"unix_ns\": 1796278595919569176,\n  \"completed\": 10000,\n  \"intended\": 10000,\n  \"hist\": {\n    \"262\": 9977\n  },\n  \"bad\": [],\n  \"active\": 9656,\n  \"resets\": 5\n}"
+        }
+      ]
+    },
+    {
+      "id": 15690674178,
+      "name": "HEALTH-D1-LAB-E1-53",
+      "bytes": 1812884,
+      "sha256": "b4c89bfe4c5b19e8e5e8e1bb463066fa20d31d8213267e8faae7576a10193257",
+      "entries": 18,
+      "summaries": [
+        {
+          "path": "summary.json",
+          "text": "{\n  \"event\": \"stress_summary\",\n  \"unix_ns\": 1796278579759282642,\n  \"completed\": 10000,\n  \"intended\": 10000,\n  \"hist\": {\n    \"262\": 9977\n  },\n  \"bad\": [],\n  \"active\": 9816,\n  \"resets\": 5\n}"
+        }
+      ]
+    }
+  ],
+  "final_CI_jobs": {
+    "jobs": [
+      {
+        "id": 144053616518,
+        "name": "stella (E1)",
+        "status": "completed",
+        "conclusion": "success",
+        "run_id": 47048338622,
+        "logs_url": null,
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1
+          },
+          {
+            "name": "Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2
+          },
+          {
+            "name": "Run sudo apt-get update && sudo apt-get install -y dasm stella xvfb xauth xdotool x11-utils python3-pil libgl1-mesa-dri",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3
+          },
+          {
+            "name": "Stock Stella limited visual crosscheck",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 4
+          },
+          {
+            "name": "Run actions/upload-artifact@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 5
+          },
+          {
+            "name": "Post Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 10
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 11
+          }
+        ]
+      },
+      {
+        "id": 144053616677,
+        "name": "stress (D1, 313)",
+        "status": "completed",
+        "conclusion": "success",
+        "run_id": 47048338622,
+        "logs_url": null,
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1
+          },
+          {
+            "name": "Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2
+          },
+          {
+            "name": "Run sudo apt-get update",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3
+          },
+          {
+            "name": "Hash-bound native 10000-step campaign",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 4
+          },
+          {
+            "name": "Run actions/upload-artifact@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 5
+          },
+          {
+            "name": "Post Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 10
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 11
+          }
+        ]
+      },
+      {
+        "id": 144053616805,
+        "name": "stella (D1)",
+        "status": "completed",
+        "conclusion": "success",
+        "run_id": 47048338622,
+        "logs_url": null,
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1
+          },
+          {
+            "name": "Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2
+          },
+          {
+            "name": "Run sudo apt-get update && sudo apt-get install -y dasm stella xvfb xauth xdotool x11-utils python3-pil libgl1-mesa-dri",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3
+          },
+          {
+            "name": "Stock Stella limited visual crosscheck",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 4
+          },
+          {
+            "name": "Run actions/upload-artifact@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 5
+          },
+          {
+            "name": "Post Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 10
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 11
+          }
+        ]
+      },
+      {
+        "id": 144053616822,
+        "name": "stress (D1, 403)",
+        "status": "completed",
+        "conclusion": "success",
+        "run_id": 47048338622,
+        "logs_url": null,
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1
+          },
+          {
+            "name": "Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2
+          },
+          {
+            "name": "Run sudo apt-get update",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3
+          },
+          {
+            "name": "Hash-bound native 10000-step campaign",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 4
+          },
+          {
+            "name": "Run actions/upload-artifact@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 5
+          },
+          {
+            "name": "Post Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 10
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 11
+          }
+        ]
+      },
+      {
+        "id": 144053616907,
+        "name": "stress (D1, 1223)",
+        "status": "completed",
+        "conclusion": "success",
+        "run_id": 47048338622,
+        "logs_url": null,
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1
+          },
+          {
+            "name": "Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2
+          },
+          {
+            "name": "Run sudo apt-get update",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3
+          },
+          {
+            "name": "Hash-bound native 10000-step campaign",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 4
+          },
+          {
+            "name": "Run actions/upload-artifact@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 5
+          },
+          {
+            "name": "Post Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 10
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 11
+          }
+        ]
+      },
+      {
+        "id": 144053616930,
+        "name": "stress (E1, 1223)",
+        "status": "completed",
+        "conclusion": "success",
+        "run_id": 47048338622,
+        "logs_url": null,
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1
+          },
+          {
+            "name": "Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2
+          },
+          {
+            "name": "Run sudo apt-get update",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3
+          },
+          {
+            "name": "Hash-bound native 10000-step campaign",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 4
+          },
+          {
+            "name": "Run actions/upload-artifact@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 5
+          },
+          {
+            "name": "Post Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 10
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 11
+          }
+        ]
+      },
+      {
+        "id": 144053616937,
+        "name": "stress (D1, 101)",
+        "status": "completed",
+        "conclusion": "success",
+        "run_id": 47048338622,
+        "logs_url": null,
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1
+          },
+          {
+            "name": "Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2
+          },
+          {
+            "name": "Run sudo apt-get update",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3
+          },
+          {
+            "name": "Hash-bound native 10000-step campaign",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 4
+          },
+          {
+            "name": "Run actions/upload-artifact@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 5
+          },
+          {
+            "name": "Post Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 10
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 11
+          }
+        ]
+      },
+      {
+        "id": 144053616969,
+        "name": "stress (D1, 777)",
+        "status": "completed",
+        "conclusion": "failure",
+        "run_id": 47048338622,
+        "logs_url": null,
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1
+          },
+          {
+            "name": "Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2
+          },
+          {
+            "name": "Run sudo apt-get update",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3
+          },
+          {
+            "name": "Hash-bound native 10000-step campaign",
+            "status": "completed",
+            "conclusion": "failure",
+            "number": 4
+          },
+          {
+            "name": "Run actions/upload-artifact@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 5
+          },
+          {
+            "name": "Post Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 10
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 11
+          }
+        ]
+      },
+      {
+        "id": 144053616996,
+        "name": "stress (E1, 53)",
+        "status": "completed",
+        "conclusion": "success",
+        "run_id": 47048338622,
+        "logs_url": null,
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1
+          },
+          {
+            "name": "Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2
+          },
+          {
+            "name": "Run sudo apt-get update",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3
+          },
+          {
+            "name": "Hash-bound native 10000-step campaign",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 4
+          },
+          {
+            "name": "Run actions/upload-artifact@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 5
+          },
+          {
+            "name": "Post Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 10
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 11
+          }
+        ]
+      },
+      {
+        "id": 144053617004,
+        "name": "stress (E1, 2026)",
+        "status": "completed",
+        "conclusion": "success",
+        "run_id": 47048338622,
+        "logs_url": null,
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1
+          },
+          {
+            "name": "Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2
+          },
+          {
+            "name": "Run sudo apt-get update",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3
+          },
+          {
+            "name": "Hash-bound native 10000-step campaign",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 4
+          },
+          {
+            "name": "Run actions/upload-artifact@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 5
+          },
+          {
+            "name": "Post Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 10
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 11
+          }
+        ]
+      },
+      {
+        "id": 144053617020,
+        "name": "stress (D1, 2026)",
+        "status": "completed",
+        "conclusion": "cancelled",
+        "run_id": 47048338622,
+        "logs_url": null,
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1
+          },
+          {
+            "name": "Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2
+          },
+          {
+            "name": "Run sudo apt-get update",
+            "status": "completed",
+            "conclusion": "cancelled",
+            "number": 3
+          },
+          {
+            "name": "Hash-bound native 10000-step campaign",
+            "status": "completed",
+            "conclusion": "skipped",
+            "number": 4
+          },
+          {
+            "name": "Run actions/upload-artifact@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 5
+          },
+          {
+            "name": "Post Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 10
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 11
+          }
+        ]
+      },
+      {
+        "id": 144053617027,
+        "name": "stress (D1, 17)",
+        "status": "completed",
+        "conclusion": "success",
+        "run_id": 47048338622,
+        "logs_url": null,
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1
+          },
+          {
+            "name": "Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2
+          },
+          {
+            "name": "Run sudo apt-get update",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3
+          },
+          {
+            "name": "Hash-bound native 10000-step campaign",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 4
+          },
+          {
+            "name": "Run actions/upload-artifact@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 5
+          },
+          {
+            "name": "Post Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 10
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 11
+          }
+        ]
+      },
+      {
+        "id": 144053617039,
+        "name": "stress (D1, 53)",
+        "status": "completed",
+        "conclusion": "success",
+        "run_id": 47048338622,
+        "logs_url": null,
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1
+          },
+          {
+            "name": "Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2
+          },
+          {
+            "name": "Run sudo apt-get update",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3
+          },
+          {
+            "name": "Hash-bound native 10000-step campaign",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 4
+          },
+          {
+            "name": "Run actions/upload-artifact@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 5
+          },
+          {
+            "name": "Post Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 10
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 11
+          }
+        ]
+      },
+      {
+        "id": 144053617070,
+        "name": "stress (E1, 777)",
+        "status": "completed",
+        "conclusion": "failure",
+        "run_id": 47048338622,
+        "logs_url": null,
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1
+          },
+          {
+            "name": "Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2
+          },
+          {
+            "name": "Run sudo apt-get update",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3
+          },
+          {
+            "name": "Hash-bound native 10000-step campaign",
+            "status": "completed",
+            "conclusion": "failure",
+            "number": 4
+          },
+          {
+            "name": "Run actions/upload-artifact@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 5
+          },
+          {
+            "name": "Post Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 10
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 11
+          }
+        ]
+      },
+      {
+        "id": 144053617084,
+        "name": "stress (E1, 403)",
+        "status": "completed",
+        "conclusion": "success",
+        "run_id": 47048338622,
+        "logs_url": null,
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1
+          },
+          {
+            "name": "Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2
+          },
+          {
+            "name": "Run sudo apt-get update",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3
+          },
+          {
+            "name": "Hash-bound native 10000-step campaign",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 4
+          },
+          {
+            "name": "Run actions/upload-artifact@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 5
+          },
+          {
+            "name": "Post Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 10
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 11
+          }
+        ]
+      },
+      {
+        "id": 144053617087,
+        "name": "stress (D1, 911)",
+        "status": "completed",
+        "conclusion": "success",
+        "run_id": 47048338622,
+        "logs_url": null,
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1
+          },
+          {
+            "name": "Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2
+          },
+          {
+            "name": "Run sudo apt-get update",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3
+          },
+          {
+            "name": "Hash-bound native 10000-step campaign",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 4
+          },
+          {
+            "name": "Run actions/upload-artifact@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 5
+          },
+          {
+            "name": "Post Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 10
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 11
+          }
+        ]
+      },
+      {
+        "id": 144053617088,
+        "name": "stress (E1, 911)",
+        "status": "completed",
+        "conclusion": "success",
+        "run_id": 47048338622,
+        "logs_url": null,
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1
+          },
+          {
+            "name": "Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2
+          },
+          {
+            "name": "Run sudo apt-get update",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3
+          },
+          {
+            "name": "Hash-bound native 10000-step campaign",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 4
+          },
+          {
+            "name": "Run actions/upload-artifact@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 5
+          },
+          {
+            "name": "Post Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 10
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 11
+          }
+        ]
+      },
+      {
+        "id": 144053617108,
+        "name": "stress (E1, 313)",
+        "status": "completed",
+        "conclusion": "success",
+        "run_id": 47048338622,
+        "logs_url": null,
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1
+          },
+          {
+            "name": "Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2
+          },
+          {
+            "name": "Run sudo apt-get update",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3
+          },
+          {
+            "name": "Hash-bound native 10000-step campaign",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 4
+          },
+          {
+            "name": "Run actions/upload-artifact@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 5
+          },
+          {
+            "name": "Post Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 10
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 11
+          }
+        ]
+      },
+      {
+        "id": 144053617115,
+        "name": "stress (E1, 2)",
+        "status": "completed",
+        "conclusion": "success",
+        "run_id": 47048338622,
+        "logs_url": null,
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1
+          },
+          {
+            "name": "Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2
+          },
+          {
+            "name": "Run sudo apt-get update",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3
+          },
+          {
+            "name": "Hash-bound native 10000-step campaign",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 4
+          },
+          {
+            "name": "Run actions/upload-artifact@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 5
+          },
+          {
+            "name": "Post Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 10
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 11
+          }
+        ]
+      },
+      {
+        "id": 144053617153,
+        "name": "stress (D1, 2)",
+        "status": "completed",
+        "conclusion": "success",
+        "run_id": 47048338622,
+        "logs_url": null,
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1
+          },
+          {
+            "name": "Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2
+          },
+          {
+            "name": "Run sudo apt-get update",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3
+          },
+          {
+            "name": "Hash-bound native 10000-step campaign",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 4
+          },
+          {
+            "name": "Run actions/upload-artifact@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 5
+          },
+          {
+            "name": "Post Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 10
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 11
+          }
+        ]
+      },
+      {
+        "id": 144053617338,
+        "name": "stress (E1, 101)",
+        "status": "completed",
+        "conclusion": "success",
+        "run_id": 47048338622,
+        "logs_url": null,
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1
+          },
+          {
+            "name": "Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2
+          },
+          {
+            "name": "Run sudo apt-get update",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3
+          },
+          {
+            "name": "Hash-bound native 10000-step campaign",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 4
+          },
+          {
+            "name": "Run actions/upload-artifact@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 5
+          },
+          {
+            "name": "Post Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 10
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 11
+          }
+        ]
+      },
+      {
+        "id": 144053617368,
+        "name": "stress (E1, 17)",
+        "status": "completed",
+        "conclusion": "failure",
+        "run_id": 47048338622,
+        "logs_url": null,
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1
+          },
+          {
+            "name": "Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2
+          },
+          {
+            "name": "Run sudo apt-get update",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3
+          },
+          {
+            "name": "Hash-bound native 10000-step campaign",
+            "status": "completed",
+            "conclusion": "failure",
+            "number": 4
+          },
+          {
+            "name": "Run actions/upload-artifact@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 5
+          },
+          {
+            "name": "Post Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 10
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 11
+          }
+        ]
+      }
+    ]
+  },
+  "CI_conclusions": {
+    "success": 18,
+    "failure": 3,
+    "cancelled": 1
+  },
+  "CI_cancelled_note": "D1 seed2026 cancelled; no complete test conclusion. Source of cancellation not established."
+}

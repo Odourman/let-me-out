@@ -1,0 +1,5 @@
+See HEALTH_TO_MAIN_XIII.md for exact immutable refs and native build flags.
+Unpack EXACT_D1_SOURCE.zip. For experiment E1/E2/E3/E4 apply patches/EX.patch from repository root with git apply, then run build_finish.py with all documented flags.
+Stock Gopher2600 v0.57.2 SHA256 801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da.
+New raster tool lives in health-d1-lab/raster_lab.py and expects build directory BIN/SYM.
+Experiments are test-only, baseline FAIL. No ROM here is release approved.

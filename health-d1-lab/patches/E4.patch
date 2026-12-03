@@ -1,0 +1,22 @@
+diff --git a/rom/fullgame/final_video.asm b/rom/fullgame/final_video.asm
+index 91334f7..0f32823 100644
+--- a/rom/fullgame/final_video.asm
++++ b/rom/fullgame/final_video.asm
+@@ -425,6 +425,8 @@ PrimeSync:
+ 
+ BottomBorder:
+  sta WSYNC
++ lda (P0Ptr),y
++ sta GRP0
+  lda #$f0
+  sta PF0
+  lda #$ff
+@@ -447,8 +449,6 @@ BottomPFReady:
+  ENDIF
+  ENDIF
+  sta PF2
+- lda (P0Ptr),y
+- sta GRP0
+  lda #0
+  sta GRP1
+  sta ENAM0
