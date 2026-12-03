@@ -6,7 +6,9 @@ FFNormal:
  sbc #40
 FFMod20:
  cmp #20
- bcc FFPhase
+ bcs FFSub20
+ jmp FFPhase
+FFSub20:
  sbc #20
  jmp FFPhase
 FFDefault:
