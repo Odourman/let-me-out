@@ -367,6 +367,10 @@ CardinalY:
  ; Bank1 VBLANK bridge: STA $FFF8 executes there, next PC here.
  ds 3,$ff
  jmp FPrep
+ include "f_retry.inc"
+ IF * > $ff76
+ ERR
+ ENDIF
  ELSE
  include "final_pos_high.inc"
  ENDIF
