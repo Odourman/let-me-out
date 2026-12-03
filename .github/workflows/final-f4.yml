@@ -1,7 +1,7 @@
-name: F4.1 prior-missed mask priority native builds
+name: F4.1 combined raster correction and assist native builds
 on:
   push:
-    branches: [rom-dev/final-f41-missed-mask]
+    branches: [rom-dev/final-f41-combined]
     paths: ['rom/fullgame/**', '.github/workflows/final-f4.yml', 'tests/final-f4/**']
 permissions:
   contents: read
@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [miss, miss-tail]
+        variant: [tail-yellow, miss-yellow, miss-tail-yellow]
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y dasm
@@ -22,8 +22,9 @@ jobs:
           set -euxo pipefail
           r="$RUNNER_TEMP/f";mkdir -p "$r"
           case "${{ matrix.variant }}" in
-            miss) ext="--f-ai --f-four --f-miss";;
-            miss-tail) ext="--f-ai --f-four --f-miss --f-tail";;
+            tail-yellow) ext="--f-ai --f-four --f-tail --f-yellow";;
+            miss-yellow) ext="--f-ai --f-four --f-miss --f-yellow";;
+            miss-tail-yellow) ext="--f-ai --f-four --f-miss --f-tail --f-yellow";;
           esac
           for n in 1 2;do
             # Generator rewrites collision.inc. Restore source between builds.
@@ -48,7 +49,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [miss, miss-tail]
+        variant: [tail-yellow, miss-yellow, miss-tail-yellow]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
