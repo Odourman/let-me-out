@@ -361,6 +361,11 @@ CardinalY:
  ENDIF
  ENDIF
  include "init_forms.inc"
+ IF F_AI && D3_PLANNER && BOOT_ONLY
+ ORG $ff26
+FPrepBridge:
+ sta $fff8
+ ENDIF
  IF FINAL_ARCADE
  IF F_AI
  ORG $ff26
