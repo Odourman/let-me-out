@@ -177,6 +177,7 @@ FPeerNext:
  beq FPrepDone
  cmp #$ff
  beq FPrepDone
+ lda $de ; restore signed conflict delta after magnitude gate
  ENDIF
  beq FPrepDone
  bmi FPreferVertical
