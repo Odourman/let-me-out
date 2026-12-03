@@ -1,0 +1,68 @@
+{
+  "status": "OFFLINE_ADVISORY_ONLY",
+  "selection_checks": 1920,
+  "table_data_bytes": 362,
+  "reserved_with_helper": 458,
+  "placement": [
+    {
+      "name": "CountBase",
+      "start": "0xf0d9",
+      "bytes": 32
+    },
+    {
+      "name": "Third",
+      "start": "0xfbba",
+      "bytes": 60
+    },
+    {
+      "name": "Rank",
+      "start": "0xfc96",
+      "bytes": 100
+    },
+    {
+      "name": "SelectRows0to3",
+      "start": "0xf680",
+      "bytes": 128
+    },
+    {
+      "name": "SelectRow4",
+      "start": "0xf900",
+      "bytes": 32
+    },
+    {
+      "name": "RowLowHigh",
+      "start": "0xfa88",
+      "bytes": 10
+    },
+    {
+      "name": "helper_capacity",
+      "start": "0xf400",
+      "bytes": 96
+    }
+  ],
+  "helper_estimated_bytes": 94,
+  "helper_call_worst_cycles": 124,
+  "cycle_ledger": {
+    "JSR": 6,
+    "key_gate": 7,
+    "mask_unrolled": 37,
+    "save_mask_tax": 5,
+    "count_rank_row_lookup_store_restore_RTS": 69
+  },
+  "additional_over_original12_cycles": 112,
+  "scratch": {
+    "mask_then_saved_priority": "$ee",
+    "count_base_then_pointer_high": "$ed",
+    "pointer_low": "$ec"
+  },
+  "pair_interval_checks": {
+    "9": 23104,
+    "7": 23104
+  },
+  "packed_pair_masks_hex": {
+    "9": "f0ffff07f8ffff07fcffff07c0ffff07c0ffff7fc0ffff3fc0ffff1fe0ffff0f",
+    "7": "c0ffff07e0ffff07f0ffff0700ffff0700ffff7f00ffff3f00ffff1f80ffff0f"
+  },
+  "pair_masks_bytes_each": 32,
+  "warning": "Packed bit lookup is ROM-efficient, not automatically CPU-efficient. No measured candidate speedup. Generic player/top-exit geometry not covered by the 8..159 NPC/key proof."
+}

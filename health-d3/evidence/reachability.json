@@ -1,0 +1,506 @@
+{
+  "method": "Static F6 graph: all reset-bank roots; both branches; JSR caller continuation; every indirect JMP overapproximated by all compiled instruction starts in that bank. Valid noncorrupt stack only.",
+  "visited_instructions": 3865,
+  "unclassified_destinations": [],
+  "indirect_jumps": [
+    [
+      0,
+      "0xf1e2"
+    ],
+    [
+      0,
+      "0xf299"
+    ],
+    [
+      3,
+      "0xf1e2"
+    ],
+    [
+      3,
+      "0xf299"
+    ]
+  ],
+  "bank_transitions": [
+    [
+      0,
+      "0xff80",
+      0,
+      "0xff83"
+    ],
+    [
+      1,
+      "0xff80",
+      0,
+      "0xff83"
+    ],
+    [
+      2,
+      "0xff80",
+      0,
+      "0xff83"
+    ],
+    [
+      3,
+      "0xff80",
+      0,
+      "0xff83"
+    ],
+    [
+      0,
+      "0xff92",
+      1,
+      "0xff95"
+    ],
+    [
+      1,
+      "0xff9b",
+      0,
+      "0xff9e"
+    ],
+    [
+      0,
+      "0xffb5",
+      1,
+      "0xffb8"
+    ],
+    [
+      0,
+      "0xffa1",
+      1,
+      "0xffa4"
+    ],
+    [
+      1,
+      "0xff86",
+      2,
+      "0xff89"
+    ],
+    [
+      2,
+      "0xffd0",
+      1,
+      "0xffd3"
+    ],
+    [
+      2,
+      "0xfa90",
+      1,
+      "0xfa93"
+    ],
+    [
+      1,
+      "0xfa96",
+      2,
+      "0xfa99"
+    ],
+    [
+      2,
+      "0xff8c",
+      0,
+      "0xff8f"
+    ],
+    [
+      2,
+      "0xff76",
+      3,
+      "0xff79"
+    ],
+    [
+      1,
+      "0xffad",
+      0,
+      "0xffb0"
+    ],
+    [
+      1,
+      "0xffb1",
+      3,
+      "0xffb4"
+    ],
+    [
+      3,
+      "0xffb5",
+      1,
+      "0xffb8"
+    ],
+    [
+      3,
+      "0xffa1",
+      1,
+      "0xffa4"
+    ],
+    [
+      0,
+      "0xff76",
+      3,
+      "0xff79"
+    ],
+    [
+      0,
+      "0xff86",
+      2,
+      "0xff89"
+    ],
+    [
+      0,
+      "0xff8c",
+      0,
+      "0xff8f"
+    ],
+    [
+      0,
+      "0xff9b",
+      0,
+      "0xff9e"
+    ],
+    [
+      3,
+      "0xff76",
+      3,
+      "0xff79"
+    ],
+    [
+      3,
+      "0xff86",
+      2,
+      "0xff89"
+    ],
+    [
+      3,
+      "0xff8c",
+      0,
+      "0xff8f"
+    ],
+    [
+      3,
+      "0xff92",
+      1,
+      "0xff95"
+    ],
+    [
+      3,
+      "0xff9b",
+      0,
+      "0xff9e"
+    ]
+  ],
+  "regions": [
+    {
+      "name": "old_plan_setup_position_low",
+      "start": "0xf690",
+      "end_exclusive": "0xf900",
+      "bytes": 624,
+      "reached_code": [],
+      "conservative_data_references": [
+        [
+          "0xf057",
+          "ORA",
+          "aby",
+          "0xf66b",
+          "0xf76a"
+        ],
+        [
+          "0xf098",
+          "ORA",
+          "aby",
+          "0xf66b",
+          "0xf76a"
+        ],
+        [
+          "0xf04e",
+          "LDA",
+          "aby",
+          "0xf664",
+          "0xf763"
+        ],
+        [
+          "0xf08f",
+          "LDA",
+          "aby",
+          "0xf67d",
+          "0xf77c"
+        ],
+        [
+          "0xf146",
+          "LDA",
+          "abx",
+          "0xf672",
+          "0xf771"
+        ],
+        [
+          "0xf049",
+          "LDA",
+          "aby",
+          "0xf65d",
+          "0xf75c"
+        ],
+        [
+          "0xf456",
+          "LDA",
+          "abx",
+          "0xf5d9",
+          "0xf6d8"
+        ],
+        [
+          "0xf08a",
+          "LDA",
+          "aby",
+          "0xf676",
+          "0xf775"
+        ],
+        [
+          "0xf630",
+          "LDA",
+          "abx",
+          "0xf5f9",
+          "0xf6f8"
+        ]
+      ],
+      "domain_refined_references": [
+        {
+          "pc": "0xf057",
+          "index_range": [
+            0,
+            6
+          ],
+          "effective_addresses": [
+            "0xf66b",
+            "0xf671"
+          ],
+          "proof": "SpawnDir seven anchors"
+        },
+        {
+          "pc": "0xf098",
+          "index_range": [
+            0,
+            6
+          ],
+          "effective_addresses": [
+            "0xf66b",
+            "0xf671"
+          ],
+          "proof": "SpawnDir seven anchors"
+        },
+        {
+          "pc": "0xf04e",
+          "index_range": [
+            0,
+            6
+          ],
+          "effective_addresses": [
+            "0xf664",
+            "0xf66a"
+          ],
+          "proof": "SpawnY seven anchors"
+        },
+        {
+          "pc": "0xf08f",
+          "index_range": [
+            0,
+            6
+          ],
+          "effective_addresses": [
+            "0xf67d",
+            "0xf683"
+          ],
+          "proof": "LaterSpawnY seven anchors"
+        },
+        {
+          "pc": "0xf146",
+          "index_range": [
+            0,
+            3
+          ],
+          "effective_addresses": [
+            "0xf672",
+            "0xf675"
+          ],
+          "proof": "RoomNumber"
+        },
+        {
+          "pc": "0xf049",
+          "index_range": [
+            0,
+            6
+          ],
+          "effective_addresses": [
+            "0xf65d",
+            "0xf663"
+          ],
+          "proof": "SpawnX seven anchors"
+        },
+        {
+          "pc": "0xf456",
+          "index_range": [
+            0,
+            31
+          ],
+          "effective_addresses": [
+            "0xf5d9",
+            "0xf5f8"
+          ],
+          "proof": "ColumnMask and31"
+        },
+        {
+          "pc": "0xf08a",
+          "index_range": [
+            0,
+            6
+          ],
+          "effective_addresses": [
+            "0xf676",
+            "0xf67c"
+          ],
+          "proof": "LaterSpawnX seven anchors"
+        },
+        {
+          "pc": "0xf630",
+          "index_range": [
+            0,
+            31
+          ],
+          "effective_addresses": [
+            "0xf5f9",
+            "0xf618"
+          ],
+          "proof": "BoxMask and31"
+        }
+      ],
+      "reclaimable_after_domain_checks": true
+    },
+    {
+      "name": "old_assist_and_plan_data",
+      "start": "0xfd00",
+      "end_exclusive": "0xfe50",
+      "bytes": 336,
+      "reached_code": [],
+      "conservative_data_references": [
+        [
+          "0xfb8b",
+          "LDA",
+          "abx",
+          "0xfded",
+          "0xfeec"
+        ],
+        [
+          "0xf9cc",
+          "LDA",
+          "abx",
+          "0xfc6e",
+          "0xfd6d"
+        ],
+        [
+          "0xfb87",
+          "LDA",
+          "abx",
+          "0xfc6e",
+          "0xfd6d"
+        ]
+      ],
+      "domain_refined_references": [
+        {
+          "pc": "0xfb8b",
+          "index_range": [
+            128,
+            255
+          ],
+          "effective_addresses": [
+            "0xfe6d",
+            "0xfeec"
+          ],
+          "proof": "FinalModHigh sign-set X only"
+        },
+        {
+          "pc": "0xf9cc",
+          "index_range": [
+            0,
+            60
+          ],
+          "effective_addresses": [
+            "0xfc6e",
+            "0xfcaa"
+          ],
+          "proof": "CurveOuter FrameClock"
+        },
+        {
+          "pc": "0xfb87",
+          "index_range": [
+            0,
+            127
+          ],
+          "effective_addresses": [
+            "0xfc6e",
+            "0xfced"
+          ],
+          "proof": "FinalModLow nonnegative X only"
+        }
+      ],
+      "reclaimable_after_domain_checks": true
+    },
+    {
+      "name": "old_refine",
+      "start": "0xfa71",
+      "end_exclusive": "0xfa8a",
+      "bytes": 25,
+      "reached_code": [],
+      "conservative_data_references": [
+        [
+          "0xf9dd",
+          "ORA",
+          "abx",
+          "0xf9e4",
+          "0xfae3"
+        ]
+      ],
+      "domain_refined_references": [
+        {
+          "pc": "0xf9dd",
+          "index_range": [
+            0,
+            3
+          ],
+          "effective_addresses": [
+            "0xf9e4",
+            "0xf9e7"
+          ],
+          "proof": "CurveOuter two ROL bits"
+        }
+      ],
+      "reclaimable_after_domain_checks": true
+    },
+    {
+      "name": "old_position_high",
+      "start": "0xff26",
+      "end_exclusive": "0xff76",
+      "bytes": 80,
+      "reached_code": [],
+      "conservative_data_references": [
+        [
+          "0xf3a4",
+          "ADC",
+          "aby",
+          "0xfeed",
+          "0xffec"
+        ]
+      ],
+      "domain_refined_references": [
+        {
+          "pc": "0xf3a4",
+          "index_range": [
+            0,
+            15
+          ],
+          "effective_addresses": [
+            "0xfeed",
+            "0xfefc"
+          ],
+          "proof": "fixed 16-entry cardinal"
+        }
+      ],
+      "reclaimable_after_domain_checks": true
+    }
+  ],
+  "indirect_data_domain": "MapPtr F9..FC, offset0..109; full box bounds before tile lookup; FA71 follows 110-byte collision. Valid noncorrupt stack/RAM assumed.",
+  "candidate_reclaim_bytes": 1065,
+  "status": "source/listing proof in documented valid-state domains, no bytes removed"
+}

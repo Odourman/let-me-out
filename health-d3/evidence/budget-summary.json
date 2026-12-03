@@ -1,0 +1,104 @@
+{
+  "total_steps": 30870,
+  "points": 6579,
+  "runs": [
+    {
+      "event": "budget_summary",
+      "unix_ns": 1796306216888771055,
+      "samples": 888,
+      "completed": 4000,
+      "bad": [],
+      "minima": {
+        "WaitBlank": 515,
+        "Overscan": 163
+      },
+      "expired": 0
+    },
+    {
+      "event": "budget_summary",
+      "unix_ns": 1796306346927972835,
+      "samples": 2174,
+      "completed": 10000,
+      "bad": [],
+      "minima": {
+        "WaitBlank": 590,
+        "Overscan": 93
+      },
+      "expired": 0
+    },
+    {
+      "event": "budget_summary",
+      "unix_ns": 1796306305563588028,
+      "samples": 1705,
+      "completed": 8170,
+      "bad": [],
+      "minima": {
+        "WaitBlank": 590,
+        "Overscan": 206
+      },
+      "expired": 0
+    },
+    {
+      "event": "budget_summary",
+      "unix_ns": 1796306255440602464,
+      "samples": 1222,
+      "completed": 5700,
+      "bad": [],
+      "minima": {
+        "WaitBlank": 591,
+        "Overscan": 112
+      },
+      "expired": 0
+    },
+    {
+      "event": "budget_summary",
+      "unix_ns": 1796306193412702540,
+      "samples": 590,
+      "completed": 3000,
+      "bad": [],
+      "minima": {
+        "WaitBlank": 590,
+        "Overscan": 531
+      },
+      "expired": 0
+    }
+  ],
+  "phases": {
+    "WaitBlank": {
+      "count": 3251,
+      "minimum": {
+        "seed": 911,
+        "step": 2121,
+        "tv": "FR=2120 SL=033 CL=076\n",
+        "timer": "INTIM=0x09 remn=0x03 intv=TIM64T TIMINT=false\n",
+        "until_zero": 515,
+        "until_underflow": 579
+      },
+      "expired": 0,
+      "floor_key": {
+        "count": 87,
+        "min_to_zero": 515,
+        "seed": 911,
+        "step": 2121
+      }
+    },
+    "Overscan": {
+      "count": 3328,
+      "minimum": {
+        "seed": 777,
+        "step": 9336,
+        "tv": "FR=9335 SL=256 CL=-05\n",
+        "timer": "INTIM=0x02 remn=0x1d intv=TIM64T TIMINT=false\n",
+        "until_zero": 93,
+        "until_underflow": 157
+      },
+      "expired": 0,
+      "floor_key": {
+        "count": 87,
+        "min_to_zero": 317,
+        "seed": 777,
+        "step": 3758
+      }
+    }
+  }
+}
