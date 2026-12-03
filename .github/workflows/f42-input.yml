@@ -1,0 +1,147 @@
+name: F4.2 critical input recovery diagnostic
+on:
+  push:
+    branches: [rom-dev/f42-input-recovery]
+    paths: ['.github/workflows/f42-input.yml','tests/f42/**']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  gopher:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: f4
+            artifact: F4-build-f4
+            run: 47159917136
+            hash: b340f991ebbadf038946ceff2e5413d450edd4748d187961d2a82068c9311a00
+          - variant: tail-yellow
+            artifact: F41-build-tail-yellow
+            run: 47171000340
+            hash: 7473f62f97a9f0543a1c82ff0bd17e4c4dc2e09532bb196eeb7d0f36c5af1d0f
+          - variant: miss-tail-yellow
+            artifact: F41-build-miss-tail-yellow
+            run: 47171000340
+            hash: 6c134aa3dbb237f46a034b85aaa43c60b48fe0d9ed5d09194cf24add7c3f38be
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ matrix.run }}
+          name: ${{ matrix.artifact }}
+          path: ${{ runner.temp }}/f
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47171249037
+          name: F41-adaptive-miss-tail-yellow-211
+          path: ${{ runner.temp }}/trace
+      - name: Verify native builds and exercise controller responses
+        run: |
+          set -euxo pipefail
+          sudo apt-get update
+          sudo apt-get install -y dasm python3-pil python3-numpy libsdl2-2.0-0 libgl1
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+          r="$RUNNER_TEMP/e";mkdir -p "$r"
+          b="$RUNNER_TEMP/f";rom="$b/build1/let-me-out.bin"
+          cmp "$rom" "$b/build2/let-me-out.bin"
+          echo "${{ matrix.hash }}  $rom" | sha256sum -c
+          sha256sum "$rom" >"$r/ROM-SHA256"
+          export LMO_ANIMATION_POLISH=1 LMO_CURVE_AUDIO=1 LMO_NPC_COUNT=4
+          python3 tests/f42/gopher_input.py "$rom" "$r/captures" "$RUNNER_TEMP/trace/natural.log" >"$r/input.jsonl" 2>&1 || { tail -50 "$r/input.jsonl";exit 1; }
+          grep -E '"event": "(input_summary|gameover_restart|menu_start)"' "$r/input.jsonl"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: F42-gopher-${{ matrix.variant }}
+          path: ${{ runner.temp }}/e
+          retention-days: 30
+  stella:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: f4
+            artifact: F4-build-f4
+            run: 47159917136
+            version: '6.7.1'
+            mode: auto
+            hash: b340f991ebbadf038946ceff2e5413d450edd4748d187961d2a82068c9311a00
+          - variant: tail-yellow
+            artifact: F41-build-tail-yellow
+            run: 47171000340
+            version: '6.7.1'
+            mode: auto
+            hash: 7473f62f97a9f0543a1c82ff0bd17e4c4dc2e09532bb196eeb7d0f36c5af1d0f
+          - variant: miss-tail-yellow
+            artifact: F41-build-miss-tail-yellow
+            run: 47171000340
+            version: '6.7.1'
+            mode: auto
+            hash: 6c134aa3dbb237f46a034b85aaa43c60b48fe0d9ed5d09194cf24add7c3f38be
+          - variant: miss-tail-yellow
+            artifact: F41-build-miss-tail-yellow
+            run: 47171000340
+            version: '6.7.1'
+            mode: forced
+            hash: 6c134aa3dbb237f46a034b85aaa43c60b48fe0d9ed5d09194cf24add7c3f38be
+          - variant: miss-tail-yellow
+            artifact: F41-build-miss-tail-yellow
+            run: 47171000340
+            version: '6.7.1'
+            mode: wrong-port
+            hash: 6c134aa3dbb237f46a034b85aaa43c60b48fe0d9ed5d09194cf24add7c3f38be
+          - variant: miss-tail-yellow
+            artifact: F41-build-miss-tail-yellow
+            run: 47171000340
+            version: '7.0'
+            mode: auto
+            hash: 6c134aa3dbb237f46a034b85aaa43c60b48fe0d9ed5d09194cf24add7c3f38be
+          - variant: miss-tail-yellow
+            artifact: F41-build-miss-tail-yellow
+            run: 47171000340
+            version: '7.0'
+            mode: forced
+            hash: 6c134aa3dbb237f46a034b85aaa43c60b48fe0d9ed5d09194cf24add7c3f38be
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ matrix.run }}
+          name: ${{ matrix.artifact }}
+          path: ${{ runner.temp }}/f
+      - name: Stock Stella frontend behavioral test
+        run: |
+          set -euxo pipefail
+          sudo apt-get update
+          sudo apt-get install -y stella xvfb xdotool x11-utils python3-pil ffmpeg
+          if test "${{ matrix.version }}" = 7.0; then
+            curl -fL --retry 3 https://github.com/stella-emu/stella/releases/download/7.0/stella_7.0_amd64.deb -o "$RUNNER_TEMP/stella7.deb"
+            sudo apt-get install -y "$RUNNER_TEMP/stella7.deb"
+          fi
+          r="$RUNNER_TEMP/e";mkdir -p "$r"
+          rom="$RUNNER_TEMP/f/build1/let-me-out.bin"
+          echo "${{ matrix.hash }}  $rom" | sha256sum -c
+          sha256sum "$rom" >"$r/ROM-SHA256"
+          dpkg-query -W stella | tee "$r/version"
+          xvfb-run -a stella -rominfo "$rom" >"$r/rominfo.txt" 2>&1 || true
+          cat "$r/rominfo.txt"
+          xvfb-run -a -s '-screen 0 960x720x24' python3 tests/f42/stella_input.py "$rom" "$r/captures" --mode "${{ matrix.mode }}" >"$r/input.jsonl" 2>&1 || { tail -60 "$r/input.jsonl";exit 1; }
+          cat "$r/input.jsonl"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: F42-stella-${{ matrix.variant }}-${{ matrix.version }}-${{ matrix.mode }}
+          path: ${{ runner.temp }}/e
+          retention-days: 30
