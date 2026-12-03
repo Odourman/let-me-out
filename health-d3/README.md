@@ -20,3 +20,5 @@ python3 health-d3/tools/horizontal_applicability.py
 ```
 
 The 1065-byte reclaim and458-byte factorized allocation are advisory analyses. No frozen ROM byte was removed or modified. Reachability refinement documents the required valid index domains, not corrupt-RAM behavior. Finite tests are not WCET; injected fixtures are not natural reachability. G5_FORMAL_OPEN; INDEPENDENT_VERIFICATION=NOT_RUN.
+
+[Report copy on official Drive](https://drive.google.com/file/d/1Dx3t3eKP_w8pKNY1KoxmkfrVktdw8dzG/view). Report and complete ZIP were downloaded again: report byte-identical; ZIP size/SHA/233 entries/CRC match. See reports/DELIVERY_READBACK.json.
