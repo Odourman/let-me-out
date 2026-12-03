@@ -61,6 +61,9 @@ D3PlanMeasureNext:
  ELSE
  IF F_MISS
  jsr F41MissPriority
+ IF F_CACHE_MISS
+ sta Tmp ; only live within planner, FPrep reuses it afterward
+ ENDIF
  ELSE
  lda D3PriorityTable,x
  and #7
@@ -128,12 +131,16 @@ D3StartSort:
  IF F_FAIR
  lda PlanMin
  ELSE
+ IF F_CACHE_MISS
+ lda Tmp
+ ELSE
  ldx FrameClock
  IF F_MISS
  jsr F41MissPriority
  ELSE
  lda D3PriorityTable,x
  and #7
+ ENDIF
  ENDIF
  ENDIF
  sta Priority

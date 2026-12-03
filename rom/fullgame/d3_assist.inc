@@ -13,12 +13,16 @@ D3AssistPlan:
 F4AssistMinReady:
  sta PlanActor
  ENDIF
+ IF F_CACHE_MISS
+ lda Tmp
+ ELSE
  ldx FrameClock
  IF F_MISS
  jsr F41MissPriority
  ELSE
  lda D3PriorityTable,x
  and #7
+ ENDIF
  ENDIF
  clc
  adc #2
