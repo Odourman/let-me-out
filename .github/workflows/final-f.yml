@@ -86,7 +86,7 @@ jobs:
           python3 health-d3/tools/new_dense128.py "$rom" >"$r/dense128.jsonl" 2>&1
           python3 health-d3/tools/raster_lab.py "$b" "$r/edge" --suite edge >"$r/edge.jsonl" 2>&1
           python3 tests/final-f/pair_corpus.py
-          python3 health-d3/tools/raster_lab.py "$b" "$r/pairs" --suite pairs --phases 12 >"$r/pairs.jsonl" 2>&1
+          python3 health-d3/tools/f_pair_raster.py "$b" "$r/pairs" --phases 12 >"$r/pairs.jsonl" 2>&1
           cat "$r/edge/summary.json" "$r/pairs/summary.json"
           grep -hE 'fixture_summary|uninterrupted_frame' "$r/"*.jsonl
       - uses: actions/upload-artifact@v4
