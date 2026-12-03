@@ -1,0 +1,83 @@
+name: D3 legal mixed raster
+on:
+  push:
+    branches: [rom-dev/final-d3-extra-regressions]
+    paths: ['.github/workflows/final-d3-mixed.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  mixed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47086267276
+          name: D3-native-builds
+          path: /tmp/d3
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y dasm python3-pil python3-numpy libsdl2-2.0-0 libgl1
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown -R "$USER" /workspace/.g5ar-env01
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+          git fetch origin 70d8963ae23408b8c0a8fc81fda43ab61f8a71dd
+          git archive FETCH_HEAD health-d2/tools | tar -x
+      - run: |
+          set -euxo pipefail
+          mkdir -p /tmp/mixed
+          echo '3b537293cebb76bd9e1b0eb5abe578a5455e20673a978852786e4425d7e1ef32  /tmp/d3/d3-1/let-me-out.bin' | sha256sum -c
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('health-d2/tools/raster_lab.py')
+          s=p.read_text()
+          replacement="""def corpus():
+              rng=random.Random(6527)
+              for room,rows in enumerate(maps):
+                  legal=[(x,y) for y in range(8,160) for x in range(4,149) if walkable(rows,(x,y))]
+                  for count in range(1,6):
+                      for variant in range(2):
+                          key=count<5
+                          for trial in range(200):
+                              chosen=[]
+                              for i in range(count+2+int(key)):
+                                  avail=[q for q in legal if all(abs(q[0]-x)>=9 or abs(q[1]-y)>=10 for x,y in chosen)]
+                                  if variant==0 and 1<=i<=count:
+                                      avail=[q for q in avail if all(abs(q[1]-y)>=13 for x,y in chosen[1:])]
+                                  if not avail:break
+                                  chosen.append(rng.choice(avail))
+                              if len(chosen)==count+2+int(key):break
+                          else:raise RuntimeError('no legal fixture')
+                          player=chosen[0];actors=chosen[1:count+1];shot=chosen[-1]
+                          ex={0x84:variant,0x85:shot[0],0x86:shot[1]+4,0x87:8,0xa9:(room*5+count+variant)%12,0x88:variant,0xae:count if key else 0}
+                          if key:ex.update({0xb0:chosen[-2][0],0xb1:chosen[-2][1]})
+                          yield f'{room}-mixed-{count}-{variant}',room,player,actors,tuple((room+count+i+variant)%8 for i in range(count)),key,ex
+                  for life in (12,24):
+                      chosen=[]
+                      for i in range(5):
+                          chosen.append(rng.choice([q for q in legal if all(abs(q[0]-x)>=9 or abs(q[1]-y)>=10 for x,y in chosen)]))
+                      yield f'{room}-death-{life}',room,chosen[0],chosen[1:3],(2,7),True,{0xa0:life,0xae:4,0xb0:chosen[3][0],0xb1:chosen[3][1],0x84:1,0x85:chosen[4][0],0x86:chosen[4][1]+4,0x87:8,0xa9:11}
+          """
+          s=s[:s.index('def corpus():')]+replacement+s[s.index("record('identity',rom_sha256="):]
+          Path('health-d2/tools/d3_mixed_raster.py').write_text(s)
+          PY
+          cp health-d2/tools/d3_mixed_raster.py /tmp/mixed/
+          python3 health-d2/tools/d3_mixed_raster.py /tmp/d3/d3-1 /tmp/mixed/d3 --phases 12 >/tmp/mixed/d3.log
+          python3 - <<'PY'
+          import json
+          s=json.load(open('/tmp/mixed/d3/summary.json'))
+          print(json.dumps(s))
+          assert s['summary']['frames']==576 and s['summary']['regular262']==576,s
+          # Missing/extra pixel counters are measured, not suppressed or relabelled.
+          assert not any(s['summary'].get(k,0) for k in ('white_extra','player_missing','yellow_extra','shot_missing','wall_missing','gold_extra','key_lit_missing')),s
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: D3-legal-mixed
+          path: /tmp/mixed
