@@ -80,7 +80,7 @@ for y in range(176):
  s=y-2
  while s>=9 and (s%8 not in range(1,5 if a.polish else 6)):s-=1
  starts.append(s if s>=9 else 0)
-plan_data='PlayerMaskAddress = $%04x\n'%v0['PlayerMask']+emit('PriorityTable',[(i%5)|(128 if a.polish and (i%3!=2 if a.fair_key else i%12<8) else 0) for i in range(60)])+('' if a.polish else emit('BlinkTable',[int(i%12<8) for i in range(60)]))+emit('ShapeLo',[v0[n]&255 for n in shape_names])+emit('ShapeHi',[v0[n]>>8 for n in shape_names])+emit('ShapeEnd',[9,9,9,9,9,7]+([9]*5 if a.polish else []))+emit('ActorBits',[1,2,4,8,16,32])
+plan_data='PlayerMaskAddress = $%04x\n'%v0['PlayerMask']+emit('PriorityTable',[(i%5)|(128 if a.polish and (i%3!=2 if a.fair_key else i%12<8) else 0) for i in range(60)])+('' if a.polish else emit('BlinkTable',[int(i%12<8) for i in range(60)]))+emit('ShapeLo',[v0[n]&255 for n in shape_names])+emit('ShapeHi',[v0[n]>>8 for n in shape_names])+emit('ShapeEnd',[9,9,9,9,8,6]+([9]*4+[7] if a.polish else []))+emit('ActorBits',[1,2,4,8,16,32])
 (HERE/'final_plan_data.inc').write_text(plan_data)
 (HERE/'final_setup_table.inc').write_text(' ORG $f800\n'+emit('SetupTable',starts))
 def position_byte(x):

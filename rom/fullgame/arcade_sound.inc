@@ -11,6 +11,9 @@ MusicBridge:
  sta $fff7
  ORG $fa99
  rts
+ IF FINAL_GAME
+ include "health_measure.inc"
+ ENDIF
  ELSE
  IF CURVE_AUDIO
  ORG $fa6e
