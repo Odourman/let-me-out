@@ -882,8 +882,26 @@ NpcOverlapLoop:
  beq NpcOverlapNext
  lda Life,x
  bpl NpcOverlapNext
+ IF EVENT_PRIORITY
+ ; Same modular AABB predicate, no JSR/RTS or carry normalization.
+ lda TX
+ sec
+ sbc NX,x
+ clc
+ adc #7
+ cmp #15
+ bcs NpcOverlapNext
+ lda TY
+ sec
+ sbc NY,x
+ clc
+ adc #8
+ cmp #17
+ bcc TryAnother
+ ELSE
  jsr Overlap
  bcs TryAnother
+ ENDIF
 NpcOverlapNext:
  dex
  bpl NpcOverlapLoop
@@ -933,6 +951,7 @@ TryAnother:
  rts
 
 ; AABB result carry=1 if candidate overlaps the indexed live actor.
+ IF EVENT_PRIORITY=0
 Overlap:
  lda TX
  sec
@@ -953,6 +972,7 @@ Overlap:
 NoOverlap:
  clc
  rts
+ ENDIF
 
 Touch:
  lda Hunt
