@@ -14,8 +14,12 @@ F4AssistMinReady:
  sta PlanActor
  ENDIF
  ldx FrameClock
+ IF F_MISS
+ jsr F41MissPriority
+ ELSE
  lda D3PriorityTable,x
  and #7
+ ENDIF
  clc
  adc #2
  cmp #NPCCount
@@ -192,6 +196,11 @@ D3AssistUpperInstall:
  sbc #0
  sta P0Ptr+1
 D3AssistAccepted:
+ IF F_MISS
+ lda D3ActorBits,x
+ ora ChosenMask
+ sta ChosenMask
+ ENDIF
  inc PlanCount
  rts
 D3AssistNext:

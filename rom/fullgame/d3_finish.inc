@@ -45,6 +45,10 @@ F4TailTest:
  jsr D3AssistPlan
  ENDIF
 D3PlanSentinel:
+ IF F_MISS
+ lda ChosenMask
+ sta LastDrawn
+ ENDIF
  ldy PlanCount
  lda #255
  sta QueueY,y

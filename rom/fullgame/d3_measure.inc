@@ -1,5 +1,36 @@
 ; D3: exact D2 measurement/reservation, same policy. Bank 1 only.
  include "final_alias.inc"
+ IF F_MISS
+ ; Reuse reserved fifth coordinate byte as non-actor render history.
+ ; InitRoom zeroes it; all four actor loops exclude it. No Life+4 reuse.
+LastDrawn=NX+4
+ ORG $f0d9
+F41MissPriority:
+ lda D3PriorityTable,x
+ and #3
+ tax
+ ldy #4
+F41MissScan:
+ lda Life,x
+ bpl F41MissNext
+ lda D3ActorBits,x
+ bit LastDrawn
+ beq F41MissFound
+F41MissNext:
+ inx
+ txa
+ and #3
+ tax
+ dey
+ bne F41MissScan
+F41MissFound:
+ txa
+ ldx FrameClock
+ rts
+ IF * > $f100
+ ERR
+ ENDIF
+ ENDIF
  include "d3_setup_data.inc"
  ORG $f1b0
 D3Plan:
@@ -28,8 +59,12 @@ D3PlanMeasureNext:
  jsr FFairPriority
  lda PlanMin
  ELSE
+ IF F_MISS
+ jsr F41MissPriority
+ ELSE
  lda D3PriorityTable,x
  and #7
+ ENDIF
  ENDIF
  sta Priority
  lda KeyState
@@ -94,8 +129,12 @@ D3StartSort:
  lda PlanMin
  ELSE
  ldx FrameClock
+ IF F_MISS
+ jsr F41MissPriority
+ ELSE
  lda D3PriorityTable,x
  and #7
+ ENDIF
  ENDIF
  sta Priority
  jmp D3ReservePriority
