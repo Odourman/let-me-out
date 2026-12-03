@@ -1,3 +1,6 @@
+ IFNCONST F_EDGE
+F_EDGE=0
+ ENDIF
  processor 6502
  IFNCONST D3_PLANNER
 D3_PLANNER=0
@@ -428,6 +431,10 @@ PrimeSync:
 
 BottomBorder:
  sta WSYNC
+ IF F_EDGE
+ lda #0
+ sta GRP1
+ ENDIF
  lda (P0Ptr),y
  sta GRP0
  lda #$f0
@@ -453,7 +460,9 @@ BottomPFReady:
  ENDIF
  sta PF2
  lda #0
+ IF F_EDGE=0
  sta GRP1
+ ENDIF
  sta ENAM0
  iny
  cpy #176

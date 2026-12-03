@@ -1,7 +1,7 @@
-name: Final F native variant trials
+name: Final F edge and horizontal repair
 on:
   push:
-    branches: [rom-dev/final-f-render-aware]
+    branches: [rom-dev/final-f-edge-repair]
     paths: ['rom/fullgame/**', '.github/workflows/final-f.yml', 'tests/final-f/**']
 permissions:
   contents: read
@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [d3, fair, ai, horizontal, combined]
+        variant: [edge, edge-horizontal, edge-combined]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -25,11 +25,9 @@ jobs:
           set -euxo pipefail
           v=${{ matrix.variant }};r="$RUNNER_TEMP/f";mkdir -p "$r"
           case "$v" in
-            d3) ext="";;
-            fair) ext="--f-fair";;
-            ai) ext="--f-ai";;
-            horizontal) ext="--f-horizontal";;
-            combined) ext="--f-fair --f-ai --f-horizontal";;
+            edge) ext="--f-edge";;
+            edge-horizontal) ext="--f-edge --f-horizontal";;
+            edge-combined) ext="--f-edge --f-horizontal --f-ai";;
           esac
           for n in 1 2;do
             (cd rom/fullgame;python3 build_finish.py $FLAGS $ext --dasm /usr/bin/dasm --out "$r/build$n") >"$r/build$n.log" 2>&1 || { tail -100 "$r/build$n.log";exit 1; }
@@ -53,7 +51,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [d3, fair, ai, horizontal, combined]
+        variant: [edge, edge-horizontal, edge-combined]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -87,8 +85,9 @@ jobs:
           python3 health-d3/tools/budget_fixtures.py "$rom" >"$r/dense.jsonl" 2>&1
           python3 health-d3/tools/new_dense128.py "$rom" >"$r/dense128.jsonl" 2>&1
           python3 health-d3/tools/raster_lab.py "$b" "$r/edge" --suite edge >"$r/edge.jsonl" 2>&1
-          python3 health-d3/tools/raster_lab.py "$b" "$r/broad" --suite broad --phases 12 >"$r/broad.jsonl" 2>&1
-          cat "$r/edge/summary.json" "$r/broad/summary.json"
+          python3 tests/final-f/pair_corpus.py
+          python3 health-d3/tools/raster_lab.py "$b" "$r/pairs" --suite pairs --phases 12 >"$r/pairs.jsonl" 2>&1
+          cat "$r/edge/summary.json" "$r/pairs/summary.json"
           grep -hE 'fixture_summary|uninterrupted_frame' "$r/"*.jsonl
       - uses: actions/upload-artifact@v4
         if: always()
@@ -100,7 +99,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [d3, fair, ai, horizontal, combined]
+        variant: [edge, edge-horizontal, edge-combined]
         seed: [777,911]
     runs-on: ubuntu-24.04
     timeout-minutes: 25
