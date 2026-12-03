@@ -1,0 +1,89 @@
+name: F4 authentic adaptive gameplay
+on:
+  push:
+    branches: [rom-dev/final-f4-natural-av]
+    paths: ['.github/workflows/final-f4-natural-av.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  media:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [f3, f4]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47159917136
+          name: F4-build-${{ matrix.variant }}
+          path: ${{ runner.temp }}/f
+      - name: Install stock pinned tools and original HEALTH probes
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dasm python3-pil python3-numpy libsdl2-2.0-0 libgl1 ffmpeg
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+          git fetch origin 867a5b2467562c82e981798b05dc5ef88504100b
+          git archive FETCH_HEAD health-d3/tools health-d3/evidence/fixture-legality.json | tar -x
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path('health-d3/evidence/fixture-legality.json')
+          (p.parent/'prior-budget-fixtures.jsonl').write_text(json.dumps(dict(event='budget_fixture',expired=True,initial=json.loads(p.read_text())['initial_ram_80_bf']))+'\n')
+          PY
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47160859925
+          name: F4-adaptive-${{ matrix.variant }}-24
+          path: ${{ runner.temp }}/trace
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.0'
+          cache: false
+      - name: Build original Gopher observer with same-execution PCM
+        run: |
+          git clone --depth 1 --branch v0.57.2 https://github.com/JetSetIlly/Gopher2600.git "$RUNNER_TEMP/gopher"
+          cd "$RUNNER_TEMP/gopher"
+          mkdir -p cmd/lmoheadless
+          cp "$GITHUB_WORKSPACE/rom/fullgame/lmoheadless.go.txt" cmd/lmoheadless/main.go
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('hardware/television/television.go');s=p.read_text()
+          a='// process all pixel renderers\n'
+          assert s.count(a)==1
+          p.write_text(s.replace(a,'tv.flushAudioSignal()\n\t'+a))
+          PY
+          git diff >"$RUNNER_TEMP/gopher-capture.patch"
+          go build -o /workspace/.g5ar-env01/bin/gopher2600 ./cmd/lmoheadless
+      - name: Independent adaptive controller input, native video and raw TIA audio
+        run: |
+          set -euxo pipefail
+          export LMO_NPC_COUNT=4; if test "${{ matrix.variant }}" = f3;then export LMO_NPC_COUNT=5;fi
+          r="$RUNNER_TEMP/e";mkdir -p "$r";rom="$RUNNER_TEMP/f/build1/let-me-out.bin"
+          cp "$RUNNER_TEMP/gopher-capture.patch" "$r/"
+          git -C "$RUNNER_TEMP/gopher" rev-parse HEAD >"$r/gopher-source-commit.txt"
+          cp tests/final-f4/replay.py rom/fullgame/audit_keyblind_replay.py
+          cd rom/fullgame
+          export LMO_ANIMATION_POLISH=1 LMO_CURVE_AUDIO=1
+          cp "$RUNNER_TEMP/trace/natural.log" "$r/natural.log"
+          LMO_PCM_PREFIX="$r/tia" python3 audit_keyblind_replay.py "$rom" "$r/natural.log" "$r/video" --new-gait >"$r/video.log" 2>&1 || { tail -40 "$r/video.log";exit 1; }
+          grep '"event": "video_summary"' "$r/video.log"
+          python3 mux_native_pcm.py "$r"
+          ffprobe -v error -show_streams -show_format -of json "$r/gameplay-native-tia.mp4" >"$r/ffprobe.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: F4-natural-av-${{ matrix.variant }}
+          path: ${{ runner.temp }}/e/
+          retention-days: 30
