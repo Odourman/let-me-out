@@ -1,7 +1,7 @@
-name: Final F4 four-android native builds
+name: F4.1 native build and stress variants
 on:
   push:
-    branches: [rom-dev/final-f4-four-android]
+    branches: [rom-dev/final-f41-advanced]
     paths: ['rom/fullgame/**', '.github/workflows/final-f4.yml', 'tests/final-f4/**']
 permissions:
   contents: read
@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [f3, f4, f4-no-ai]
+        variant: [f4, tail, pack20, pack40, gated, yellow, pack-tail]
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y dasm
@@ -22,9 +22,13 @@ jobs:
           set -euxo pipefail
           r="$RUNNER_TEMP/f";mkdir -p "$r"
           case "${{ matrix.variant }}" in
-            f3) ext="--f-ai";;
             f4) ext="--f-ai --f-four";;
-            f4-no-ai) ext="--f-four";;
+            tail) ext="--f-ai --f-four --f-tail";;
+            pack20) ext="--f-ai --f-four --f-throughput 1";;
+            pack40) ext="--f-ai --f-four --f-throughput 2";;
+            gated) ext="--f-ai --f-four --f-gate";;
+            yellow) ext="--f-ai --f-four --f-yellow";;
+            pack-tail) ext="--f-ai --f-four --f-throughput 1 --f-tail";;
           esac
           for n in 1 2;do
             # Generator rewrites collision.inc. Restore source between builds.
@@ -34,14 +38,14 @@ jobs:
           cmp "$r/build1/let-me-out.bin" "$r/build2/let-me-out.bin"
           test "$(stat -c %s "$r/build1/let-me-out.bin")" -eq 16384
           sha256sum "$r/build1/let-me-out.bin" | tee "$r/SHA256SUMS"
-          if test "${{ matrix.variant }}" = f3;then echo "00490c7ecde0831f753ccc31342b947780bf715ad6d705eebc33280cab9d288b  $r/build1/let-me-out.bin" | sha256sum -c;fi
+          if test "${{ matrix.variant }}" = f4;then echo "b340f991ebbadf038946ceff2e5413d450edd4748d187961d2a82068c9311a00  $r/build1/let-me-out.bin" | sha256sum -c;fi
           git rev-parse HEAD >"$r/SOURCE_COMMIT"
           dpkg-query -W dasm >"$r/dasm-version.txt"
           git archive --format=zip --output="$r/source.zip" HEAD rom/fullgame design tests .github/workflows/final-f4.yml
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: F4-build-${{ matrix.variant }}
+          name: F41-build-${{ matrix.variant }}
           path: ${{ runner.temp }}/f/
   smoke:
     needs: build
@@ -49,12 +53,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [f3, f4, f4-no-ai]
+        variant: [f4, tail, pack20, pack40, gated, yellow, pack-tail]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: F4-build-${{ matrix.variant }}
+          name: F41-build-${{ matrix.variant }}
           path: ${{ runner.temp }}/f
       - run: |
           sudo apt-get update
@@ -69,7 +73,7 @@ jobs:
           set -euxo pipefail
           r="$RUNNER_TEMP/e";mkdir -p "$r";rom="$RUNNER_TEMP/f/build1/let-me-out.bin"
           cd rom/fullgame
-          if test "${{ matrix.variant }}" != f3;then export LMO_FOUR=1;fi
+          export LMO_FOUR=1
           python3 stress_finish.py "$rom" 777 >"$r/stress.jsonl" 2>&1 || { tail -30 "$r/stress.jsonl";exit 1; }
           grep '"event": "stress_summary"' "$r/stress.jsonl"
           python3 - "$r/stress.jsonl" <<'PY'
@@ -85,5 +89,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: F4-smoke-${{ matrix.variant }}
+          name: F41-smoke-${{ matrix.variant }}
           path: ${{ runner.temp }}/e

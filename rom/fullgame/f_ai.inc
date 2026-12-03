@@ -171,6 +171,13 @@ FPeerNext:
  dex
  bpl FPeer
  lda $de
+ IF F_GATE
+ ; Do not perturb ordinary pursuit for a single pair difference.
+ cmp #1
+ beq FPrepDone
+ cmp #$ff
+ beq FPrepDone
+ ENDIF
  beq FPrepDone
  bmi FPreferVertical
  lda $ed

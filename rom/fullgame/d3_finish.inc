@@ -21,11 +21,29 @@ D3PlayerPhaseReady:
  sta P0Ptr+1
  lda PlanCount
  cmp #1
+ IF F_TAIL
+ bne F4TailTest
+ ELSE
  bne D3PlanSentinel
+ ENDIF
  IF F_HORIZONTAL
  jsr FPair
  ENDIF
  jsr D3AssistPlan
+ IF F_TAIL
+ jmp D3PlanSentinel
+F4TailTest:
+ cmp #2
+ bcc D3PlanSentinel
+ cmp #4
+ bcs D3PlanSentinel
+ lda Shot
+ bne D3PlanSentinel ; multi-event P0 prime assumes no active projectile
+ lda INTIM
+ cmp #21
+ bcc D3PlanSentinel
+ jsr D3AssistPlan
+ ENDIF
 D3PlanSentinel:
  ldy PlanCount
  lda #255
@@ -33,6 +51,9 @@ D3PlanSentinel:
  lda #0
  sta FineQueue,y
  sta DelayQueue,y
+ IF F_TAIL
+ sta QueueColor,y ; safe sentinel type
+ ENDIF
  ; All candidate bytes are now dead; reuse the candidate list for delay.
  dey
  bmi D3PlanDone

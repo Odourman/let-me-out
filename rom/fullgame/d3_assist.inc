@@ -1,6 +1,18 @@
 ; D3: exact active D2 assist path; generated shape addresses unchanged.
  ORG $fd00
 D3AssistPlan:
+ IF F_TAIL
+ lda #1
+ ldy PlanCount
+ cpy #1
+ beq F4AssistMinReady
+ dey
+ lda QueueY,y
+ clc
+ adc #4 ; keep P0 setup after previous P1 three-line event
+F4AssistMinReady:
+ sta PlanActor
+ ENDIF
  ldx FrameClock
  lda D3PriorityTable,x
  and #7
@@ -32,12 +44,23 @@ D3AssistCompare:
  ; Lower NPC: player and any yellow shot finish before the switch.
  ldy NY,x
  lda D3SetupTable,y
+ IF F_TAIL
+ cmp PlanActor
+ bcc D3AssistReject
+ ldy PlanCount
+ sta QueueY,y
+ ELSE
  beq D3AssistReject
  sta QueueY+1
+ ENDIF
  lda PY
  clc
  adc #9
+ IF F_TAIL
+ cmp QueueY,y
+ ELSE
  cmp QueueY+1
+ ENDIF
  bcc D3AssistLowerShot
  beq D3AssistLowerShot
  bcs D3AssistReject
@@ -45,11 +68,19 @@ D3AssistLowerShot:
  lda Shot
  beq D3AssistLower
  lda BY
+ IF F_TAIL
+ cmp QueueY,y
+ ELSE
  cmp QueueY+1
+ ENDIF
  bcs D3AssistReject
 D3AssistLower:
  lda NX,x
+ IF F_TAIL
+ sta QueueX,y
+ ELSE
  sta QueueX+1
+ ENDIF
  lda NDir,x
  lsr
  lsr
@@ -62,30 +93,57 @@ D3AssistLower:
  lda D3ShapeLo,y
  sec
  sbc NY,x
+ IF F_TAIL
+ sta AssistShape
+ lda D3ShapeHi,y
+ sbc #0
+ ldy PlanCount
+ sta QueueHi,y
+ lda AssistShape
+ sta QueueLo,y
+ lda #$86
+ sta QueueColor,y
+ ELSE
  sta QueueLo+1
  lda D3ShapeHi,y
  sbc #0
  sta QueueHi+1
  lda #$86 ; NPC P0 assist never reflected
  sta QueueColor+1
+ ENDIF
  jmp D3AssistAccepted
 D3AssistUpper:
  ; Upper NPC is drawn from VBLANK, then P0 returns to the player.
  ldy PY
  lda D3SetupTable,y
+ IF F_TAIL
+ cmp PlanActor
+ bcc D3AssistNext
+ ldy PlanCount
+ sta QueueY,y
+ ELSE
  beq D3AssistNext
  sta QueueY+1
+ ENDIF
  lda NY,x
  clc
  adc #9
+ IF F_TAIL
+ cmp QueueY,y
+ ELSE
  cmp QueueY+1
+ ENDIF
  bcc D3AssistUpperShot
  beq D3AssistUpperShot
  bcs D3AssistNext
 D3AssistUpperShot:
  lda Shot
  beq D3AssistUpperInstall
+ IF F_TAIL
+ lda QueueY,y
+ ELSE
  lda QueueY+1
+ ENDIF
  clc
  adc #2
  cmp BY
@@ -94,6 +152,16 @@ D3AssistUpperShot:
  bcs D3AssistNext
 D3AssistUpperInstall:
  lda PX
+ IF F_TAIL
+ sta QueueX,y
+ lda P0Ptr
+ sta QueueLo,y
+ lda P0Ptr+1
+ sta QueueHi,y
+ lda P0InitialColor
+ ora #$80
+ sta QueueColor,y
+ ELSE
  sta QueueX+1
  lda P0Ptr
  sta QueueLo+1
@@ -102,6 +170,7 @@ D3AssistUpperInstall:
  lda P0InitialColor ; retain actual player phase for the return switch
  ora #$80
  sta QueueColor+1
+ ENDIF
  lda NX,x
  sta P0InitialX
  lda #$06 ; white, no reflection

@@ -43,6 +43,18 @@ D3PlanMeasureNext:
  lda #5
  sta Priority
 D3ReservePriority:
+ IF F_THROUGHPUT
+ ; Preserve lit key reservation; on selected phases skip the NPC
+ ; reservation and greedily pack all remaining intervals.
+ lda Priority
+ cmp #5
+ beq F41ReserveNormal
+ ldx FrameClock
+ lda D3PriorityTable,x
+ and #$40
+ bne D3PlanRefineDone
+F41ReserveNormal:
+ ENDIF
  ldx Priority
  lda Candidates,x
  cmp #255

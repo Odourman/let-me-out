@@ -1,3 +1,9 @@
+ IFNCONST F_YELLOW
+F_YELLOW=0
+ ENDIF
+ IFNCONST F_TAIL
+F_TAIL=0
+ ENDIF
  IFNCONST F_EDGE
 F_EDGE=0
  ENDIF
@@ -417,7 +423,14 @@ PrimeSync:
  lda (P1Ptr),y
  sta GRP1
  ; Third nontransition line updates the following event's positioning data.
+ IF F_TAIL
+ ; X already is NextSlot from MotionRow. P0 can be the last event.
+ lda QueueColor,x
+ bmi TailPrime0
+ ENDIF
+ IF F_TAIL=0
  ldx NextSlot
+ ENDIF
  lda FineQueue,x
  sta HMP1
  lda DelayQueue,x
@@ -427,13 +440,37 @@ PrimeSync:
  lda DelayHi,x
  sta DelayPtr+1
  iny
+ IF F_TAIL
+ ; Prime row is setup+2, setup residue 1..4. Next row is 4..7, never a PF transition.
+ jmp PlainLine
+TailPrime0:
+ sta NextType
+ lda FineQueue,x
+ sta HMP0
+ lda #$80
+ sta HMP1
+ lda DelayQueue,x
+ tax
+ lda Delay0Lo,x
+ sta DelayPtr
+ lda Delay0Hi,x
+ sta DelayPtr+1
+ iny
+ ; Multi-tail plan has no shot, and this next row is nontransition.
+ lda #0
+ jmp PlainSync
+ ELSE
  jmp PrepareLine
+ ENDIF
 
 BottomBorder:
  sta WSYNC
  IF F_EDGE
  lda #0
  sta GRP1
+ IF F_YELLOW
+ sta ENAM0 ; turn off prior scanline's projectile before visible edge
+ ENDIF
  ENDIF
  lda (P0Ptr),y
  sta GRP0
@@ -459,11 +496,13 @@ BottomPFReady:
  ENDIF
  ENDIF
  sta PF2
+ IF F_YELLOW=0
  lda #0
  IF F_EDGE=0
  sta GRP1
  ENDIF
  sta ENAM0
+ ENDIF
  iny
  cpy #176
  bne BottomBorder
