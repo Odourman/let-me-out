@@ -247,10 +247,13 @@ LogicUpdate = $f07c
  IF F_FAIR
  include "f_fair.inc"
  ENDIF
+ IF F_MULTI && F_HORIZONTAL
+ include "f_pair.inc"
+ ENDIF
  include "arcade_hud_rows34.inc"
  IF D3_PLANNER
  include "d3_sort.inc"
- IF F_HORIZONTAL
+ IF F_HORIZONTAL && F_MULTI=0
  include "f_pair.inc"
  ENDIF
  ENDIF
