@@ -216,6 +216,9 @@ LogicUpdate = $f07c
  IF D3_PLANNER
  include "d3_position_data.inc"
  ENDIF
+ IF F_FAIR
+ include "f_fair_phase.inc"
+ ENDIF
  include "arcade_hud_lives.inc"
  IF F_FAIR
  include "f_fair.inc"

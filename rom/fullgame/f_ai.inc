@@ -22,7 +22,7 @@ FGuard558:
  bpl FGuard594
  jmp FAIDone
 FGuard594:
- lda TIMINT
+ lda $0285
  bpl FGuard619
  jmp FAIDone
 FGuard619:

@@ -24,24 +24,18 @@ FFMask3:
 FFMask4:
  sta PlanMin
  tax
- beq FFDefault
+ bne FFHasLive
+ jmp FFDefault
+FFHasLive:
  lda FCountBase,x
  sta PlanEnd
  ldx FrameClock
  lda KeyState
  cmp #1
- bne FFNormal
+ beq FFKeyPhase
+ jmp FFNormal
+FFKeyPhase:
  lda FThird,x
- bpl FFPhase
-FFNormal:
- txa
- cmp #40
- bcc FFMod20
- sbc #40
-FFMod20:
- cmp #20
- bcc FFPhase
- sbc #20
 FFPhase:
  clc
  adc PlanEnd
@@ -56,12 +50,6 @@ FFPhase:
  lda (PlanCount),y
  sta PlanMin
  ldx FrameClock
- rts
-FFDefault:
- ldx FrameClock
- lda D3PriorityTable,x
- and #7
- sta PlanMin
  rts
  IF * > $f460
  ERR

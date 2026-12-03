@@ -43,20 +43,7 @@ FPairScan:
  eor #255
  adc #1
 FPairAbs:
- cmp #16
- beq FPair16
- cmp #32
- beq FPair32
- cmp #64
- bne FPairNext
- lda #4
- jmp FPairInstall
-FPair16:
- lda #1
- jmp FPairInstall
-FPair32:
- lda #2
- jmp FPairInstall
+ jmp FPairSpacing
 FPairNext:
  dex
  bpl FPairScan

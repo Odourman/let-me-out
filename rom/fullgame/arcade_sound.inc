@@ -2,7 +2,7 @@
  ORG $fa6e
 ArcadeSound:
  jmp MusicBridge
- IF DUAL_PRIORITY
+ IF DUAL_PRIORITY && F_AI=0
  ; Renderer helper in previously unused bank2 gap. Audio code unchanged.
  include "final_refine_priority.inc"
  ENDIF
