@@ -1,0 +1,376 @@
+name: Final F4 four-android validation
+on:
+  push:
+    branches: [rom-dev/final-f4-tests]
+    paths: ['.github/workflows/final-f4-ab.yml', 'tests/final-f4/**']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  raster:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [f3, f4, f4-no-ai]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47159917136
+          name: F4-build-${{ matrix.variant }}
+          path: ${{ runner.temp }}/f
+      - name: Install stock pinned tools and original HEALTH probes
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dasm python3-pil python3-numpy libsdl2-2.0-0 libgl1 ffmpeg
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+          git fetch origin 867a5b2467562c82e981798b05dc5ef88504100b
+          git archive FETCH_HEAD health-d3/tools health-d3/evidence/fixture-legality.json | tar -x
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path('health-d3/evidence/fixture-legality.json')
+          (p.parent/'prior-budget-fixtures.jsonl').write_text(json.dumps(dict(event='budget_fixture',expired=True,initial=json.loads(p.read_text())['initial_ram_80_bf']))+'\n')
+          PY
+      - name: Count-adapted timing, exact masks and pairs
+        run: |
+          set -euxo pipefail
+          export LMO_NPC_COUNT=4; if test "${{ matrix.variant }}" = f3;then export LMO_NPC_COUNT=5;fi
+          r="$RUNNER_TEMP/e";mkdir -p "$r";b="$RUNNER_TEMP/f/build1";rom="$b/let-me-out.bin"
+          sha256sum "$rom" >"$r/ROM-SHA256"
+          cp tests/final-f4/raster.py health-d3/tools/raster_lab.py
+          if test "$LMO_NPC_COUNT" = 4;then
+            # Same original timing fixture generator, now four live or three + a key.
+            python3 - <<'PY'
+          from pathlib import Path
+          for name in ('budget_fixtures.py','new_dense128.py'):
+           p=Path('health-d3/tools')/name;s=p.read_text()
+           s=s.replace('0xae:4','0xae:3').replace('255 if i<4 else 0','255 if i<3 else 0').replace('0xa0+i:255,','0xa0+i:255 if i<4 else 0,')
+           p.write_text(s)
+          PY
+          fi
+          python3 health-d3/tools/budget_fixtures.py "$rom" >"$r/dense.jsonl" 2>&1 || { tail -20 "$r/dense.jsonl";exit 1; }
+          python3 health-d3/tools/new_dense128.py "$rom" >"$r/dense128.jsonl" 2>&1 || { tail -20 "$r/dense128.jsonl";exit 1; }
+          python3 health-d3/tools/raster_lab.py "$b" "$r/edge" --suite edge --phases 30 >"$r/edge.jsonl" 2>&1
+          python3 health-d3/tools/raster_lab.py "$b" "$r/broad" --suite broad --phases 12 >"$r/broad.jsonl" 2>&1
+          python3 tests/final-f/pair_corpus.py
+          python3 health-d3/tools/f_pair_raster.py "$b" "$r/pairs" --phases 12 >"$r/pairs.jsonl" 2>&1
+          grep -hE 'fixture_summary|lab_summary' "$r/"*.jsonl
+          python3 - "$r" <<'PY'
+          import json,sys
+          from pathlib import Path
+          p=Path(sys.argv[1])
+          for f,n in [('dense.jsonl',384),('dense128.jsonl',128)]:
+           d=next(json.loads(l) for l in (p/f).open() if l.startswith('{') and json.loads(l).get('event')=='fixture_summary')
+           assert d['cases']==n and d['points']==n*2 and not d['expired'],d
+          for name in ('edge','broad','pairs'):
+           s=json.loads((p/name/'summary.json').read_text())['summary']
+           assert s['frames']==s['regular262'],s
+           print(name,s)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: F4-raster-${{ matrix.variant }}
+          path: ${{ runner.temp }}/e/
+          retention-days: 30
+  pursuit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [f3, f4, f4-no-ai]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47159917136
+          name: F4-build-${{ matrix.variant }}
+          path: ${{ runner.temp }}/f
+      - name: Install stock pinned tools and original HEALTH probes
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dasm python3-pil python3-numpy libsdl2-2.0-0 libgl1 ffmpeg
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+          git fetch origin 867a5b2467562c82e981798b05dc5ef88504100b
+          git archive FETCH_HEAD health-d3/tools health-d3/evidence/fixture-legality.json | tar -x
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path('health-d3/evidence/fixture-legality.json')
+          (p.parent/'prior-budget-fixtures.jsonl').write_text(json.dumps(dict(event='budget_fixture',expired=True,initial=json.loads(p.read_text())['initial_ram_80_bf']))+'\n')
+          PY
+      - name: Group pursuit, no artificial positions after fixture entry
+        run: |
+          set -euxo pipefail
+          export LMO_NPC_COUNT=4; if test "${{ matrix.variant }}" = f3;then export LMO_NPC_COUNT=5;fi
+          r="$RUNNER_TEMP/e";mkdir -p "$r";rom="$RUNNER_TEMP/f/build1/let-me-out.bin"
+          python3 tests/final-f4/pursuit.py "$rom" >"$r/pursuit.jsonl" 2>&1 || { tail -30 "$r/pursuit.jsonl";exit 1; }
+          grep '"event": "pursuit_summary"' "$r/pursuit.jsonl"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: F4-pursuit-${{ matrix.variant }}
+          path: ${{ runner.temp }}/e/
+          retention-days: 30
+  adaptive:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [f3, f4, f4-no-ai]
+        wait: [24,127,211]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47159917136
+          name: F4-build-${{ matrix.variant }}
+          path: ${{ runner.temp }}/f
+      - name: Install stock pinned tools and original HEALTH probes
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dasm python3-pil python3-numpy libsdl2-2.0-0 libgl1 ffmpeg
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+          git fetch origin 867a5b2467562c82e981798b05dc5ef88504100b
+          git archive FETCH_HEAD health-d3/tools health-d3/evidence/fixture-legality.json | tar -x
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path('health-d3/evidence/fixture-legality.json')
+          (p.parent/'prior-budget-fixtures.jsonl').write_text(json.dumps(dict(event='budget_fixture',expired=True,initial=json.loads(p.read_text())['initial_ram_80_bf']))+'\n')
+          PY
+      - name: Key-blind real controller-only adaptive sessions
+        run: |
+          set -euxo pipefail
+          export LMO_NPC_COUNT=4; if test "${{ matrix.variant }}" = f3;then export LMO_NPC_COUNT=5;fi
+          r="$RUNNER_TEMP/e";mkdir -p "$r";rom="$RUNNER_TEMP/f/build1/let-me-out.bin"
+          cp tests/final-f4/replay.py rom/fullgame/audit_keyblind_replay.py
+          cd rom/fullgame
+          export LMO_ANIMATION_POLISH=1 LMO_CURVE_AUDIO=1
+          python3 play_keyblind.py "$rom" "$r/natural" --limit 11000 --exits 12 --menu-wait ${{ matrix.wait }} >"$r/natural.log" 2>&1 || { tail -30 "$r/natural.log";exit 1; }
+          python3 audit_keyblind_policy.py "$r/natural.log" >"$r/policy.log" 2>&1
+          grep '"event": "finish"' "$r/natural.log"
+          grep '"event": "policy_audit"' "$r/policy.log"
+          python3 audit_keyblind_replay.py "$rom" "$r/natural.log" "$r/replay" --no-video --new-gait >"$r/replay.log" 2>&1 || { tail -30 "$r/replay.log";exit 1; }
+          grep '"event": "video_summary"' "$r/replay.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: F4-adaptive-${{ matrix.variant }}-${{ matrix.wait }}
+          path: ${{ runner.temp }}/e/
+          retention-days: 30
+  media:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [f3, f4, f4-no-ai]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47159917136
+          name: F4-build-${{ matrix.variant }}
+          path: ${{ runner.temp }}/f
+      - name: Install stock pinned tools and original HEALTH probes
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dasm python3-pil python3-numpy libsdl2-2.0-0 libgl1 ffmpeg
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+          git fetch origin 867a5b2467562c82e981798b05dc5ef88504100b
+          git archive FETCH_HEAD health-d3/tools health-d3/evidence/fixture-legality.json | tar -x
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path('health-d3/evidence/fixture-legality.json')
+          (p.parent/'prior-budget-fixtures.jsonl').write_text(json.dumps(dict(event='budget_fixture',expired=True,initial=json.loads(p.read_text())['initial_ram_80_bf']))+'\n')
+          PY
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47134483687
+          name: F-adaptive-edge-combined-127
+          path: ${{ runner.temp }}/trace
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.0'
+          cache: false
+      - name: Build original Gopher observer with same-execution PCM
+        run: |
+          git clone --depth 1 --branch v0.57.2 https://github.com/JetSetIlly/Gopher2600.git "$RUNNER_TEMP/gopher"
+          cd "$RUNNER_TEMP/gopher"
+          mkdir -p cmd/lmoheadless
+          cp "$GITHUB_WORKSPACE/rom/fullgame/lmoheadless.go.txt" cmd/lmoheadless/main.go
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('hardware/television/television.go');s=p.read_text()
+          a='// process all pixel renderers\n'
+          assert s.count(a)==1
+          p.write_text(s.replace(a,'tv.flushAudioSignal()\n\t'+a))
+          PY
+          git diff >"$RUNNER_TEMP/gopher-capture.patch"
+          go build -o /workspace/.g5ar-env01/bin/gopher2600 ./cmd/lmoheadless
+      - name: Matched controller input, native video and raw TIA audio
+        run: |
+          set -euxo pipefail
+          export LMO_NPC_COUNT=4; if test "${{ matrix.variant }}" = f3;then export LMO_NPC_COUNT=5;fi
+          r="$RUNNER_TEMP/e";mkdir -p "$r";rom="$RUNNER_TEMP/f/build1/let-me-out.bin"
+          cp "$RUNNER_TEMP/gopher-capture.patch" "$r/"
+          git -C "$RUNNER_TEMP/gopher" rev-parse HEAD >"$r/gopher-source-commit.txt"
+          cp tests/final-f4/replay.py rom/fullgame/audit_keyblind_replay.py
+          cd rom/fullgame
+          export LMO_ANIMATION_POLISH=1 LMO_CURVE_AUDIO=1
+          cp "$RUNNER_TEMP/trace/natural.log" "$r/natural.log"
+          LMO_PCM_PREFIX="$r/tia" python3 audit_keyblind_replay.py "$rom" "$r/natural.log" "$r/video" --new-gait >"$r/video.log" 2>&1 || { tail -40 "$r/video.log";exit 1; }
+          grep '"event": "video_summary"' "$r/video.log"
+          python3 mux_native_pcm.py "$r"
+          ffprobe -v error -show_streams -show_format -of json "$r/gameplay-native-tia.mp4" >"$r/ffprobe.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: F4-media-${{ matrix.variant }}
+          path: ${{ runner.temp }}/e/
+          retention-days: 30
+  count-regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [f4, f4-no-ai]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47159917136
+          name: F4-build-${{ matrix.variant }}
+          path: ${{ runner.temp }}/f
+      - name: Install stock pinned tools and original HEALTH probes
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dasm python3-pil python3-numpy libsdl2-2.0-0 libgl1 ffmpeg
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+          git fetch origin 867a5b2467562c82e981798b05dc5ef88504100b
+          git archive FETCH_HEAD health-d3/tools health-d3/evidence/fixture-legality.json | tar -x
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path('health-d3/evidence/fixture-legality.json')
+          (p.parent/'prior-budget-fixtures.jsonl').write_text(json.dumps(dict(event='budget_fixture',expired=True,initial=json.loads(p.read_text())['initial_ram_80_bf']))+'\n')
+          PY
+      - name: Execute actual RNG and cadence, native physical score and lifecycle
+        run: |
+          set -euxo pipefail
+          r="$RUNNER_TEMP/e";mkdir -p "$r";b="$RUNNER_TEMP/f/build1";rom="$b/let-me-out.bin"
+          python3 -m pip install --target /tmp/f4py65 py65==1.2.0
+          export PYTHONPATH=/tmp/f4py65
+          python3 tests/final-f4/cpu.py "$b" | tee "$r/cpu.jsonl"
+          python3 tests/final-f4/native.py "$rom" >"$r/rules.jsonl" 2>&1 || { tail -40 "$r/rules.jsonl";exit 1; }
+          cp tests/final-f4/speed.py rom/fullgame/f4_speed.py
+          cd rom/fullgame
+          export LMO_ANIMATION_POLISH=1 LMO_CURVE_AUDIO=1
+          python3 f4_speed.py "$rom" >"$r/speed.jsonl" 2>&1
+          grep '"event": "speed_fixture"' "$r/speed.jsonl"
+          python3 probe_finish_lifecycle.py "$rom" "$r/lifecycle" >"$r/lifecycle.jsonl"
+          python3 probe_fast_box.py "$rom" >"$r/walls.jsonl"
+          python3 probe_player_natural_eight.py "$rom" "$r/player" >"$r/player.jsonl"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: F4-count-${{ matrix.variant }}
+          path: ${{ runner.temp }}/e/
+          retention-days: 30
+  soak:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [f4]
+        seed: [17,29,101,313,509,777,808,911,1223,2026]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47159917136
+          name: F4-build-${{ matrix.variant }}
+          path: ${{ runner.temp }}/f
+      - name: Install stock pinned tools and original HEALTH probes
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dasm python3-pil python3-numpy libsdl2-2.0-0 libgl1 ffmpeg
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+          git fetch origin 867a5b2467562c82e981798b05dc5ef88504100b
+          git archive FETCH_HEAD health-d3/tools health-d3/evidence/fixture-legality.json | tar -x
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path('health-d3/evidence/fixture-legality.json')
+          (p.parent/'prior-budget-fixtures.jsonl').write_text(json.dumps(dict(event='budget_fixture',expired=True,initial=json.loads(p.read_text())['initial_ram_80_bf']))+'\n')
+          PY
+      - name: Stock emulator 10000-step seed campaign with count assertion
+        run: |
+          set -euxo pipefail
+          r="$RUNNER_TEMP/e";mkdir -p "$r";rom="$RUNNER_TEMP/f/build1/let-me-out.bin"
+          cd rom/fullgame;export LMO_FOUR=1
+          python3 stress_finish.py "$rom" ${{ matrix.seed }} >"$r/stress.jsonl" 2>&1 || { tail -20 "$r/stress.jsonl";exit 1; }
+          grep '"event": "stress_summary"' "$r/stress.jsonl"
+          python3 - "$r/stress.jsonl" <<'PY'
+          import json,sys
+          d=next(json.loads(l) for l in open(sys.argv[1]) if l.startswith('{') and json.loads(l).get('event')=='stress_summary')
+          assert d['completed']==10000 and not d['bad'],d
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: F4-soak-${{ matrix.seed }}
+          path: ${{ runner.temp }}/e/
+          retention-days: 30
