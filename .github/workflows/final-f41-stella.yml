@@ -1,0 +1,51 @@
+name: F4.1 Stella controller smoke
+on:
+  push:
+    branches: [rom-dev/final-f41-audition]
+    paths: ['.github/workflows/final-f41-stella.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  stella:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47171000340
+          name: F41-build-miss-tail-yellow
+          path: ${{ runner.temp }}/f
+      - run: |
+          set -euxo pipefail
+          sudo apt-get update
+          sudo apt-get install -y stella xvfb xdotool x11-utils ffmpeg
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo ln -sf /usr/bin/Xvfb /workspace/.g5ar-env01/bin/Xvfb
+          sudo ln -sf /usr/bin/xdotool /workspace/.g5ar-env01/bin/xdotool
+          sudo ln -sf /usr/bin/stella /workspace/.g5ar-env01/bin/stella
+          r="$RUNNER_TEMP/e";mkdir -p "$r";rom="$RUNNER_TEMP/f/build1/let-me-out.bin"
+          echo "6c134aa3dbb237f46a034b85aaa43c60b48fe0d9ed5d09194cf24add7c3f38be  $rom" | sha256sum -c
+          sha256sum "$rom" >"$r/ROM-SHA256"
+          dpkg-query -W stella >"$r/stella-version.txt"
+          cp rom/fullgame/stella_play.sh "$RUNNER_TEMP/play.sh"
+          python3 - "$RUNNER_TEMP/play.sh" <<'PY'
+          import sys
+          from pathlib import Path
+          p=Path(sys.argv[1]);s=p.read_text()
+          s=s.replace('sleep 1.5\n','sleep 1.5\n"$p/xdotool" keydown space\nsleep .2\n"$p/xdotool" keyup space\nsleep .3\n',1)
+          p.write_text(s)
+          PY
+          bash "$RUNNER_TEMP/play.sh" "$rom" "$r" 91 record | tee "$r/inputs.txt"
+          test -s "$r/play.mp4"
+          find "$r/shots" -type f -name '*.png' | tee "$r/screenshots.txt"
+          test "$(wc -l <"$r/screenshots.txt")" -ge 3
+          ffprobe -v error -show_streams -show_format -of json "$r/play.mp4" >"$r/ffprobe.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: F41-stella-controller
+          path: ${{ runner.temp }}/e/
+          retention-days: 30
