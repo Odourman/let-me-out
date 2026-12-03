@@ -37,6 +37,8 @@ F4TailTest:
  bcc D3PlanSentinel
  cmp #4
  bcs D3PlanSentinel
+ lda Shot
+ bne D3PlanSentinel ; multi-event P0 prime assumes no active projectile
  lda INTIM
  cmp #21
  bcc D3PlanSentinel

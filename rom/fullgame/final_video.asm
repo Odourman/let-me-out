@@ -453,7 +453,9 @@ TailPrime0:
  lda Delay0Hi,x
  sta DelayPtr+1
  iny
- jmp PlainLine
+ ; Multi-tail plan has no shot, and this next row is nontransition.
+ lda #0
+ jmp PlainSync
  ELSE
  jmp PrepareLine
  ENDIF
