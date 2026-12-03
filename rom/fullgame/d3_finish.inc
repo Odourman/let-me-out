@@ -22,6 +22,9 @@ D3PlayerPhaseReady:
  lda PlanCount
  cmp #1
  bne D3PlanSentinel
+ IF F_HORIZONTAL
+ jsr FPair
+ ENDIF
  jsr D3AssistPlan
 D3PlanSentinel:
  ldy PlanCount

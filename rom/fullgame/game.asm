@@ -1,4 +1,13 @@
  processor 6502
+ IFNCONST F_FAIR
+F_FAIR=0
+ ENDIF
+ IFNCONST F_AI
+F_AI=0
+ ENDIF
+ IFNCONST F_HORIZONTAL
+F_HORIZONTAL=0
+ ENDIF
  IFNCONST D3_PLANNER
 D3_PLANNER=0
  ENDIF
@@ -294,7 +303,11 @@ EffectId=BridgeX
  include "unified_planner.inc"
  ENDIF
  IF FINAL_GAME
+ IF F_AI
+ include "f_ai.inc"
+ ELSE
  include "final_plan.inc"
+ ENDIF
  ENDIF
  include "progression_collision.inc"
  IF FINAL_ARCADE

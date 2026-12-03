@@ -21,8 +21,13 @@ D3PlanMeasureNext:
  ; Initialize it before sorting; a real second object may overwrite it.
  sta QueueY+1
  ldx FrameClock
+ IF F_FAIR
+ jsr FFairPriority
+ lda PlanMin
+ ELSE
  lda D3PriorityTable,x
  and #7
+ ENDIF
  sta Priority
  lda KeyState
  cmp #1
@@ -82,9 +87,13 @@ D3StartSort:
  lda Priority
  cmp #5
  bne D3PlanRefineDone
+ IF F_FAIR
+ lda PlanMin
+ ELSE
  ldx FrameClock
  lda D3PriorityTable,x
  and #7
+ ENDIF
  sta Priority
  jmp D3ReservePriority
 D3PlanRefineDone:

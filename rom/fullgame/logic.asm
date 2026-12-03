@@ -204,6 +204,9 @@ NoRandomTap:
 LogicUpdate = $f07c
  IF ARCADE
  include "arcade_hud_setup.inc"
+ IF F_FAIR
+ include "f_count.inc"
+ ENDIF
  ENDIF
  IF D3_PLANNER
  include "d3_measure.inc"
@@ -214,9 +217,15 @@ LogicUpdate = $f07c
  include "d3_position_data.inc"
  ENDIF
  include "arcade_hud_lives.inc"
+ IF F_FAIR
+ include "f_fair.inc"
+ ENDIF
  include "arcade_hud_rows34.inc"
  IF D3_PLANNER
  include "d3_sort.inc"
+ IF F_HORIZONTAL
+ include "f_pair.inc"
+ ENDIF
  ENDIF
  ELSE
  include "unified_schedule.inc"
@@ -225,6 +234,9 @@ LogicUpdate = $f07c
  include "boot_spawns.inc"
  IF D3_PLANNER
  include "d3_finish.inc"
+ IF F_FAIR
+ include "f_select_0_3.inc"
+ ENDIF
  ENDIF
  ELSE
 LogicUpdate:
@@ -858,8 +870,13 @@ HuntUp:
 HuntChoice:
  sta TryDir
 StartAttempts:
+ IF F_AI
+ jmp FChoose
+ nop
+ ELSE
  lda #2
  sta Retry
+ ENDIF
 TryMove:
  ldx Actor
  ldy TryDir
@@ -938,10 +955,16 @@ NpcOverlapNext:
 NpcDone:
  rts
 TryAnother:
+ IF F_AI
+ jmp FRetry
+ ds 5,$ea
+ ELSE
  inc TryDir
  lda TryDir
  and #3
  sta TryDir
+ ENDIF
+FRetryContinue:
  dec Retry
  bne TryMove
  ldx Actor

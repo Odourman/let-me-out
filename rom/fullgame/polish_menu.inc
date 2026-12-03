@@ -122,6 +122,9 @@ MenuUnpackLo:
  IF * > $f800
  ERR
  ENDIF
+ IF F_HORIZONTAL
+ include "f_pair_install.inc"
+ ENDIF
  ORG $f800
  MAC MenuDigitRow
  ldx MenuDigit0
@@ -157,6 +160,9 @@ MenuPrepareDigits:
  rts
  IF * > $f924
  ERR
+ ENDIF
+ IF F_FAIR
+ include "f_select_4.inc"
  ENDIF
  include "arcade_hud_font1.inc"
  include "arcade_hud_font2.inc"
@@ -239,10 +245,19 @@ MenuDigitLine:
  IF * > $fb00
  ERR
  ENDIF
+ IF F_FAIR
+ include "f_row_ptr.inc"
+ ENDIF
  IF MUSIC_V4
  include "music_v4.inc"
  ENDIF
+ IF F_FAIR
+ include "f_third.inc"
+ ENDIF
  include "polish_menu_data.inc"
+ IF F_FAIR
+ include "f_rank.inc"
+ ENDIF
  IF D3_PLANNER
  include "d3_assist.inc"
  ENDIF
