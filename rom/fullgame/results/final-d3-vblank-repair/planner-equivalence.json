@@ -1,0 +1,109 @@
+{
+  "test": "actual6502_F6_planner_differential",
+  "cases": 12001,
+  "exact": {
+    "d2_cycles": 2398,
+    "d3_cycles": 1977,
+    "saved": 421,
+    "stack": 2,
+    "output": {
+      "QueueY": [
+        58,
+        81,
+        99,
+        121,
+        148,
+        255
+      ],
+      "FineQueue": [
+        240,
+        144,
+        160,
+        224,
+        208,
+        0
+      ],
+      "DelayQueue": [
+        10,
+        2,
+        7,
+        10,
+        10,
+        0
+      ],
+      "QueueX": [
+        143,
+        32,
+        106,
+        144,
+        145
+      ],
+      "QueueLo": [
+        97,
+        248,
+        143,
+        203,
+        1
+      ],
+      "QueueHi": [
+        248,
+        246,
+        247,
+        248,
+        250
+      ],
+      "QueueColor": [
+        14,
+        14,
+        14,
+        14,
+        26
+      ],
+      "PlanCount": 5,
+      "P0InitialX": 72,
+      "P0InitialColor": 22,
+      "P0Ptr": 34,
+      "P0PtrHi": 246
+    }
+  },
+  "by_queue_count": {
+    "0": {
+      "cases": 9,
+      "minimum": 69,
+      "maximum": 69,
+      "mean": 69.0
+    },
+    "1": {
+      "cases": 268,
+      "minimum": 114,
+      "maximum": 155,
+      "mean": 141.61940298507463
+    },
+    "2": {
+      "cases": 2503,
+      "minimum": 122,
+      "maximum": 237,
+      "mean": 210.17219336795844
+    },
+    "3": {
+      "cases": 5318,
+      "minimum": 222,
+      "maximum": 309,
+      "mean": 281.8531402783001
+    },
+    "4": {
+      "cases": 3361,
+      "minimum": 303,
+      "maximum": 381,
+      "mean": 354.39036001190124
+    },
+    "5": {
+      "cases": 542,
+      "minimum": 404,
+      "maximum": 450,
+      "mean": 430.2619926199262
+    }
+  },
+  "sha256": "3b537293cebb76bd9e1b0eb5abe578a5455e20673a978852786e4425d7e1ef32",
+  "scope": "CPU-only; random geometries not claimed naturally reachable"
+}
