@@ -51,7 +51,7 @@ jobs:
           import json,sys,pathlib
           p=pathlib.Path(sys.argv[1])
           def rows(f):return [json.loads(l) for l in (p/f).read_text().splitlines() if l.startswith('{')]
-          w=rows('walls.jsonl'); assert any(x.get('event')=='box_summary' and x['actual_cpu_cases']==856 for x in w)
+          w=rows('walls.jsonl'); assert any(x.get('event')=='box_summary' and x['actual_cpu_cases']==860 for x in w)
           k=[x for x in rows('keys.jsonl') if x.get('event')=='key_all'];assert len(k)==120
           assert all(x['key_expected']==x['key_visible'] and x['shot_expected']==x['shot_visible'] and not any(x[y] for y in ('player_missing','white_extra','yellow_extra','gold_extra','pf_missing','pf_extra')) and set(x['scanlines'])=={'262'} for x in k), [x for x in k if x['key_expected']!=x['key_visible'] or x['yellow_extra']]
           print('WALL_CPU_AND_KEYS_120_PASS')
