@@ -1,0 +1,43 @@
+name: F4.4 rapid aim frame skew and measured flight comparison
+on:
+  push:
+    branches: [rom-dev/f44-aim-response]
+    paths: ['.github/workflows/f44-rapid.yml','tests/f44/**']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  rapid:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [0, 1, 2]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47343722169
+          name: F44-native-${{ matrix.variant }}
+          path: ${{ runner.temp }}/f
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-pil python3-numpy libsdl2-2.0-0 libgl1
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+      - name: Native actual one/multi-frame input, measured flight and corner cases
+        run: |
+          set -euxo pipefail
+          r="$RUNNER_TEMP/e";mkdir -p "$r"
+          python3 tests/f44/rapid.py "$RUNNER_TEMP/f/build1/let-me-out.bin" ${{ matrix.variant }} "$r/frames" >"$r/rapid.jsonl" 2>&1 || { tail -50 "$r/rapid.jsonl"; exit 1; }
+          grep '"event": "rapid_summary"' "$r/rapid.jsonl"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: F44-rapid-${{ matrix.variant }}
+          path: ${{ runner.temp }}/e
