@@ -1,0 +1,46 @@
+name: F4.3 refined clean separate worktree reproducibility
+on:
+  push:
+    branches: [rom-dev/f43-refined-repro]
+    paths: ['rom/fullgame/**', '.github/workflows/f43-refined-repro.yml', 'tests/final-f4/**']
+permissions:
+  contents: read
+env:
+  FLAGS: "--polish --new-gait --aggression 5 --fast-box --animation-polish --curve-audio --music-v4 --fair-key --dual-priority --fast-touch --event-priority --d3-planner --f-edge --f-horizontal"
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [f43]
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y dasm
+      - name: Native reproducibility and exact F3 reference
+        run: |
+          set -euxo pipefail
+          r="$RUNNER_TEMP/f";mkdir -p "$r"
+          case "${{ matrix.variant }}" in
+            baseline) ext="--f-ai --f-four --f-miss --f-tail --f-yellow";;
+            ddr-only) ext="--f-ai --f-four --f-miss --f-tail --f-yellow --f43-ddr";;
+            f43) ext="--f-ai --f-four --f-miss --f-tail --f-yellow --f43 --f43-ddr";;
+          esac
+          for n in 1 2;do
+            # Generator rewrites collision.inc. Restore source between builds.
+            git worktree add --detach "$RUNNER_TEMP/work$n" 9628a974596c8b44bbb48863d7207c1e3a4c182c
+            (cd "$RUNNER_TEMP/work$n/rom/fullgame";python3 build_finish.py $FLAGS $ext --dasm /usr/bin/dasm --out "$r/build$n") >"$r/build$n.log" 2>&1 || { tail -100 "$r/build$n.log";exit 1; }
+          done
+          cmp "$r/build1/let-me-out.bin" "$r/build2/let-me-out.bin"
+          test "$(stat -c %s "$r/build1/let-me-out.bin")" -eq 16384
+          sha256sum "$r/build1/let-me-out.bin" | tee "$r/SHA256SUMS"
+          if test "${{ matrix.variant }}" = baseline;then echo "6c134aa3dbb237f46a034b85aaa43c60b48fe0d9ed5d09194cf24add7c3f38be  $r/build1/let-me-out.bin" | sha256sum -c;fi
+          echo "9628a974596c8b44bbb48863d7207c1e3a4c182c" >"$r/SOURCE_COMMIT"
+          echo "502e5607a1c22f882d99ed3d8d2410eeb012e6be836274dee2c8654b00713aaf  $r/build1/let-me-out.bin" | sha256sum -c
+          dpkg-query -W dasm >"$r/dasm-version.txt"
+          git archive --format=zip --output="$r/source.zip" 9628a974596c8b44bbb48863d7207c1e3a4c182c rom/fullgame design tests .github/workflows/final-f4.yml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: F43-refined-worktrees-${{ matrix.variant }}
+          path: ${{ runner.temp }}/f/
