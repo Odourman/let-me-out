@@ -6,11 +6,9 @@ FRetry:
  cmp #2
  bne F46OriginalRetry
  lda INTIM
- cmp #8
+ cmp #12
  bcs FRetryBoth
- lda #1
- sta Retry
- jmp FRetryContinue
+ jmp F46AbortRetry
 F46OriginalRetry:
  ENDIF
  lda PlanOrigin
