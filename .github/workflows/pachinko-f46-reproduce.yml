@@ -1,0 +1,124 @@
+name: F46 Pachinko natural raster fault reproduction
+on:
+  push:
+    branches: [pachinko/f46-adversarial-stress]
+    paths: ['.github/workflows/pachinko-f46-reproduce.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [f46, f45]
+        witness: [blind777, panic777, blind4604, aggressive777]
+        variant: [exact, neutral-last]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: d66289f296ff6145555082448be449ec4e455d12
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47445186633
+          name: pachinko-f46-identity
+          path: /tmp/identity
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47445186633
+          name: pachinko-pilot-777
+          path: /tmp/pilot777
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47445186633
+          name: pachinko-pilot-4604
+          path: /tmp/pilot4604
+      - name: Pinned tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-pil libsdl2-2.0-0 libgl1 ffmpeg
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+      - name: Replay saved inputs and compare to original state trace
+        working-directory: rom/fullgame
+        env:
+          VER: ${{ matrix.version }}
+          WITNESS: ${{ matrix.witness }}
+          VARIANT: ${{ matrix.variant }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/repro
+          if [ "$VER" = f46 ]; then sha=3856427a9eba945fe8fd6b5658c7bb822a0560afdaecd09cf74872dfb9c5bf31; else sha=6279503994dad144e66c9ac84c02afa483b74622c8126d65fd5278b670abef2e; fi
+          echo "$sha  /tmp/identity/$VER/let-me-out.bin" | sha256sum -c
+          cat >/tmp/repro/repro_driver.py <<'PY'
+          import sys,json,hashlib,subprocess
+          from pathlib import Path
+          from collections import Counter
+          from time import monotonic
+          from PIL import Image
+          from capture import BIN,Session,record
+          from replay import peek
+          from aperture_audit import TV,native_picture
+          rom=Path(sys.argv[1]);w=sys.argv[2];variant=sys.argv[3];out=Path('/tmp/repro')
+          refs={'blind777':('777','blind',912,263,'13530a21e438b46c2ba6f604c53a8f3048f26ec130b71aa3731a980c295924d6'),'panic777':('777','panic',922,263,'796ac6b901812e4a7c60fcc9612037bf06144b918d96dc2fac9963b2c88c2004'),'blind4604':('4604','blind',716,264,'20c9218c9db8ebb7904cbed4a3e0ae97b7af815340ef25e4e767235743085d40'),'aggressive777':('777','aggressive',1305,263,'30c999094b5a8509b4a79501d6a7fbbae700aa023d120f1482c95799ab03636a')}
+          seed,policy,expected,expected_lines,expected_sha=refs[w]
+          src=Path('/tmp/pilot'+seed)/policy
+          original=(src/'inputs.jsonl').read_bytes();assert hashlib.sha256(original).hexdigest()==expected_sha
+          inputs=[json.loads(l) for l in original.splitlines()]
+          ref=[json.loads(l) for l in (src/'states.jsonl').read_text().splitlines()]
+          assert len(inputs)==expected==len(ref)
+          (out/'original-input.jsonl').write_bytes(original)
+          if variant=='neutral-last':inputs[-1]['buttons']=[]
+          (out/'actual-input.jsonl').write_text(''.join(json.dumps(x)+'\n' for x in inputs))
+          held=set();hist=Counter();bad=[];divergence=None;prefix_matches=0;record('identity',rom_sha256=hashlib.sha256(rom.read_bytes()).hexdigest(),witness=w,variant=variant,input_sha256=expected_sha)
+          # Full-frame silent debug clips only; no fabricated sound.
+          ff=subprocess.Popen(['ffmpeg','-hide_banner','-loglevel','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s','160x214','-r','60000/1001','-i','-','-vf','scale=640:480:flags=neighbor,setsar=1','-c:v','libx264','-preset','veryfast','-crf','16','-pix_fmt','yuv420p',str(out/'fault-clip-silent.mp4')],stdin=subprocess.PIPE)
+          try:
+              with Session([str(BIN),'HEADLESS',str(rom)],'pachinko-repro',session_limit=720) as s:
+                  s.receive(monotonic()+30)
+                  record('emulator',revision=s.command('VERSION REVISION').decode(),mapper=s.command('CARTRIDGE MAPPER').decode())
+                  old=peek(s,range(0x80,0xbb))
+                  for i,item in enumerate(inputs):
+                      desired=set(item['buttons'])
+                      for b in sorted(held-desired):s.command('STICK LEFT NO'+b)
+                      for b in sorted(desired-held):s.command('STICK LEFT '+b)
+                      held=desired;s.command('STEP FRAME')
+                      b=TV.fullmatch(s.command('TV FRAME').decode());assert b
+                      top,bottom,t=map(int,b.groups());hist[t]+=1
+                      new=peek(s,range(0x80,0xbb));n=i+1
+                      if divergence is None:
+                          if old==ref[i]['before'] and new==ref[i]['after'] and t==ref[i]['scanlines']:prefix_matches+=1
+                          else:divergence=n
+                      if n>=expected-120 or (n>24 and t!=262):
+                          pic=out/'capture.png';s.command('SCREENSHOT '+str(pic))
+                          if t!=262:
+                              (out/f'bad-{n}.png').write_bytes(pic.read_bytes())
+                              with Image.open(pic) as im:frame=im.convert('RGB').resize((160,214),Image.Resampling.NEAREST).tobytes()
+                          else:frame=bytes(c for px in native_picture(pic,(top,bottom)) for c in px)
+                          ff.stdin.write(frame)
+                      if n>24 and t!=262:
+                          bad.append([n,t]);record('fault',frame=n,scanlines=t,before=old,after=new,buttons=sorted(desired),cpu=s.command('CPU').decode(),timer=s.command('RIOT TIMER').decode(),beam=s.command('TV').decode())
+                      record('replay_frame',frame=n,scanlines=t,before=old,after=new,buttons=sorted(desired))
+                      old=new
+              d=dict(witness=w,variant=variant,expected_frame=expected,expected_lines=expected_lines,bad=bad,hist=dict(hist),prefix_matches=prefix_matches,first_divergence=divergence,rom_sha256=hashlib.sha256(rom.read_bytes()).hexdigest())
+              (out/'summary.json').write_text(json.dumps(d,indent=2));record('repro_summary',**d)
+          finally:
+              ff.stdin.close();assert ff.wait()==0
+              (out/'capture.png').unlink(missing_ok=True)
+          PY
+          PYTHONPATH="$PWD" python3 /tmp/repro/repro_driver.py "/tmp/identity/$VER/let-me-out.bin" "$WITNESS" "$VARIANT" >/tmp/repro/raw.log 2>&1 || { tail -30 /tmp/repro/raw.log; exit 1; }
+          grep -E '"event": "(fault|repro_summary)"' /tmp/repro/raw.log
+          ffprobe -v error -show_streams -show_format -of json /tmp/repro/fault-clip-silent.mp4 >/tmp/repro/ffprobe.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: repro-${{ matrix.version }}-${{ matrix.witness }}-${{ matrix.variant }}
+          path: /tmp/repro/
