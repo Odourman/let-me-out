@@ -1,0 +1,139 @@
+name: F4.3 six-pose raster and stock Stella
+on:
+  push:
+    branches: [rom-dev/f43-extended-tests]
+    paths: ['.github/workflows/f43-extended.yml','tests/f43/**']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  raster:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [f43]
+        pose: [stand, run0, run1, fire_h, fire_up, fire_down]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Require exact candidate build artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_RUN: 47322891899
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 90); do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN/artifacts?per_page=100" --jq '.artifacts[].name' | grep -Fxq "F43-build-${{ matrix.variant }}";then exit 0;fi
+            sleep 10
+          done
+          exit 1
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47322891899
+          name: F43-build-${{ matrix.variant }}
+          path: ${{ runner.temp }}/f
+      - name: Install stock pinned tools and original HEALTH probes
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dasm python3-pil python3-numpy libsdl2-2.0-0 libgl1 ffmpeg
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+          git fetch origin 867a5b2467562c82e981798b05dc5ef88504100b
+          git archive FETCH_HEAD health-d3/tools health-d3/evidence/fixture-legality.json | tar -x
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path('health-d3/evidence/fixture-legality.json')
+          (p.parent/'prior-budget-fixtures.jsonl').write_text(json.dumps(dict(event='budget_fixture',expired=True,initial=json.loads(p.read_text())['initial_ram_80_bf']))+'\n')
+          PY
+      - name: Count-adapted timing, exact masks and pairs
+        run: |
+          set -euxo pipefail
+          export LMO_NPC_COUNT=4
+          r="$RUNNER_TEMP/e";mkdir -p "$r";b="$RUNNER_TEMP/f/build1";rom="$b/let-me-out.bin"
+          sha256sum "$rom" >"$r/ROM-SHA256"
+          cp tests/f43/raster.py health-d3/tools/raster_lab.py
+          if test '${{ matrix.variant }}' = f43;then export LMO_F43=1;fi
+          if test "$LMO_NPC_COUNT" = 4;then
+            # Same original timing fixture generator, now four live or three + a key.
+            python3 - <<'PY'
+          from pathlib import Path
+          for name in ('budget_fixtures.py','new_dense128.py'):
+           p=Path('health-d3/tools')/name;s=p.read_text()
+           s=s.replace('0xae:4','0xae:3').replace('255 if i<4 else 0','255 if i<3 else 0').replace('0xa0+i:255,','0xa0+i:255 if i<4 else 0,')
+           p.write_text(s)
+          PY
+          fi
+          python3 health-d3/tools/raster_lab.py "$b" "$r/broad" --suite broad --phases 12 --pose ${{ matrix.pose }} >"$r/broad.jsonl" 2>&1
+          
+          grep -hE 'fixture_summary|lab_summary' "$r/"*.jsonl
+          python3 - "$r" <<'PY'
+          import json,sys
+          from pathlib import Path
+          p=Path(sys.argv[1])
+          for name in ('broad',):
+           s=json.loads((p/name/'summary.json').read_text())['summary']
+           assert s['frames']==s['regular262'] and not any(s.get(k,0) for k in ('white_extra','player_missing','yellow_extra','shot_missing','wall_missing','gold_extra','key_lit_missing')),s
+           print(name,s)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: F43-pose-${{ matrix.pose }}
+          path: ${{ runner.temp }}/e/
+          retention-days: 30
+  stella:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: f43
+            version: '6.7.1'
+            mode: auto
+          - variant: f43
+            version: '7.0'
+            mode: auto
+          - variant: f43
+            version: '7.0'
+            mode: forced
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47322891899
+          name: F43-build-f43
+          path: ${{ runner.temp }}/f
+      - name: Stock Stella frontend behavioral test
+        run: |
+          set -euxo pipefail
+          sudo apt-get update
+          sudo apt-get install -y stella xvfb xdotool x11-utils python3-pil ffmpeg
+          if test "${{ matrix.version }}" = 7.0; then
+            curl -fL --retry 3 https://github.com/stella-emu/stella/releases/download/7.0/stella_7.0_amd64.deb -o "$RUNNER_TEMP/stella7.deb"
+            sudo apt-get install -y "$RUNNER_TEMP/stella7.deb"
+          fi
+          r="$RUNNER_TEMP/e";mkdir -p "$r"
+          rom="$RUNNER_TEMP/f/build1/let-me-out.bin"
+          echo "4f5620e524d14c93f409a3e954698532dffbd666455f06290accabfc0343b64f  $rom" | sha256sum -c
+          sha256sum "$rom" >"$r/ROM-SHA256"
+          dpkg-query -W stella | tee "$r/version"
+          xvfb-run -a stella -rominfo "$rom" >"$r/rominfo.txt" 2>&1 || true
+          cat "$r/rominfo.txt"
+          xvfb-run -a -s '-screen 0 960x720x24' python3 tests/f43/stella_input.py "$rom" "$r/captures" --mode "${{ matrix.mode }}" >"$r/input.jsonl" 2>&1 || { tail -60 "$r/input.jsonl";exit 1; }
+          cat "$r/input.jsonl"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: F43-stella-${{ matrix.variant }}-${{ matrix.version }}-${{ matrix.mode }}
+          path: ${{ runner.temp }}/e
+          retention-days: 30
