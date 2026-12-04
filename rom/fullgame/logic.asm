@@ -423,6 +423,10 @@ Gameplay:
  ENDIF
 KeepAim:
  lda INPT4
+ IF F44=3
+ jmp F44Input
+FireNewShot:
+ ELSE
  bmi Released
  IF PLAYER_WALK
  IF F43
@@ -448,6 +452,7 @@ FireNewShot:
  lda Shot
  bne StepShot
  ENDIF
+ ENDIF ; F44 input dispatcher
  inc Shot
  IF CURVE_AUDIO
  jsr StartHuntAudio
@@ -483,11 +488,15 @@ FireNewShot:
  lda #0
  jsr ArcadeSound
  ENDIF
- IF F44=2
+ IF F44>1
  ; Check the actual muzzle point before advancing. Same wall-first rule.
  jsr F44CheckPoint
  ENDIF
+ IF F44=3
+ jmp F44AfterLaunch
+ ELSE
  jmp StepShot
+ ENDIF
 Released:
  lda #0
  sta Pressed
@@ -575,7 +584,7 @@ F44ShotSubstep:
  clc
  adc Dy,x
  sta BY
- IF F44=2
+ IF F44>1
 F44CheckPoint:
  ldy BY
  ELSE

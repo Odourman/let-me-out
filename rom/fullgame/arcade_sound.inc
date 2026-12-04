@@ -2,6 +2,26 @@
  ORG $fa6e
 ArcadeSound:
  jmp MusicBridge
+ IF F44=3
+; Preserve a one-update neutral tap even if released next update.
+; Raw joystick X is saved in Tmp, unused by launch/muzzle/audio routines.
+F44Release:
+ lda Pressed
+ cmp #2
+ bne F44ReleaseNormal
+ stx Tmp
+ jmp FireNewShot
+F44ReleaseNormal:
+ jmp Released
+F44AfterLaunch:
+ lda Pressed
+ cmp #2
+ bne F44AfterNormal
+ ldx Tmp
+ jmp Released
+F44AfterNormal:
+ jmp StepShot
+ ENDIF
  IF DUAL_PRIORITY && F_AI=0
  ; Renderer helper in previously unused bank2 gap. Audio code unchanged.
  include "final_refine_priority.inc"

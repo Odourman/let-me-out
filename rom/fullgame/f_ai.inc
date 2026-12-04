@@ -245,6 +245,16 @@ F44DoubleStep:
  rts
 F44SecondStep:
  jmp F44ShotSubstep
+ IF F44=3
+F44CommitFire:
+ lda #1
+ sta Pressed
+ lda Shot
+ bne F44ExistingShot
+ jmp FireNewShot
+F44ExistingShot:
+ jmp StepShot
+ ENDIF
  ENDIF
  IF * > $f900
  ERR
