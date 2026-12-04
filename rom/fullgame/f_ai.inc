@@ -195,6 +195,19 @@ FToken:
  byte $80,$90,$a0,$b0,$c0
 FTokenLow:
  byte $00,$10,$20,$30,$40
+ IF F43
+FireX:
+ byte 3,6,6,3,0,0,0,0,7,7,7,7,3,6,6,3
+FireY:
+ byte 4,0,8,2,2,0,8,2,2,0,8,2,4,0,8,2
+ ENDIF
+ IF F43_DDR
+InputPortsAndRandom:
+ lda #0
+ sta $0281 ; RIOT port A all inputs
+ sta $0283 ; RIOT port B all inputs
+ jmp Random
+ ENDIF
  IF * > $f800
  ERR
  ENDIF

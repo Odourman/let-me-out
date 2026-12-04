@@ -273,7 +273,11 @@ LogicUpdate:
  jmp HudEnter
 ArcadeUpdate:
  ENDIF
+ IF F43_DDR && F_AI
+ jsr InputPortsAndRandom
+ ELSE
  jsr Random
+ ENDIF
  lda SWCHB
  lsr
  bcs NotReset
@@ -421,6 +425,13 @@ KeepAim:
  lda INPT4
  bmi Released
  IF PLAYER_WALK
+ IF F43
+ lda #1
+ sta Pressed
+ lda Shot
+ beq FireNewShot
+ jmp StepShot
+ ELSE
  lda Pressed
  bne FireAlreadyActive
  inc Pressed
@@ -428,6 +439,7 @@ KeepAim:
  beq FireNewShot
 FireAlreadyActive:
  jmp StepShot
+ ENDIF
 FireNewShot:
  ELSE
  lda Pressed
@@ -448,13 +460,24 @@ FireNewShot:
  and #$0f
  ENDIF
  sta Direction
+ IF F43
+ tax
+ ENDIF
  lda PX
  clc
+ IF F43
+ adc FireX,x
+ ELSE
  adc #3
+ ENDIF
  sta BX
  lda PY
  clc
+ IF F43
+ adc FireY,x
+ ELSE
  adc #4
+ ENDIF
  sta BY
  IF ARCADE
  lda #0
@@ -464,6 +487,9 @@ FireNewShot:
 Released:
  lda #0
  sta Pressed
+ IF F43
+ sta NY+4
+ ENDIF
  stx Tmp
  lda Dx,x
  beq MoveY

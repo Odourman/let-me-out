@@ -1,3 +1,9 @@
+ IFNCONST F43
+F43=0
+ ENDIF
+ IFNCONST F43_DDR
+F43_DDR=0
+ ENDIF
  IFNCONST F_YELLOW
 F_YELLOW=0
  ENDIF
@@ -49,7 +55,11 @@ ClearTIA:
  lda #$80
  sta CapStart
  ENDIF
+ IF F43_DDR
+ jmp F43ColdInit
+ ELSE
  jmp InitBank
+ ENDIF
 VideoStart:
  lda #1
  sta CTRLPF
@@ -176,11 +186,16 @@ NoFirst:
  and #1
  tax
  IF POLISH
+ IF F43
+ ldx RoomNumber
+ lda RoomPFStarts,x
+ ELSE
  lda #1
  cpx #0
  beq TileIndexReady
  lda #23
 TileIndexReady:
+ ENDIF
  sta RoomPFBase
  ELSE
  lda PF1Lo,x
@@ -604,6 +619,13 @@ PrepareEvent0:
  rts
 
  include "final_data.inc"
+ IF F43_DDR
+F43ColdInit:
+ lda #0
+ sta $0281
+ sta $0283
+ jmp InitBank
+ ENDIF
  IF FINAL_ARCADE && POLISH=0
  include "final_menu.inc"
  ENDIF

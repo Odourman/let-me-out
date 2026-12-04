@@ -1,3 +1,9 @@
+ IFNCONST F43
+F43=0
+ ENDIF
+ IFNCONST F43_DDR
+F43_DDR=0
+ ENDIF
  processor 6502
  IFNCONST F_MISS
 F_MISS=0
@@ -334,6 +340,10 @@ AdvancePlayerGait:
  clc
  adc #$10
  sta Aim
+ IF F43
+ lda #1
+ sta NY+4 ; movement observed this frame, inactive fifth Y byte
+ ENDIF
  rts
  ENDIF
  ENDIF
@@ -1360,8 +1370,13 @@ StartBank:
  sta $fff7
  jmp D3Plan
 D3FinalPlanReturn:
+ IF F43
+ lda Pressed
+ cmp #1
+ ELSE
  lda RoomNumber
  cmp #2
+ ENDIF
  bcs D3ReturnRoomCD
  sta $fff6
  ORG $ffb1
@@ -1397,8 +1412,13 @@ FiveReturn:
  sta $fff8
  jmp Plan
 FinalPlanReturn:
+ IF F43
+ lda Pressed
+ cmp #1
+ ELSE
  lda RoomNumber
  cmp #2
+ ENDIF
  bcs FinalPlanReturn3
  sta $fff6
  rts
