@@ -1,0 +1,272 @@
+name: F4.6 protected behavior raster Stella and natural AV
+on:
+  push:
+    branches: [rom-dev/f46-guarded-qualification]
+    paths: ['.github/workflows/f46-full.yml','rom/fullgame/play_f46.py']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  behavior:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [1]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47436623301
+          name: F46-native-${{ matrix.variant }}
+          path: ${{ runner.temp }}/f
+      - name: Pinned Gopher tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dasm python3-pil python3-numpy libsdl2-2.0-0 libgl1 ffmpeg
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+      - name: Exact movement and held-Fire native pixels
+        run: |
+          set -euxo pipefail
+          r="$RUNNER_TEMP/e";mkdir -p "$r";rom="$RUNNER_TEMP/f/build1/let-me-out.bin"
+          export LMO_ANIMATION_POLISH=1 LMO_CURVE_AUDIO=1 LMO_NPC_COUNT=4
+          export LMO_F43=1 LMO_F46=1
+          python3 tests/f46/behavior.py "$rom" "$r/frames" >"$r/behavior.jsonl" 2>&1 || { tail -60 "$r/behavior.jsonl";exit 1; }
+          grep '"event": "behavior_summary"' "$r/behavior.jsonl"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: F46-qual-behavior-${{ matrix.variant }}
+          path: ${{ runner.temp }}/e
+          retention-days: 30
+  raster:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [1]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Require exact candidate build artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_RUN: 47436623301
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 90); do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN/artifacts?per_page=100" --jq '.artifacts[].name' | grep -Fxq "F46-native-${{ matrix.variant }}";then exit 0;fi
+            sleep 10
+          done
+          exit 1
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47436623301
+          name: F46-native-${{ matrix.variant }}
+          path: ${{ runner.temp }}/f
+      - name: Install stock pinned tools and original HEALTH probes
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dasm python3-pil python3-numpy libsdl2-2.0-0 libgl1 ffmpeg
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+          git fetch origin 867a5b2467562c82e981798b05dc5ef88504100b
+          git archive FETCH_HEAD health-d3/tools health-d3/evidence/fixture-legality.json | tar -x
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path('health-d3/evidence/fixture-legality.json')
+          (p.parent/'prior-budget-fixtures.jsonl').write_text(json.dumps(dict(event='budget_fixture',expired=True,initial=json.loads(p.read_text())['initial_ram_80_bf']))+'\n')
+          PY
+      - name: Count-adapted timing, exact masks and pairs
+        run: |
+          set -euxo pipefail
+          export LMO_NPC_COUNT=4
+          r="$RUNNER_TEMP/e";mkdir -p "$r";b="$RUNNER_TEMP/f/build1";rom="$b/let-me-out.bin"
+          sha256sum "$rom" >"$r/ROM-SHA256"
+          cp tests/f46/raster.py health-d3/tools/raster_lab.py
+          export LMO_F43=1 LMO_F46=1
+          if test "$LMO_NPC_COUNT" = 4;then
+            # Same original timing fixture generator, now four live or three + a key.
+            python3 - <<'PY'
+          from pathlib import Path
+          for name in ('budget_fixtures.py','new_dense128.py'):
+           p=Path('health-d3/tools')/name;s=p.read_text()
+           s=s.replace('0xae:4','0xae:3').replace('255 if i<4 else 0','255 if i<3 else 0').replace('0xa0+i:255,','0xa0+i:255 if i<4 else 0,')
+           p.write_text(s)
+          PY
+          fi
+          python3 health-d3/tools/budget_fixtures.py "$rom" >"$r/dense.jsonl" 2>&1 || { tail -20 "$r/dense.jsonl";exit 1; }
+          python3 health-d3/tools/new_dense128.py "$rom" >"$r/dense128.jsonl" 2>&1 || { tail -20 "$r/dense128.jsonl";exit 1; }
+          python3 health-d3/tools/raster_lab.py "$b" "$r/edge" --suite edge --phases 30 >"$r/edge.jsonl" 2>&1
+          python3 health-d3/tools/raster_lab.py "$b" "$r/broad" --suite broad --phases 12 >"$r/broad.jsonl" 2>&1
+          
+          python3 health-d3/tools/raster_lab.py "$b" "$r/death" --suite death --phases 12 >"$r/death.jsonl" 2>&1 || { tail -30 "$r/death.jsonl";exit 1; }
+          grep -hE 'fixture_summary|lab_summary' "$r/"*.jsonl
+          python3 - "$r" <<'PY'
+          import json,sys
+          from pathlib import Path
+          p=Path(sys.argv[1])
+          for f,n in [('dense.jsonl',384),('dense128.jsonl',128)]:
+           d=next(json.loads(l) for l in (p/f).open() if l.startswith('{') and json.loads(l).get('event')=='fixture_summary')
+           assert d['cases']==n and d['points']==n*2 and not d['expired'],d
+          for name in ('edge','broad','death'):
+           s=json.loads((p/name/'summary.json').read_text())['summary']
+           assert s['frames']==s['regular262'] and not any(s.get(k,0) for k in ('white_extra','player_missing','yellow_extra','shot_missing','wall_missing','gold_extra','key_lit_missing','red_extra','red_player_missing')),s
+           print(name,s)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: F46-qual-raster-${{ matrix.variant }}
+          path: ${{ runner.temp }}/e/
+          retention-days: 30
+  stella:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [1]
+        version: ['6.7.1', '7.0']
+        mode: [auto]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47436623301
+          name: F46-native-${{ matrix.variant }}
+          path: ${{ runner.temp }}/f
+      - name: Stock Stella frontend behavioral test
+        run: |
+          set -euxo pipefail
+          sudo apt-get update
+          sudo apt-get install -y stella xvfb xdotool x11-utils python3-pil ffmpeg
+          if test "${{ matrix.version }}" = 7.0; then
+            curl -fL --retry 3 https://github.com/stella-emu/stella/releases/download/7.0/stella_7.0_amd64.deb -o "$RUNNER_TEMP/stella7.deb"
+            sudo apt-get install -y "$RUNNER_TEMP/stella7.deb"
+          fi
+          r="$RUNNER_TEMP/e";mkdir -p "$r"
+          rom="$RUNNER_TEMP/f/build1/let-me-out.bin"
+          test "$(stat -c%s "$rom")" = 16384
+          sha256sum "$rom" >"$r/ROM-SHA256"
+          dpkg-query -W stella | tee "$r/version"
+          xvfb-run -a stella -rominfo "$rom" >"$r/rominfo.txt" 2>&1 || true
+          cat "$r/rominfo.txt"
+          xvfb-run -a -s '-screen 0 960x720x24' python3 tests/f46/stella_anchor.py "$rom" "$r/captures" --mode "${{ matrix.mode }}" >"$r/input.jsonl" 2>&1 || { tail -60 "$r/input.jsonl";exit 1; }
+          cat "$r/input.jsonl"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: F46-qual-stella-${{ matrix.variant }}-${{ matrix.version }}-${{ matrix.mode }}
+          path: ${{ runner.temp }}/e
+          retention-days: 30
+  media:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [1]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Require exact candidate build artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_RUN: 47436623301
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 90); do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN/artifacts?per_page=100" --jq '.artifacts[].name' | grep -Fxq "F46-native-${{ matrix.variant }}";then exit 0;fi
+            sleep 10
+          done
+          exit 1
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47436623301
+          name: F46-native-${{ matrix.variant }}
+          path: ${{ runner.temp }}/f
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47325595337
+          name: F43-native-gameplay-211
+          path: ${{ runner.temp }}/oldtrace
+      - name: Install stock pinned tools and original HEALTH probes
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dasm python3-pil python3-numpy libsdl2-2.0-0 libgl1 ffmpeg
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+          git fetch origin 867a5b2467562c82e981798b05dc5ef88504100b
+          git archive FETCH_HEAD health-d3/tools health-d3/evidence/fixture-legality.json | tar -x
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path('health-d3/evidence/fixture-legality.json')
+          (p.parent/'prior-budget-fixtures.jsonl').write_text(json.dumps(dict(event='budget_fixture',expired=True,initial=json.loads(p.read_text())['initial_ram_80_bf']))+'\n')
+          PY
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.0'
+          cache: false
+      - name: Build original Gopher observer with same-execution PCM
+        run: |
+          git clone --depth 1 --branch v0.57.2 https://github.com/JetSetIlly/Gopher2600.git "$RUNNER_TEMP/gopher"
+          cd "$RUNNER_TEMP/gopher"
+          mkdir -p cmd/lmoheadless
+          cp "$GITHUB_WORKSPACE/rom/fullgame/lmoheadless.go.txt" cmd/lmoheadless/main.go
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('hardware/television/television.go');s=p.read_text()
+          a='// process all pixel renderers\n'
+          assert s.count(a)==1
+          p.write_text(s.replace(a,'tv.flushAudioSignal()\n\t'+a))
+          PY
+          git diff >"$RUNNER_TEMP/gopher-capture.patch"
+          go build -o /workspace/.g5ar-env01/bin/gopher2600 ./cmd/lmoheadless
+      - name: Natural key-blind controller-only session with same-execution audio
+        run: |
+          set -euxo pipefail
+          export LMO_NPC_COUNT=4
+          r="$RUNNER_TEMP/e";mkdir -p "$r";rom="$RUNNER_TEMP/f/build1/let-me-out.bin"
+          cp "$RUNNER_TEMP/gopher-capture.patch" "$r/"
+          git -C "$RUNNER_TEMP/gopher" rev-parse HEAD >"$r/gopher-source-commit.txt"
+          export LMO_F43=1 LMO_F46=1
+          cd rom/fullgame
+          export LMO_ANIMATION_POLISH=1 LMO_CURVE_AUDIO=1
+          LMO_PCM_PREFIX="$r/tia" python3 play_f46.py "$rom" "$r/video" --menu-wait 211 --exits 3 --limit 8000 --seed 1 --video >"$r/natural.log" 2>&1 || { tail -40 "$r/natural.log";exit 1; }
+          grep -E '"event": "(finish|exit_room|death)"' "$r/natural.log"
+          python3 - "$r" <<'PY'
+          import json,sys
+          from pathlib import Path
+          r=Path(sys.argv[1]); d=next(json.loads(l) for l in (r/'natural.log').open() if l.startswith('{') and json.loads(l).get('event')=='finish')
+          (r/'video.log').write_text(json.dumps(dict(d,event='video_summary'))+'\n')
+          PY
+          python3 mux_native_pcm.py "$r"
+          ffprobe -v error -show_streams -show_format -of json "$r/gameplay-native-tia.mp4" >"$r/ffprobe.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: F46-natural-${{ matrix.variant }}
+          path: ${{ runner.temp }}/e/
+          retention-days: 30
