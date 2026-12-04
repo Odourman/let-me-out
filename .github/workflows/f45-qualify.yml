@@ -1,0 +1,62 @@
+name: F4.5 native death and projectile qualification
+on:
+  push:
+    branches: [rom-dev/f45-qualification]
+    paths: ['.github/workflows/f45-qualify.yml','tests/f45/**']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [death, aim, stress]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47352116394
+          name: F45-native-1
+          path: ${{ runner.temp }}/f
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-pil python3-numpy libsdl2-2.0-0 libgl1 stella xvfb ffmpeg
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+          ffmpeg -version | head -1
+          ffprobe -version | head -1
+      - name: Native emulator assertions
+        run: |
+          set -euxo pipefail
+          r="$RUNNER_TEMP/e";mkdir -p "$r";rom="$RUNNER_TEMP/f/build1/let-me-out.bin"
+          cd rom/fullgame
+          export LMO_FOUR=1
+          case "${{ matrix.suite }}" in
+          death)
+            python3 ../../tests/f45/death.py "$rom" "$r/frames" >"$r/death.jsonl" 2>&1 || { tail -60 "$r/death.jsonl";exit 1; }
+            grep '"event": "f45_summary"' "$r/death.jsonl";;
+          aim)
+            python3 probe_f44.py "$rom" 2 "$r/aim" >"$r/aim.jsonl" 2>&1 || { tail -40 "$r/aim.jsonl";exit 1; }
+            grep '"event": "f44_summary"' "$r/aim.jsonl";;
+          stress)
+            python3 stress_finish.py "$rom" 777 >"$r/stress.jsonl" 2>&1 || { tail -30 "$r/stress.jsonl";exit 1; }
+            grep '"event": "stress_summary"' "$r/stress.jsonl"
+            python3 - "$r/stress.jsonl" <<'PY'
+          import json,sys
+          d=next(json.loads(l) for l in open(sys.argv[1]) if l.startswith('{') and json.loads(l).get('event')=='stress_summary')
+          assert d['completed']==10000 and not d['bad'],d
+          PY
+            ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: F45-${{ matrix.suite }}
+          path: ${{ runner.temp }}/e
