@@ -1,0 +1,57 @@
+name: F4.3 Stella fixed sprite-anchor oracle
+on:
+  push:
+    branches: [rom-dev/f43-stella-anchor]
+    paths: ['.github/workflows/f43-stella-anchor.yml','tests/f43/**']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  stella:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: f43
+            version: '6.7.1'
+            mode: auto
+          - variant: f43
+            version: '7.0'
+            mode: auto
+          - variant: f43
+            version: '7.0'
+            mode: forced
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47322891899
+          name: F43-build-f43
+          path: ${{ runner.temp }}/f
+      - name: Stock Stella frontend behavioral test
+        run: |
+          set -euxo pipefail
+          sudo apt-get update
+          sudo apt-get install -y stella xvfb xdotool x11-utils python3-pil ffmpeg
+          if test "${{ matrix.version }}" = 7.0; then
+            curl -fL --retry 3 https://github.com/stella-emu/stella/releases/download/7.0/stella_7.0_amd64.deb -o "$RUNNER_TEMP/stella7.deb"
+            sudo apt-get install -y "$RUNNER_TEMP/stella7.deb"
+          fi
+          r="$RUNNER_TEMP/e";mkdir -p "$r"
+          rom="$RUNNER_TEMP/f/build1/let-me-out.bin"
+          echo "4f5620e524d14c93f409a3e954698532dffbd666455f06290accabfc0343b64f  $rom" | sha256sum -c
+          sha256sum "$rom" >"$r/ROM-SHA256"
+          dpkg-query -W stella | tee "$r/version"
+          xvfb-run -a stella -rominfo "$rom" >"$r/rominfo.txt" 2>&1 || true
+          cat "$r/rominfo.txt"
+          xvfb-run -a -s '-screen 0 960x720x24' python3 tests/f43/stella_anchor.py "$rom" "$r/captures" --mode "${{ matrix.mode }}" >"$r/input.jsonl" 2>&1 || { tail -60 "$r/input.jsonl";exit 1; }
+          cat "$r/input.jsonl"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: F43-stella-${{ matrix.variant }}-${{ matrix.version }}-${{ matrix.mode }}
+          path: ${{ runner.temp }}/e
+          retention-days: 30
