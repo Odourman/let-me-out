@@ -1,3 +1,53 @@
+ IF F461
+FastBoxBody:
+ ; Exact two-row union, same packed columns. X/Y clobbered as before.
+ ldx TX
+ cpx #153
+ bcs FastBoxWall
+ ldy TY
+ cpy #168
+ bcs FastBoxWall
+ lda ColumnByte,x
+ clc
+ adc RowOffset,y
+ tay
+ txa
+ and #31
+ tax
+ ; Column index + row offset <=104, carry is clear.
+ lda (MapPtr),y
+ sta Tile
+ tya
+ adc #5
+ tay
+ lda (MapPtr),y
+ ora Tile
+ and BoxMask,x
+ bne FastBoxWall
+ cpx #25
+ bcc FastBoxDone
+ ; second column only if the 8px box crosses a packed-byte edge.
+ jmp F461BoxCross
+FastBoxWall:
+ sec
+FastBoxDone:
+ rts
+ ; Exact MUSIC_V4 shot event; no bank call or phase/RNG update.
+F461ShotSound:
+ lda AudioTicks
+ and #$f0
+ bne F461SoundDone
+ lda #4
+ sta AudioTicks
+ lda #12
+ sta AUDC0
+ lda #14
+ sta AUDF0
+ lda #5
+ sta AUDV0
+F461SoundDone:
+ rts
+ ELSE
 FastBoxBody:
  ; 8x9 covers exactly two tile rows and two or three columns.
  lda TX
@@ -37,3 +87,4 @@ FastBoxWall:
  sec
 FastBoxDone:
  rts
+ ENDIF

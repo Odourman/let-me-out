@@ -1,5 +1,31 @@
  ORG $faad
 HealthHitColumn:
+ IF F461
+F461BoxCross:
+ ; Y indexes bottom row of first column. X is TX &31.
+ iny
+ lda (MapPtr),y
+ sta Tile
+ tya
+ sec
+ sbc #5
+ tay
+ lda (MapPtr),y
+ ora Tile
+ cpx #29
+ bcs F461CrossMask3
+ and #1
+ jmp F461CrossResult
+F461CrossMask3:
+ and #3
+F461CrossResult:
+ beq HealthColumnOpen
+ sec
+ rts
+HealthColumnOpen:
+ clc
+ rts
+ ELSE
  IF FAST_BOX
  ldy Tile
  lda (MapPtr),y
@@ -34,6 +60,7 @@ HealthColumnWall:
 HealthColumnOpen:
  clc
  rts
+ ENDIF
  IF POLISH
  include "polish_best.inc"
  ENDIF

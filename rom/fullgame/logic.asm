@@ -465,7 +465,12 @@ FireNewShot:
  ENDIF
  inc Shot
  IF CURVE_AUDIO
+ IF F461
+ lda #1
+ sta Hunt ; V4 StartHuntAudio is exactly this plus RTS
+ ELSE
  jsr StartHuntAudio
+ ENDIF
  ELSE
  lda #1
  sta Hunt
@@ -495,8 +500,12 @@ FireNewShot:
  ENDIF
  sta BY
  IF ARCADE
+ IF F461
+ jsr F461ShotSound
+ ELSE
  lda #0
  jsr ArcadeSound
+ ENDIF
  ENDIF
  IF F44=2
  ; Check the actual muzzle point before advancing. Same wall-first rule.
@@ -564,8 +573,21 @@ MoveOrdinaryY:
  sta TY
  lda PX
  sta TX
+ IF F461
+ ; After an accepted X update, the current 8x9 box was checked at
+ ; this X. If the new Y stays in its eight-pixel tile row, both
+ ; sampled rows and all horizontal mask bits are identical.
+ lda NY+4
+ beq F461YCheck
+ lda TY
+ eor PY
+ cmp #8
+ bcc F461YAccepted
+F461YCheck:
+ ENDIF
  jsr HitBox
  bcs StepShot
+F461YAccepted:
  lda TY
  sta PY
  IF PLAYER_WALK
@@ -1333,7 +1355,9 @@ HitPoint:
  clc
  adc RowOffset,y
  IF PROGRESSION && LOGIC_MAP
+ IF F461=0
  sty MapSavedY
+ ENDIF
  tay
  IF FAST_BOX
  txa
@@ -1344,11 +1368,15 @@ HitPoint:
  and (MapPtr),y
  beq IndexedOpen
 IndexedWall:
+ IF F461=0
  ldy MapSavedY
+ ENDIF
  sec
  rts
 IndexedOpen:
+ IF F461=0
  ldy MapSavedY
+ ENDIF
  clc
  rts
  ELSE

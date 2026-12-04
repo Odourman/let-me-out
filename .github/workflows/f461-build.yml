@@ -1,0 +1,39 @@
+name: F4.6.1 native timing recovery
+on:
+  push:
+    branches: [rom-dev/f461-timing-recovery]
+    paths: ['rom/fullgame/**', '.github/workflows/f461-build.yml']
+permissions:
+  contents: read
+env:
+  FLAGS: "--polish --new-gait --aggression 5 --fast-box --animation-polish --curve-audio --music-v4 --fair-key --dual-priority --fast-touch --event-priority --d3-planner --f-edge --f-horizontal --f-ai --f-four --f-miss --f-tail --f-yellow --f43 --f43-ddr"
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [0, 1]
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y dasm
+      - name: Two native builds from clean worktrees
+        run: |
+          set -euxo pipefail
+          r="$RUNNER_TEMP/f44"; mkdir -p "$r"
+          for n in 1 2; do
+            git worktree add --detach "$RUNNER_TEMP/tree$n" HEAD
+            (cd "$RUNNER_TEMP/tree$n/rom/fullgame"; python3 build_finish.py $FLAGS --f44 2 --f45 --f46 1 $(if test '${{ matrix.variant }}' = 1; then echo --f461; fi) --dasm /usr/bin/dasm --out "$r/build$n") >"$r/build$n.log" 2>&1 || { tail -100 "$r/build$n.log"; exit 1; }
+          done
+          cmp "$r/build1/let-me-out.bin" "$r/build2/let-me-out.bin"
+          test "$(stat -c %s "$r/build1/let-me-out.bin")" -eq 16384
+          sha256sum "$r/build1/let-me-out.bin" | tee "$r/SHA256SUMS"
+          if test "${{ matrix.variant }}" = 0; then echo "3856427a9eba945fe8fd6b5658c7bb822a0560afdaecd09cf74872dfb9c5bf31  $r/build1/let-me-out.bin" | sha256sum -c; fi
+          git rev-parse HEAD >"$r/SOURCE_COMMIT"
+          dpkg-query -W dasm >"$r/dasm-version.txt"
+          git archive --format=zip --output="$r/source.zip" HEAD rom/fullgame design .github/workflows/f461-build.yml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: F461-native-${{ matrix.variant }}
+          path: ${{ runner.temp }}/f44/
