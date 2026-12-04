@@ -22,6 +22,12 @@ jobs:
           run-id: 47353548872
           name: F45-native-1
           path: ${{ runner.temp }}/f
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47353548872
+          name: F45-native-0
+          path: ${{ runner.temp }}/baseline
       - run: |
           sudo apt-get update
           sudo apt-get install -y python3-pil python3-numpy libsdl2-2.0-0 libgl1 stella xvfb ffmpeg
@@ -38,7 +44,18 @@ jobs:
           r="$RUNNER_TEMP/e";mkdir -p "$r";rom="$RUNNER_TEMP/f/build1/let-me-out.bin"
           cd rom/fullgame
           export LMO_FOUR=1
+          python3 probe_f45_rules.py "$RUNNER_TEMP/baseline/build1/let-me-out.bin" "$r/base" --baseline >"$r/base.jsonl" 2>&1 || { tail -50 "$r/base.jsonl";exit 1; }
           python3 probe_f45_rules.py "$rom" "$r/rules" >"$r/rules.jsonl" 2>&1 || { tail -50 "$r/rules.jsonl";exit 1; }
+          python3 - "$r" <<'PY'
+          import json,sys
+          from pathlib import Path
+          r=Path(sys.argv[1])
+          def read(name):
+           return [{k:v for k,v in d.items() if k!='unix_ns'} for l in (r/name).open() if l.startswith('{') and (d:=json.loads(l)).get('event') in ('door_pixel_comparison','aperture_pixel_comparison')]
+          b,c=read('base.jsonl'),read('rules.jsonl')
+          assert b==c and len(c)==8,(b,c)
+          print(json.dumps(dict(event='paired_door_pixels',identical=True,cases=c)))
+          PY
           grep -E '"event": "(door|best|death_beats_unlock|death_beats_exit|rules_summary)"' "$r/rules.jsonl"
       - uses: actions/upload-artifact@v4
         if: always()
