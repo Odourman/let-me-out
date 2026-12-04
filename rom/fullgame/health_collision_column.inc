@@ -2,28 +2,21 @@
 HealthHitColumn:
  IF F461
 F461BoxCross:
- ; Y indexes bottom row of first column. X is TX &31.
+ ; C=1 from CPX #25. Y indexes bottom row of first column.
  iny
  lda (MapPtr),y
  sta Tile
  tya
- sec
  sbc #5
  tay
  lda (MapPtr),y
  ora Tile
+ lsr
+ bcs F461CrossDone ; bit 0 blocked
  cpx #29
- bcs F461CrossMask3
- and #1
- jmp F461CrossResult
-F461CrossMask3:
- and #3
-F461CrossResult:
- beq HealthColumnOpen
- sec
- rts
-HealthColumnOpen:
- clc
+ bcc F461CrossDone ; bit 1 not needed
+ lsr ; C = second column bit 1
+F461CrossDone:
  rts
  ELSE
  IF FAST_BOX
