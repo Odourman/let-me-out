@@ -30,19 +30,6 @@ MusicBridge:
  sta $fff7
  ORG $fa99
  rts
- IF F46
-F46AbortRetry:
- dec Retry
- jmp FRetryContinue
-F46RetryBudget:
- lda #2
- ldy Hunt
- beq F46BudgetReady
- lda #3
-F46BudgetReady:
- sta Retry
- rts
- ENDIF
  ELSE
  IF CURVE_AUDIO
  ORG $fa6e

@@ -214,13 +214,8 @@ InputPortsAndRandom:
  include "final_setup_table.inc"
  ORG $f8b0
 FChoose:
- IF F46
- jsr F46RetryBudget
- nop
- ELSE
  lda #2
  sta Retry
- ENDIF
  lda PlanOrigin
  bpl FChooseDone
  and #$70

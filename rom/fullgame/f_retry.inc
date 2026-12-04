@@ -1,16 +1,57 @@
-FRetry:
  IF F46
+; Same TWO attempt budget as F45. Prefer the side toward the player
+; when greedy is obstructed; if already following a wall, turn instead.
+FRetry:
  lda Hunt
- beq F46OriginalRetry
- lda Retry
- cmp #2
- bne F46OriginalRetry
- lda INTIM
- cmp #12
- bcs FRetryBoth
- jmp F46AbortRetry
-F46OriginalRetry:
- ENDIF
+ beq F46Rotate
+ lda PlanOrigin
+ cmp #1
+ beq F46Back
+ ldx Actor
+ lda NDir,x
+ bmi F46Rotate
+ lda TryDir
+ lsr
+ bcs F46Vertical
+ lda PY
+ cmp NY,x
+ lda #1
+ bcs F46Side
+ lda #3
+ bne F46Side
+F46Vertical:
+ lda PX
+ cmp NX,x
+ lda #0
+ bcs F46Side
+ lda #2
+ bne F46Side
+F46Back:
+ lda TryDir
+ clc
+ adc #3
+ bne F46Side
+F46Rotate:
+ lda TryDir
+ clc
+ adc #1
+F46Side:
+ and #3
+ sta TryDir
+ jmp FRetryContinue
+; A successful fallback retains direction for one further opportunity.
+F46RememberSide:
+ ldy Hunt
+ beq F46StoreSide
+ ldy Retry
+ cpy #2
+ beq F46StoreSide
+ ora #$80
+F46StoreSide:
+ sta NDir,x
+ rts
+ ELSE
+FRetry:
  lda PlanOrigin
  cmp #1
  beq FRetryFirst
@@ -34,17 +75,4 @@ FRetryStore:
  and #3
  sta TryDir
  jmp FRetryContinue
-
- IF F46
-; Persist a successful sidestep through one further scheduled opportunity.
-F46RememberSide:
- ldy Hunt
- beq F46StoreSide
- ldy Retry
- cpy #3
- beq F46StoreSide
- ora #$80
-F46StoreSide:
- sta NDir,x
- rts
  ENDIF

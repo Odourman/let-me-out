@@ -837,7 +837,7 @@ F46ExtraStep:
  beq F46StepDone
  ENDIF
  lda INTIM
- cmp #17
+ cmp #25 ; keep at least 1600 cycles for NPC/contact/audio/return
  bcc F46StepDone
  jmp F44ShotSubstep
 F46StepDone:
