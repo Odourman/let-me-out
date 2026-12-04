@@ -490,6 +490,29 @@ TailPrime0:
  ENDIF
 
 BottomBorder:
+ IF F46
+ ; Prepare the next PF2 byte BEFORE WSYNC. The prior kernel wrote PF2
+ ; after its x48 latch, causing missing/jumping first low-nibble pixels.
+ cpx #0
+ beq F46BottomSolid
+ lda DoorRows-168,y
+ and DoorMask
+ jmp F46BottomReady
+F46BottomSolid:
+ lda #$ff
+F46BottomReady:
+ sta WSYNC
+ sta PF2
+ lda #0
+ sta GRP1
+ sta ENAM0
+ lda #$f0
+ sta PF0
+ lda #$ff
+ sta PF1
+ lda (P0Ptr),y
+ sta GRP0
+ ELSE
  sta WSYNC
  IF F_EDGE
  lda #0
@@ -533,6 +556,7 @@ BottomPFReady:
  ENDIF
  ENDIF
  sta PF2
+ ENDIF
  IF F_YELLOW=0
  lda #0
  IF F_EDGE=0
