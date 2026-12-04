@@ -1,7 +1,7 @@
-name: F4.3 Berzerk player native builds and stress
+name: F4.3 refined walking masks native builds
 on:
   push:
-    branches: [rom-dev/f43-berzerk-player]
+    branches: [rom-dev/f43-refined]
     paths: ['rom/fullgame/**', '.github/workflows/final-f4.yml', 'tests/final-f4/**']
 permissions:
   contents: read
@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [baseline, ddr-only, f43]
+        variant: [f43]
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y dasm
@@ -41,7 +41,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: F43-build-${{ matrix.variant }}
+          name: F43-refined-build-${{ matrix.variant }}
           path: ${{ runner.temp }}/f/
   smoke:
     needs: build
@@ -49,12 +49,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [baseline, ddr-only, f43]
+        variant: [f43]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: F43-build-${{ matrix.variant }}
+          name: F43-refined-build-${{ matrix.variant }}
           path: ${{ runner.temp }}/f
       - run: |
           sudo apt-get update
@@ -85,5 +85,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: F43-smoke-${{ matrix.variant }}
+          name: F43-refined-smoke-${{ matrix.variant }}
           path: ${{ runner.temp }}/e
