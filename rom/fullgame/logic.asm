@@ -412,6 +412,10 @@ Gameplay:
  lsr
  lsr
  tax
+ IF F46
+ cpx #12 ; left+right conflict, even with an otherwise valid vertical axis
+ bcs Released
+ ENDIF
  lda Dx,x
  ora Dy,x
  IF F46
