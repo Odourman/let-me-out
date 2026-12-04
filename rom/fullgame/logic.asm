@@ -796,6 +796,16 @@ ScoreDone:
 ShotTarget:
  ldx #NPCCount-1
 TargetLoop:
+ IF F46
+ ; Same hit predicate and actor order. Reject distant X before loading life.
+ lda BX
+ sec
+ sbc NX,x
+ cmp #8
+ bcs NextTarget
+ lda Life,x
+ bpl NextTarget
+ ELSE
  lda Life,x
  bpl NextTarget
  lda BX
@@ -803,6 +813,7 @@ TargetLoop:
  sbc NX,x
  cmp #8
  bcs NextTarget
+ ENDIF
  lda BY
  sec
  sbc NY,x
@@ -837,6 +848,7 @@ F46ExtraStep:
  beq F46StepDone
  ENDIF
  lda INTIM
+ bmi F46StepDone ; do not add a substep on an expired timer
  cmp #25 ; keep at least 1600 cycles for NPC/contact/audio/return
  bcc F46StepDone
  jmp F44ShotSubstep
