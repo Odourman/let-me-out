@@ -2,6 +2,23 @@
  ORG $fa6e
 ArcadeSound:
  jmp MusicBridge
+ IF F45
+F45Dispatch:
+ lda CapStart
+ bmi F45Menu
+ lda RoomDone
+ cmp #3
+ bcc F45Resume
+ dec RoomDone
+ lda RoomDone
+ cmp #2
+ beq F45Resume
+ jmp F45Hold
+F45Menu:
+ jmp MenuDispatch
+F45Resume:
+ jmp F45CheckLives
+ ENDIF
  IF DUAL_PRIORITY && F_AI=0
  ; Renderer helper in previously unused bank2 gap. Audio code unchanged.
  include "final_refine_priority.inc"

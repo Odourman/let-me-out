@@ -78,6 +78,11 @@ D3SortSelected:
  sta QueueColor,y
  lda Life,x
  bmi D3SortLive
+ IF F45
+ lda #$4e ; identical actual red to P0 ($46 staged | 8)
+ sta QueueColor,y
+ lda Life,x
+ ENDIF
  cmp #13
  bcc D3SortDeathLate
  lda #10

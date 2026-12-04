@@ -246,6 +246,23 @@ F44DoubleStep:
 F44SecondStep:
  jmp F44ShotSubstep
  ENDIF
+ IF F45
+; RoomDone 26..3: 24 presentation frames. No new persistent RAM.
+F45StartDeath:
+ lda #0
+ sta Shot ; suppress missile while its shared P0 color is red
+ lda #26
+ sta RoomDone
+ rts
+F45Hold:
+ jsr DeathTicks ; existing NPC explosions finish on their original cadence
+ lda KeyState
+ cmp #3
+ bne F45HoldReady
+ lsr KeyState ; normalize freshly dropped key, never pick up while dying
+F45HoldReady:
+ jmp SkipUpdate
+ ENDIF
  IF * > $f900
  ERR
  ENDIF

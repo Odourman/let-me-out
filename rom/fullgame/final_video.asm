@@ -1,3 +1,6 @@
+ IFNCONST F45
+F45=0
+ ENDIF
  IFNCONST F43
 F43=0
  ENDIF
@@ -98,8 +101,13 @@ ClockOK:
  IF POLISH
  lda CapStart
  bmi PolishMenuSwitch
+ IF F45
+ jmp F45VideoGate
+ nop ; retain visible-kernel addresses
+ ELSE
  lda Lives
  bne PolishPlay
+ ENDIF
 PolishMenuSwitch:
  jmp $ffb5
 PolishPlay:
@@ -628,6 +636,17 @@ F43ColdInit:
  ENDIF
  IF FINAL_ARCADE && POLISH=0
  include "final_menu.inc"
+ ENDIF
+ IF F45
+F45VideoGate:
+ lda Lives
+ bne F45VideoPlay
+ lda RoomDone
+ cmp #3
+ bcs F45VideoPlay
+ jmp PolishMenuSwitch
+F45VideoPlay:
+ jmp PolishPlay
  ENDIF
  IF * > $ff76
  ERR

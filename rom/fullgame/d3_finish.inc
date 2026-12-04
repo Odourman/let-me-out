@@ -7,6 +7,13 @@ D3PlanFinish:
  sta P0InitialX
  ; Stage P0-only color: bit 3 is REFP0; real color restored by video.
  IF F43
+ IF F45
+ lda RoomDone
+ cmp #3
+ bcc F45Living
+ jmp F45PlayerDeath
+F45Living:
+ ENDIF
  lda Aim
  and #4
  asl
@@ -53,6 +60,7 @@ D3PlayerPhaseReady:
  sbc #0
  sta P0Ptr+1
  ENDIF
+F45PlayerReady:
  lda PlanCount
  cmp #1
  IF F_TAIL
@@ -120,6 +128,25 @@ F43PoseLo:
  byte <D3PlayerMaskAddress,<D3PlayerRun0Address,<D3PlayerRun1Address
 F43PoseHi:
  byte >D3PlayerMaskAddress,>D3PlayerRun0Address,>D3PlayerRun1Address
+ ENDIF
+ IF F45
+F45PlayerDeath:
+ lda #$46 ; reflection bit clear; actual COLUP0=$4e after OR #8
+ sta P0InitialColor
+ ldx #4
+ lda RoomDone
+ cmp #15
+ bcc F45DeathShape
+ ldx #10
+F45DeathShape:
+ sec
+ lda D3ShapeLo,x
+ sbc PY
+ sta P0Ptr
+ lda D3ShapeHi,x
+ sbc #0
+ sta P0Ptr+1
+ jmp F45PlayerReady
  ENDIF
  IF * > $f700
  ERR

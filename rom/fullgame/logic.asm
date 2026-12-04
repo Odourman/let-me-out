@@ -318,8 +318,13 @@ NotReset:
  jsr ArcadeAudioTick
  ENDIF
  IF FINAL_ARCADE
+ IF F45
+ jmp F45Dispatch
+F45CheckLives:
+ ELSE
  lda CapStart
  bmi MenuDispatch
+ ENDIF
  lda Lives
  bne FinalActive
 MenuDispatch:
@@ -1144,9 +1149,13 @@ TouchLoop:
  IF FINAL_ARCADE
  lda #1
  sta Pressed
+ IF F45
+ jmp F45StartDeath
+ ELSE
  lda #2
  sta RoomDone
  rts
+ ENDIF
  ELSE
  beq TouchDone
  jsr InitRoom
