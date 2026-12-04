@@ -12,7 +12,11 @@ ArcadeNotHundred:
  lda #$50
  bne ArcadeBCDDo
 ArcadeFifteen:
+ IF F46
+ lda #$45
+ ELSE
  lda #$15
+ ENDIF
 ArcadeBCDDo:
  sed
  clc

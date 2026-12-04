@@ -214,8 +214,13 @@ InputPortsAndRandom:
  include "final_setup_table.inc"
  ORG $f8b0
 FChoose:
+ IF F46
+ jsr F46RetryBudget
+ nop
+ ELSE
  lda #2
  sta Retry
+ ENDIF
  lda PlanOrigin
  bpl FChooseDone
  and #$70
@@ -244,7 +249,11 @@ F44DoubleStep:
  bne F44SecondStep
  rts
 F44SecondStep:
+ IF F46
+ jmp F46ExtraStep
+ ELSE
  jmp F44ShotSubstep
+ ENDIF
  ENDIF
  IF F45
 ; RoomDone 26..3: 24 presentation frames. No new persistent RAM.

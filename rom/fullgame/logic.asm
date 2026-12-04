@@ -414,7 +414,13 @@ Gameplay:
  tax
  lda Dx,x
  ora Dy,x
+ IF F46
+ bne F46ValidAim
+ jmp Released ; neutral or contradictory: no new shot, keep old shot alive
+F46ValidAim:
+ ELSE
  beq KeepAim
+ ENDIF
  IF PLAYER_WALK
  ; Aim low nibble remains the original direction; high nibble stores
  ; movement distance, without allocating a new RIOT byte.
@@ -688,13 +694,19 @@ CommitExit:
  lda #4
  jsr ArcadeSound
  ENDIF
+ IF F46=0
  lda #100
  jsr AddScore
+ ENDIF
  ldx #NPCCount-1
 Survivors:
  lda Life,x
  bpl NextSurvivor
+ IF F46
+ lda #45
+ ELSE
  lda #15
+ ENDIF
  jsr AddScore
 NextSurvivor:
  dex
@@ -734,10 +746,12 @@ KeyPickup:
  IF ARCADE
  lda #2
  jsr ArcadeSound
+ IF F46=0
  lda #50
  jsr AddScore
  IF POLISH
  jsr PolishBest
+ ENDIF
  ENDIF
  ELSE
  lda #50
@@ -806,6 +820,30 @@ TargetLoop:
  lda #1
  jsr ArcadeSound
  ENDIF
+ IF F46
+ rts ; score changes only at committed exit
+; Reclaimed penalty code: extra ordered substep, only while active.
+F46ExtraStep:
+ jsr F44ShotSubstep
+ lda Shot
+ beq F46StepDone
+ IF F46=1
+ lda FrameClock
+ and #1
+ beq F46StepDone
+ ENDIF
+ jmp F44ShotSubstep
+F46StepDone:
+ rts
+F46RetryBudget:
+ lda #2
+ ldy Hunt
+ beq F46BudgetReady
+ lda #3
+F46BudgetReady:
+ sta Retry
+ rts
+ ELSE
  sec
  lda Points
  sbc #30
@@ -830,6 +868,7 @@ ZeroPoints:
  sta ScoreBCD2
  ENDIF
  rts
+ ENDIF
 NextTarget:
  dex
  bpl TargetLoop
@@ -1030,7 +1069,11 @@ NpcOverlapNext:
  and #$0c
  ENDIF
  ora TryDir
+ IF F46
+ jmp F46RememberSide
+ ELSE
  sta NDir,x
+ ENDIF
  IF ARCADE=0
  lda #0
  sta Blocked,x

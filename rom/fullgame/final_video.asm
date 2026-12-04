@@ -1,3 +1,6 @@
+ IFNCONST F46
+F46=0
+ ENDIF
  IFNCONST F45
 F45=0
  ENDIF
@@ -495,12 +498,23 @@ BottomBorder:
  sta ENAM0 ; turn off prior scanline's projectile before visible edge
  ENDIF
  ENDIF
+ IF F46
+ ; PF0/PF1 must be latched before their left-half beam positions.
+ ; P0 can reach the bottom border only through X64..88 aperture.
+ lda #$f0
+ sta PF0
+ lda #$ff
+ sta PF1
+ lda (P0Ptr),y
+ sta GRP0
+ ELSE
  lda (P0Ptr),y
  sta GRP0
  lda #$f0
  sta PF0
  lda #$ff
  sta PF1
+ ENDIF
  IF POLISH
  cpx #0
  beq BottomSolid

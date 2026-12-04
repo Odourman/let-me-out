@@ -1,4 +1,12 @@
 FRetry:
+ IF F46
+ lda Hunt
+ beq F46OriginalRetry
+ lda Retry
+ cmp #2
+ beq FRetryBoth
+F46OriginalRetry:
+ ENDIF
  lda PlanOrigin
  cmp #1
  beq FRetryFirst
@@ -22,3 +30,17 @@ FRetryStore:
  and #3
  sta TryDir
  jmp FRetryContinue
+
+ IF F46
+; Persist a successful sidestep through one further scheduled opportunity.
+F46RememberSide:
+ ldy Hunt
+ beq F46StoreSide
+ ldy Retry
+ cpy #3
+ beq F46StoreSide
+ ora #$80
+F46StoreSide:
+ sta NDir,x
+ rts
+ ENDIF
