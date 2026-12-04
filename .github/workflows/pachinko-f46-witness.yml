@@ -44,7 +44,7 @@ jobs:
           mkdir -p /tmp/witness
           if [ "$VER" = f46 ]; then sha=3856427a9eba945fe8fd6b5658c7bb822a0560afdaecd09cf74872dfb9c5bf31; else sha=6279503994dad144e66c9ac84c02afa483b74622c8126d65fd5278b670abef2e; fi
           echo "$sha  /tmp/identity/$VER/let-me-out.bin" | sha256sum -c
-          cat >/tmp/witness/replay.py <<'PY'
+          cat >/tmp/witness/witness_driver.py <<'PY'
           import sys,random,hashlib,json
           from pathlib import Path
           from collections import Counter
@@ -99,7 +99,7 @@ jobs:
           record('witness_summary',**summary)
           if bad:sys.exit(2)
           PY
-          PYTHONPATH="$PWD" python3 /tmp/witness/replay.py "/tmp/identity/$VER/let-me-out.bin" "$MUTATION" >/tmp/witness/raw.log 2>&1 || { tail -30 /tmp/witness/raw.log; exit 1; }
+          PYTHONPATH="$PWD" python3 /tmp/witness/witness_driver.py "/tmp/identity/$VER/let-me-out.bin" "$MUTATION" >/tmp/witness/raw.log 2>&1 || { tail -30 /tmp/witness/raw.log; exit 1; }
           grep -E '"event": "(identity|neighborhood|witness_summary)"' /tmp/witness/raw.log
       - uses: actions/upload-artifact@v4
         if: always()
