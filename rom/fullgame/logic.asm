@@ -563,9 +563,7 @@ StepShot:
  ; A separate projectile cadence: two ordered unit substeps per update.
  ; Existing wall/target routine clears Shot on first impact; never advance
  ; through that impact. Player movement still uses the original Dx/Dy.
- jsr F44ShotSubstep
- lda Shot
- beq DoneGameplay
+ jmp F44DoubleStep
 F44ShotSubstep:
  ENDIF
  ldx Direction
@@ -1037,7 +1035,9 @@ NpcDone:
 TryAnother:
  IF F_AI
  jmp FRetry
+ IF F44=0
  ds 5,$ea
+ ENDIF
  ELSE
  inc TryDir
  lda TryDir

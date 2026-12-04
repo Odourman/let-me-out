@@ -236,6 +236,16 @@ FChoose:
  sta PlanOrigin
 FChooseDone:
  jmp TryMove
+ IF F44
+; Bank2 F8B0..F8FF tail: simulation-only, never entered by FChoose.
+F44DoubleStep:
+ jsr F44ShotSubstep
+ lda Shot
+ bne F44SecondStep
+ rts
+F44SecondStep:
+ jmp F44ShotSubstep
+ ENDIF
  IF * > $f900
  ERR
  ENDIF
