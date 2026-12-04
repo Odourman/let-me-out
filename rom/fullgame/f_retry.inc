@@ -4,7 +4,13 @@ FRetry:
  beq F46OriginalRetry
  lda Retry
  cmp #2
- beq FRetryBoth
+ bne F46OriginalRetry
+ lda INTIM
+ cmp #8
+ bcs FRetryBoth
+ lda #1
+ sta Retry
+ jmp FRetryContinue
 F46OriginalRetry:
  ENDIF
  lda PlanOrigin

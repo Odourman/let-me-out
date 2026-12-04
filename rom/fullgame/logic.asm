@@ -836,6 +836,9 @@ F46ExtraStep:
  and #1
  beq F46StepDone
  ENDIF
+ lda INTIM
+ cmp #17
+ bcc F46StepDone
  jmp F44ShotSubstep
 F46StepDone:
  rts
