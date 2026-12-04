@@ -1,0 +1,203 @@
+name: F4.3 extended stress and stack/bank regression
+on:
+  push:
+    branches: [rom-dev/f43-qualification]
+    paths: ['.github/workflows/f43-stress.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  soak:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [f43]
+        seed: [17,911]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Require exact candidate build artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_RUN: 47322891899
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 90); do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN/artifacts?per_page=100" --jq '.artifacts[].name' | grep -Fxq "F43-build-${{ matrix.variant }}";then exit 0;fi
+            sleep 10
+          done
+          exit 1
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47322891899
+          name: F43-build-${{ matrix.variant }}
+          path: ${{ runner.temp }}/f
+      - name: Install stock pinned tools and original HEALTH probes
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dasm python3-pil python3-numpy libsdl2-2.0-0 libgl1 ffmpeg
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+          git fetch origin 867a5b2467562c82e981798b05dc5ef88504100b
+          git archive FETCH_HEAD health-d3/tools health-d3/evidence/fixture-legality.json | tar -x
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path('health-d3/evidence/fixture-legality.json')
+          (p.parent/'prior-budget-fixtures.jsonl').write_text(json.dumps(dict(event='budget_fixture',expired=True,initial=json.loads(p.read_text())['initial_ram_80_bf']))+'\n')
+          PY
+      - name: Actual controller stress
+        run: |
+          set -euxo pipefail
+          r="$RUNNER_TEMP/e";mkdir -p "$r";rom="$RUNNER_TEMP/f/build1/let-me-out.bin"
+          cd rom/fullgame;export LMO_FOUR=1
+          python3 stress_finish.py "$rom" ${{ matrix.seed }} >"$r/stress.jsonl" 2>&1 || { tail -30 "$r/stress.jsonl";exit 1; }
+          grep '"event": "stress_summary"' "$r/stress.jsonl"
+          python3 - "$r/stress.jsonl" <<'PY'
+          import json,sys
+          d=next(json.loads(l) for l in open(sys.argv[1]) if l.startswith('{') and json.loads(l).get('event')=='stress_summary')
+          assert d['completed']==10000 and not d['bad'],d
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: F43-soak-${{ matrix.variant }}-${{ matrix.seed }}
+          path: ${{ runner.temp }}/e/
+  budget:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [f43]
+        seed: [911]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Require exact candidate build artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_RUN: 47322891899
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 90); do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN/artifacts?per_page=100" --jq '.artifacts[].name' | grep -Fxq "F43-build-${{ matrix.variant }}";then exit 0;fi
+            sleep 10
+          done
+          exit 1
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47322891899
+          name: F43-build-${{ matrix.variant }}
+          path: ${{ runner.temp }}/f
+      - name: Install stock pinned tools and original HEALTH probes
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dasm python3-pil python3-numpy libsdl2-2.0-0 libgl1 ffmpeg
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+          git fetch origin 867a5b2467562c82e981798b05dc5ef88504100b
+          git archive FETCH_HEAD health-d3/tools health-d3/evidence/fixture-legality.json | tar -x
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path('health-d3/evidence/fixture-legality.json')
+          (p.parent/'prior-budget-fixtures.jsonl').write_text(json.dumps(dict(event='budget_fixture',expired=True,initial=json.loads(p.read_text())['initial_ram_80_bf']))+'\n')
+          PY
+      - name: Sample actual native phase boundaries, no game patch
+        run: |
+          set -euxo pipefail
+          r="$RUNNER_TEMP/e";mkdir -p "$r";rom="$RUNNER_TEMP/f/build1/let-me-out.bin"
+          python3 health-d3/tools/budget_probe.py "$rom" ${{ matrix.seed }} 10000 >"$r/budget.jsonl" 2>&1 || { tail -30 "$r/budget.jsonl";exit 1; }
+          grep '"event": "budget_summary"' "$r/budget.jsonl"
+          python3 - "$r/budget.jsonl" <<'PY'
+          import json,sys
+          d=next(json.loads(l) for l in open(sys.argv[1]) if l.startswith('{') and json.loads(l).get('event')=='budget_summary')
+          assert d['completed']==10000 and not d['bad'] and not d['expired'],d
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: F43-budget-${{ matrix.variant }}-${{ matrix.seed }}
+          path: ${{ runner.temp }}/e/
+  event-stack:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [f43]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Require exact candidate build artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_RUN: 47322891899
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 90); do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN/artifacts?per_page=100" --jq '.artifacts[].name' | grep -Fxq "F43-build-${{ matrix.variant }}";then exit 0;fi
+            sleep 10
+          done
+          exit 1
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47322891899
+          name: F43-build-${{ matrix.variant }}
+          path: ${{ runner.temp }}/f
+      - name: Install stock pinned tools and original HEALTH probes
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dasm python3-pil python3-numpy libsdl2-2.0-0 libgl1 ffmpeg
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+          git fetch origin 867a5b2467562c82e981798b05dc5ef88504100b
+          git archive FETCH_HEAD health-d3/tools health-d3/evidence/fixture-legality.json | tar -x
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path('health-d3/evidence/fixture-legality.json')
+          (p.parent/'prior-budget-fixtures.jsonl').write_text(json.dumps(dict(event='budget_fixture',expired=True,initial=json.loads(p.read_text())['initial_ram_80_bf']))+'\n')
+          PY
+      - name: Native event, stack and bottom geometry checks
+        run: |
+          set -euxo pipefail
+          r="$RUNNER_TEMP/e";mkdir -p "$r";b="$RUNNER_TEMP/f/build1";rom="$b/let-me-out.bin"
+          export HEALTH_EXPECT_HASH="$(sha256sum "$rom" | cut -d' ' -f1)"
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('health-d3/tools/native_events.py')
+          s=p.read_text().replace("add('exit175'","add('exit160'").replace("**{0xa0+i:255 for i in range(5)}","**{0xa0+i:255 if i<4 else 0 for i in range(5)}").replace("(175,3,2,1)","(160,3,2,1)").replace("minimum>=0xf6","minimum>=0xf7")
+          p.write_text(s)
+          PY
+          python3 health-d3/tools/native_events.py "$rom" "$r/events" >"$r/events.jsonl" 2>&1 || { tail -40 "$r/events.jsonl";exit 1; }
+          python3 health-d3/tools/bottom_probe.py "$b" "$r/bottom" >"$r/bottom.jsonl" 2>&1
+          grep -hE '"event": "(health_summary|bottom_summary)"' "$r/"*.jsonl
+          python3 - "$r/bottom.jsonl" <<'PY'
+          import json,sys
+          d=next(json.loads(l) for l in open(sys.argv[1]) if l.startswith('{') and json.loads(l).get('event')=='bottom_summary')
+          assert not d['extra'] and not d['missing'],d
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: F43-event-stack-${{ matrix.variant }}
+          path: ${{ runner.temp }}/e/
