@@ -842,17 +842,6 @@ F46ExtraStep:
  jmp F44ShotSubstep
 F46StepDone:
  rts
-F46AbortRetry:
- dec Retry
- jmp FRetryContinue
-F46RetryBudget:
- lda #2
- ldy Hunt
- beq F46BudgetReady
- lda #3
-F46BudgetReady:
- sta Retry
- rts
  ELSE
  sec
  lda Points
