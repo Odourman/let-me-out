@@ -261,7 +261,7 @@ F45Hold:
  bne F45HoldReady
  lsr KeyState ; normalize freshly dropped key, never pick up while dying
 F45HoldReady:
- jmp SkipUpdate
+ jmp F45AfterHold
  ENDIF
  IF * > $f900
  ERR

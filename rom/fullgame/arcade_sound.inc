@@ -10,10 +10,12 @@ F45Dispatch:
  cmp #3
  bcc F45Resume
  dec RoomDone
+ jmp F45Hold
+F45AfterHold:
  lda RoomDone
  cmp #2
  beq F45Resume
- jmp F45Hold
+ jmp SkipUpdate
 F45Menu:
  jmp MenuDispatch
 F45Resume:
