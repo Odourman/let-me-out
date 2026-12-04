@@ -1,0 +1,136 @@
+name: F4.3 refined changed-pose and natural restart checks
+on:
+  push:
+    branches: [rom-dev/f43-refined-final-checks]
+    paths: ['.github/workflows/f43-refined-final.yml','tests/f43/**']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  raster:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [f43]
+        pose: [run0, run1]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Require exact candidate build artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_RUN: 47335105350
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 90); do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN/artifacts?per_page=100" --jq '.artifacts[].name' | grep -Fxq "F43-refined-build-${{ matrix.variant }}";then exit 0;fi
+            sleep 10
+          done
+          exit 1
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47335105350
+          name: F43-refined-build-${{ matrix.variant }}
+          path: ${{ runner.temp }}/f
+      - name: Install stock pinned tools and original HEALTH probes
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dasm python3-pil python3-numpy libsdl2-2.0-0 libgl1 ffmpeg
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+          git fetch origin 867a5b2467562c82e981798b05dc5ef88504100b
+          git archive FETCH_HEAD health-d3/tools health-d3/evidence/fixture-legality.json | tar -x
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path('health-d3/evidence/fixture-legality.json')
+          (p.parent/'prior-budget-fixtures.jsonl').write_text(json.dumps(dict(event='budget_fixture',expired=True,initial=json.loads(p.read_text())['initial_ram_80_bf']))+'\n')
+          PY
+      - name: Count-adapted timing, exact masks and pairs
+        run: |
+          set -euxo pipefail
+          export LMO_NPC_COUNT=4
+          r="$RUNNER_TEMP/e";mkdir -p "$r";b="$RUNNER_TEMP/f/build1";rom="$b/let-me-out.bin"
+          sha256sum "$rom" >"$r/ROM-SHA256"
+          cp tests/f43/raster.py health-d3/tools/raster_lab.py
+          if test '${{ matrix.variant }}' = f43;then export LMO_F43=1;fi
+          if test "$LMO_NPC_COUNT" = 4;then
+            # Same original timing fixture generator, now four live or three + a key.
+            python3 - <<'PY'
+          from pathlib import Path
+          for name in ('budget_fixtures.py','new_dense128.py'):
+           p=Path('health-d3/tools')/name;s=p.read_text()
+           s=s.replace('0xae:4','0xae:3').replace('255 if i<4 else 0','255 if i<3 else 0').replace('0xa0+i:255,','0xa0+i:255 if i<4 else 0,')
+           p.write_text(s)
+          PY
+          fi
+          python3 health-d3/tools/raster_lab.py "$b" "$r/broad" --suite broad --phases 12 --pose ${{ matrix.pose }} >"$r/broad.jsonl" 2>&1
+          
+          grep -hE 'fixture_summary|lab_summary' "$r/"*.jsonl
+          python3 - "$r" <<'PY'
+          import json,sys
+          from pathlib import Path
+          p=Path(sys.argv[1])
+          for name in ('broad',):
+           s=json.loads((p/name/'summary.json').read_text())['summary']
+           assert s['frames']==s['regular262'] and not any(s.get(k,0) for k in ('white_extra','player_missing','yellow_extra','shot_missing','wall_missing','gold_extra','key_lit_missing')),s
+           print(name,s)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: F43-refined-pose-${{ matrix.pose }}
+          path: ${{ runner.temp }}/e/
+          retention-days: 30
+  restart:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      matrix:
+        variant: [f43]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47335105350
+          name: F43-refined-build-${{ matrix.variant }}
+          path: ${{ runner.temp }}/f
+      - name: Pinned Gopher tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dasm python3-pil python3-numpy libsdl2-2.0-0 libgl1 ffmpeg
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47325595337
+          name: F43-native-gameplay-211
+          path: ${{ runner.temp }}/oldtrace
+      - name: Actual controller-only game over and restart; directed unchanged rules
+        run: |
+          set -euxo pipefail
+          r="$RUNNER_TEMP/e";mkdir -p "$r";rom="$RUNNER_TEMP/f/build1/let-me-out.bin"
+          export LMO_NPC_COUNT=4 LMO_ANIMATION_POLISH=1 LMO_CURVE_AUDIO=1
+          python3 tests/f43/restart.py "$rom" "$RUNNER_TEMP/oldtrace/natural.log" "$r" >"$r/restart.jsonl" 2>&1 || { tail -30 "$r/restart.jsonl";exit 1; }
+          grep '"event": "restart_summary"' "$r/restart.jsonl"
+          git fetch origin 474de3f240ed0c15a66e64b5fa18fe871f60ed1b
+          git archive FETCH_HEAD tests/final-f4/native.py | tar -x
+          python3 tests/final-f4/native.py "$rom" >"$r/rules.jsonl" 2>&1 || { tail -30 "$r/rules.jsonl";exit 1; }
+          grep '"event": "four_rules_summary"' "$r/rules.jsonl"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: F43-refined-restart-rules
+          path: ${{ runner.temp }}/e
