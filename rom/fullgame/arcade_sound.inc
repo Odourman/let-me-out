@@ -30,6 +30,18 @@ MusicBridge:
  sta $fff7
  ORG $fa99
  rts
+ IF F46
+F46RememberSide:
+ ldy Hunt
+ beq F46StoreSide
+ ldy Retry
+ cpy #2
+ beq F46StoreSide
+ ora #$80
+F46StoreSide:
+ sta NDir,x
+ rts
+ ENDIF
  ELSE
  IF CURVE_AUDIO
  ORG $fa6e

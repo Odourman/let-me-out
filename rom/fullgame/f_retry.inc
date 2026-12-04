@@ -40,16 +40,6 @@ F46Side:
  sta TryDir
  jmp FRetryContinue
 ; A successful fallback retains direction for one further opportunity.
-F46RememberSide:
- ldy Hunt
- beq F46StoreSide
- ldy Retry
- cpy #2
- beq F46StoreSide
- ora #$80
-F46StoreSide:
- sta NDir,x
- rts
  ELSE
 FRetry:
  lda PlanOrigin
