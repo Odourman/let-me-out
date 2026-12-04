@@ -483,6 +483,10 @@ FireNewShot:
  lda #0
  jsr ArcadeSound
  ENDIF
+ IF F44=2
+ ; Check the actual muzzle point before advancing. Same wall-first rule.
+ jsr F44CheckPoint
+ ENDIF
  jmp StepShot
 Released:
  lda #0
@@ -555,6 +559,15 @@ MoveOrdinaryY:
 StepShot:
  lda Shot
  beq DoneGameplay
+ IF F44
+ ; A separate projectile cadence: two ordered unit substeps per update.
+ ; Existing wall/target routine clears Shot on first impact; never advance
+ ; through that impact. Player movement still uses the original Dx/Dy.
+ jsr F44ShotSubstep
+ lda Shot
+ beq DoneGameplay
+F44ShotSubstep:
+ ENDIF
  ldx Direction
  lda BX
  clc
@@ -564,7 +577,12 @@ StepShot:
  clc
  adc Dy,x
  sta BY
+ IF F44=2
+F44CheckPoint:
+ ldy BY
+ ELSE
  tay
+ ENDIF
  lda BX
  jsr HitPoint
  bcs ShotHitWall
