@@ -19,7 +19,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 47437805619
+          run-id: 47439547440
           name: F46-native-${{ matrix.variant }}
           path: ${{ runner.temp }}/f
       - name: Pinned Gopher tools
@@ -59,7 +59,7 @@ jobs:
       - name: Require exact candidate build artifact
         env:
           GH_TOKEN: ${{ github.token }}
-          BUILD_RUN: 47437805619
+          BUILD_RUN: 47439547440
         run: |
           set -euo pipefail
           for i in $(seq 1 90); do
@@ -70,7 +70,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 47437805619
+          run-id: 47439547440
           name: F46-native-${{ matrix.variant }}
           path: ${{ runner.temp }}/f
       - name: Install stock pinned tools and original HEALTH probes
@@ -147,7 +147,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 47437805619
+          run-id: 47439547440
           name: F46-native-${{ matrix.variant }}
           path: ${{ runner.temp }}/f
       - name: Stock Stella frontend behavioral test
@@ -188,7 +188,7 @@ jobs:
       - name: Require exact candidate build artifact
         env:
           GH_TOKEN: ${{ github.token }}
-          BUILD_RUN: 47437805619
+          BUILD_RUN: 47439547440
         run: |
           set -euo pipefail
           for i in $(seq 1 90); do
@@ -199,7 +199,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 47437805619
+          run-id: 47439547440
           name: F46-native-${{ matrix.variant }}
           path: ${{ runner.temp }}/f
       - uses: actions/download-artifact@v4

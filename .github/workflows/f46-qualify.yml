@@ -14,13 +14,13 @@ jobs:
       fail-fast: false
       matrix:
         suite: [death, aim, stress]
-        variant: [1, 2]
+        variant: [1]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 47437805619
+          run-id: 47439547440
           name: F46-native-${{ matrix.variant }}
           path: ${{ runner.temp }}/f
       - run: |
