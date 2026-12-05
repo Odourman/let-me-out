@@ -1,0 +1,32 @@
+name: Pachinko IV archive completed evidence
+on:
+  push:
+    branches: [pachinko/f463-v8-stress-iv]
+    paths: ['.github/workflows/pachinko-iv-archive.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47554039378
+          path: evidence/ci
+      - name: Package immutable report and existing test artifacts
+        run: |
+          set -euxo pipefail
+          test "$(find evidence/ci -mindepth 1 -maxdepth 1 -type d | wc -l)" = 42
+          cp pachinko/f463v8/FINAL_PACHINKO_IV_REPORT.md evidence/
+          cp pachinko/f463v8/fixture008.json evidence/
+          cp -a pachinko/f463v8 evidence/reproduction
+          cp .github/workflows/pachinko-iv-bounded.yml evidence/
+          (cd evidence && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS && sha256sum -c SHA256SUMS >/tmp/check.log && wc -l SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PACH-IV-F463-V8-FINAL-CI-EVIDENCE
+          path: evidence/
+          retention-days: 90
