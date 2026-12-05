@@ -1,0 +1,598 @@
+name: Pachinko IV bounded historical and W008 repair handoff evidence
+on:
+  push:
+    branches: [pachinko/f463-v8-stress-iv]
+    paths: ['.github/workflows/pachinko-iv-bounded.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  corpus-tool:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          mkdir -p /tmp/tool
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /tmp/tool/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /tmp/tool/gopher2600' | sha256sum -c
+      - uses: actions/upload-artifact@v4
+        with:
+          name: F463-pinned-project-Gopher0572
+          path: /tmp/tool
+  corpus-corpus:
+    needs: corpus-tool
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: aggressive777, run: 47445186633, artifact: pachinko-pilot-777, folder: aggressive, hash: 30c999094b5a8509b4a79501d6a7fbbae700aa023d120f1482c95799ab03636a}
+          - {name: panic4601, run: 47445186633, artifact: pachinko-pilot-4601, folder: panic, hash: feb296e9b2e8f6115329cd3d19298a22cfc3871391e079c0e09ffb092e5584a4}
+          - {name: panic4602, run: 47445186633, artifact: pachinko-pilot-4602, folder: panic, hash: 158dcefe7e753af7d19b9ec6d5c1a0a61eae925dbe2e9f7379b856615a9b2038}
+          - {name: blind4603, run: 47445186633, artifact: pachinko-pilot-4603, folder: blind, hash: dc4348ccbd9fb1b0e7c5f44ce3468433aae5d17b3e4eba1f17a7f12f33f796d3}
+          - {name: panic4603, run: 47445186633, artifact: pachinko-pilot-4603, folder: panic, hash: 932897ba80fe510dceca59a29dce943afd8e585c90fd77819bc9edfb7fb28a17}
+          - {name: blind4604, run: 47445186633, artifact: pachinko-pilot-4604, folder: blind, hash: 20c9218c9db8ebb7904cbed4a3e0ae97b7af815340ef25e4e767235743085d40}
+          - {name: blind4605, run: 47445186633, artifact: pachinko-pilot-4605, folder: blind, hash: 47f4f8040750ada1956418f5f74324ea5a1b2a93849bb7f5844ed6a1dc4edafb}
+          - {name: panic4606, run: 47445186633, artifact: pachinko-pilot-4606, folder: panic, hash: 9c78db15c2ca9000ca48c6024fce0053ed4779b4e25b5b8e1e4b33c0f1c1ac26}
+          - {name: blind777, run: 47445186633, artifact: pachinko-pilot-777, folder: blind, hash: 13530a21e438b46c2ba6f604c53a8f3048f26ec130b71aa3731a980c295924d6}
+          - {name: panic777, run: 47445186633, artifact: pachinko-pilot-777, folder: panic, hash: 796ac6b901812e4a7c60fcc9612037bf06144b918d96dc2fac9963b2c88c2004}
+          - {name: blind461202, run: 47495863386, artifact: pachinko-ii-fixed-blind-0, folder: blind-461202, hash: a6a135591319aadb602fccca111faf42cd3f5b242a5a6fa8466a6c24de324150}
+          - {name: diagonal461201, run: 47495863386, artifact: pachinko-ii-fixed-diagonal-0, folder: diagonal-461201, hash: ab1e08c496964dbf4312633991eb041493c2834659d51278cc7f71f54af54489}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: F463-pinned-project-Gopher0572
+          path: /tmp/tool
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ matrix.run }}
+          name: ${{ matrix.artifact }}
+          path: /tmp/original
+      - name: Require exact candidate build artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 60); do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/47543184431/artifacts" --jq '.artifacts[].name' | grep -Fxq 'F463-native-1'; then exit 0; fi
+            sleep 5
+          done
+          exit 1
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47543184431
+          name: F463-native-1
+          path: /tmp/build
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-pil libsdl2-2.0-0 libgl1
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo cp /tmp/tool/gopher2600 /workspace/.g5ar-env01/bin/gopher2600
+          sudo chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+      - name: Exact controller-only replay
+        run: |
+          mkdir -p /tmp/result
+          PYTHONPATH="$PWD/rom/fullgame" python3 tests/f463/corpus.py /tmp/build/build1/let-me-out.bin /tmp/original/${{ matrix.folder }} /tmp/result ${{ matrix.name }} ${{ matrix.hash }} >/tmp/result/raw.log 2>&1 || { tail -30 /tmp/result/raw.log; exit 1; }
+          grep '"event": "f462_replay_summary"' /tmp/result/raw.log
+          gzip /tmp/result/raw.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: PACH-IV-corpus-${{ matrix.name }}
+          path: /tmp/result
+  matched-matched:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: aggressive777, run: 47445186633, artifact: pachinko-pilot-777, folder: aggressive, baseline: faulty, hash: 30c999094b5a8509b4a79501d6a7fbbae700aa023d120f1482c95799ab03636a}
+          - {name: blind4604, run: 47445186633, artifact: pachinko-pilot-4604, folder: blind, baseline: faulty, hash: 20c9218c9db8ebb7904cbed4a3e0ae97b7af815340ef25e4e767235743085d40}
+          - {name: blind777, run: 47445186633, artifact: pachinko-pilot-777, folder: blind, baseline: faulty, hash: 13530a21e438b46c2ba6f604c53a8f3048f26ec130b71aa3731a980c295924d6}
+          - {name: panic777, run: 47445186633, artifact: pachinko-pilot-777, folder: panic, baseline: faulty, hash: 796ac6b901812e4a7c60fcc9612037bf06144b918d96dc2fac9963b2c88c2004}
+          - {name: blind461202, run: 47495863386, artifact: pachinko-ii-fixed-blind-0, folder: blind-461202, baseline: candidate, hash: a6a135591319aadb602fccca111faf42cd3f5b242a5a6fa8466a6c24de324150}
+          - {name: diagonal461201, run: 47495863386, artifact: pachinko-ii-fixed-diagonal-0, folder: diagonal-461201, baseline: candidate, hash: ab1e08c496964dbf4312633991eb041493c2834659d51278cc7f71f54af54489}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47495386540
+          name: pachinko-ii-native-identity
+          path: /tmp/identity
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47543184431
+          name: F463-native-1
+          path: /tmp/candidate
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ matrix.run }}
+          name: ${{ matrix.artifact }}
+          path: /tmp/original
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-pil libsdl2-2.0-0 libgl1
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+      - name: Exact natural negative baseline and matched candidate gameplay entry
+        run: |
+          set -euxo pipefail
+          mkdir -p /tmp/evidence
+          export PYTHONPATH="$PWD/rom/fullgame"
+          python3 tests/f463/matched.py /tmp/identity/${{ matrix.baseline }}/let-me-out.bin /tmp/candidate/build1/let-me-out.bin /tmp/original/${{ matrix.folder }} /tmp/evidence ${{ matrix.name }} ${{ matrix.hash }} >/tmp/evidence/raw.log 2>&1 || { tail -60 /tmp/evidence/raw.log;exit 1; }
+          grep -E '"event": "(stage|matched_summary)"' /tmp/evidence/raw.log
+          gzip /tmp/evidence/raw.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: PACH-IV-matched-${{ matrix.name }}
+          path: /tmp/evidence
+          retention-days: 90
+  history-replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [f46]
+        mutation: [exact, nofire, neutral, diagonal]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47543184431
+          name: F463-native-1
+          path: /tmp/identity/f46
+      - name: Pinned tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-pil libsdl2-2.0-0 libgl1
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+      - name: Exact archived prefix and one local input mutation
+        working-directory: rom/fullgame
+        env:
+          VER: ${{ matrix.version }}
+          MUTATION: ${{ matrix.mutation }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/witness
+          if [ "$VER" = f46 ]; then sha=a9a48fd62ca828f7463dc76f2fc15039d7c215babd9c9c6c33be3bae9ffb2e9b; else sha=6279503994dad144e66c9ac84c02afa483b74622c8126d65fd5278b670abef2e; fi
+          echo "$sha  /tmp/identity/$VER/build1/let-me-out.bin" | sha256sum -c
+          cat >/tmp/witness/witness_driver.py <<'PY'
+          import sys,random,hashlib,json
+          from pathlib import Path
+          from collections import Counter
+          from time import monotonic
+          from capture import BIN,Session,record
+          from replay import peek
+          rom=Path(sys.argv[1]);mutation=sys.argv[2];out=Path('/tmp/witness')
+          rng=random.Random(777);commands=[]
+          for i in range(7120):
+              if i%9==0:
+                  commands.extend('STICK LEFT '+d for d in ['NOLEFT','NORIGHT','NOUP','NODOWN'])
+                  d=rng.choice(['LEFT','RIGHT','UP','DOWN',None])
+                  if d:commands.append('STICK LEFT '+d)
+                  commands.append('STICK LEFT FIRE' if rng.random()<.25 else 'STICK LEFT NOFIRE')
+              if i%9==2:commands.append('STICK LEFT NOFIRE')
+              if i%1800==1799:commands.append('PANEL HOLD RESET')
+              if i%1800==0 and i>0:commands.append('PANEL RELEASE RESET')
+              commands.append('STEP FRAME')
+          # The raw historical archive has 7119 STEP FRAME calls, then the
+          # final controller commands and debugger breakpoints, not a 7120th step.
+          # Compare the filtered archive prefix byte hash before any mutation.
+          raw='\n'.join(commands[:-1])+'\n'
+          assert len(commands[:-1])==12507
+          assert hashlib.sha256(raw.encode()).hexdigest()=='204ebfe6373c182c567df270d3d24720eec06199858615a29fe318be377d1d55'
+          assert commands[-3:]==['STICK LEFT RIGHT','STICK LEFT FIRE','STEP FRAME']
+          (out/'historical-controller-prefix.txt').write_text(raw)
+          if mutation=='nofire':commands[-2]='STICK LEFT NOFIRE'
+          elif mutation=='neutral':commands[-3]='STICK LEFT NORIGHT'
+          elif mutation=='diagonal':commands.insert(-2,'STICK LEFT UP')
+          commands.extend(['STEP FRAME']*60)
+          (out/'actual-input.txt').write_text('\n'.join(commands)+'\n')
+          record('identity',rom_sha256=hashlib.sha256(rom.read_bytes()).hexdigest(),mutation=mutation,archived_prefix_sha256=hashlib.sha256(raw.encode()).hexdigest())
+          hist=Counter();bad=[];n=0;active=0
+          with Session([str(BIN),'HEADLESS',str(rom)],'pachinko-witness',session_limit=720) as s:
+              s.receive(monotonic()+30)
+              record('emulator',revision=s.command('VERSION REVISION').decode(),mapper=s.command('CARTRIDGE MAPPER').decode())
+              for cmd in commands:
+                  s.command(cmd)
+                  if cmd!='STEP FRAME':continue
+                  n+=1
+                  t=int(s.command('TV FRAME').decode().split('total: ')[1]);hist[t]+=1
+                  if n>=24 and t!=262:
+                      bad.append([n,t]);s.command(f'SCREENSHOT {out}/bad-{n}.png')
+                      record('fault',frame=n,scanlines=t,ram=peek(s,range(0x80,0x100)),cpu=s.command('CPU').decode(),timer=s.command('RIOT TIMER').decode(),beam=s.command('TV').decode())
+                  if 7115<=n<=7125:
+                      state=peek(s,range(0x80,0xbc))
+                      record('neighborhood',frame=n,scanlines=t,ram=state,timer=s.command('RIOT TIMER').decode())
+                      if n in (7119,7120,7121):s.command(f'SCREENSHOT {out}/frame-{n}.png')
+                  if bad:break
+          summary=dict(frames=n,hist=dict(hist),bad=bad,mutation=mutation,rom_sha256=hashlib.sha256(rom.read_bytes()).hexdigest(),archive_prefix_verified=True)
+          (out/'summary.json').write_text(json.dumps(summary,indent=2))
+          record('witness_summary',**summary)
+          if bad:sys.exit(2)
+          PY
+          PYTHONPATH="$PWD" python3 /tmp/witness/witness_driver.py "/tmp/identity/$VER/build1/let-me-out.bin" "$MUTATION" >/tmp/witness/raw.log 2>&1 || { tail -30 /tmp/witness/raw.log; exit 1; }
+          grep -E '"event": "(identity|neighborhood|witness_summary)"' /tmp/witness/raw.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: PACH-IV-witness-${{ matrix.version }}-${{ matrix.mutation }}
+          path: /tmp/witness/
+  stella7-replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ['7.0','6.7.1']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47543184431
+          name: F463-native-1
+          path: /tmp/identity/candidate
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47495386540
+          name: pachinko-ii-native-identity
+          path: /tmp/old
+      - name: Build exact Stella release with observer-only debugger output
+        run: |
+          set -euxo pipefail
+          mkdir -p /tmp/stella-evidence
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libsdl2-dev libpng-dev libsqlite3-dev zlib1g-dev xvfb xauth xdotool
+          git clone --depth 1 --branch "${{ matrix.version }}" https://github.com/stella-emu/stella.git /tmp/stella-source
+          cd /tmp/stella-source
+          git rev-parse HEAD >/tmp/stella-evidence/stella-source-commit.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('src/debugger/DebuggerParser.cxx')
+          s=p.read_text()
+          a='      run(command);'
+          assert s.count(a)==1,s.count(a)
+          s=s.replace(a,'      const auto pachinkoResult = run(command);\n      std::cout << "PACH_CMD " << command << "\\n" << pachinkoResult << "\\nPACH_END\\n" << std::flush;')
+          s='#include <iostream>\n'+s
+          p.write_text(s)
+          PY
+          git diff >/tmp/stella-evidence/observer-only.patch
+          ./configure >/tmp/stella-evidence/configure.log 2>&1 || { tail -60 /tmp/stella-evidence/configure.log; exit 1; }
+          make -j2 >/tmp/stella-evidence/build.log 2>&1 || { tail -80 /tmp/stella-evidence/build.log; exit 1; }
+          test -x ./stella
+          sha256sum ./stella >/tmp/stella-evidence/emulator-sha256.txt
+      - name: Synthetic exact RAM and physical controller readback
+        run: |
+          set -euxo pipefail
+          status=0
+          for ver in C F461; do
+            rom=/tmp/identity/candidate/build1/let-me-out.bin
+            if [ "$ver" = F461 ];then rom=/tmp/old/candidate/let-me-out.bin;fi
+            for variant in exact neutral;do
+              xvfb-run -a -s '-screen 0 1280x960x24' python3 pachinko/f463/stella007.py /tmp/stella-source/stella "$rom" "/tmp/stella-evidence/$ver-$variant" "$variant" >"/tmp/stella-evidence/$ver-$variant.log" 2>&1 || status=1
+              cat "/tmp/stella-evidence/$ver-$variant.log"
+            done
+          done
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: PACH-IV-W007-stella-${{ matrix.version }}
+          path: /tmp/stella-evidence/
+          retention-days: 90
+  edge-edge:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [natural, fixture]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47543184431
+          name: F463-native-1
+          path: /tmp/candidate
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47515496859
+          name: final-edge-candidate-natural
+          path: /tmp/original
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-pil libsdl2-2.0-0 libgl1
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+      - name: Measure exact native frame rows and actual register timings
+        run: |
+          set -euxo pipefail
+          mkdir -p /tmp/evidence
+          export PYTHONPATH="$PWD/rom/fullgame" LMO_F43=1 LMO_F46=1 LMO_NPC_COUNT=4
+          cp /tmp/original/00369.png /tmp/evidence/F461-before-00369.png
+          PYTHONPATH="$PWD/rom/fullgame" python3 tests/f463/edge.py /tmp/candidate/build1/let-me-out.bin /tmp/original /tmp/evidence ${{ matrix.mode }} >/tmp/evidence/raw.log 2>&1 || { tail -60 /tmp/evidence/raw.log;exit 1; }
+          grep -E '"event": "(pixel|tia_write|edge_summary)"' /tmp/evidence/raw.log
+          gzip /tmp/evidence/raw.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: PACH-IV-edge-${{ matrix.mode }}
+          path: /tmp/evidence
+          retention-days: 90
+  rules-qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [rules, ai]
+        variant: [1]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47543184431
+          name: F463-native-${{ matrix.variant }}
+          path: ${{ runner.temp }}/f
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-pil python3-numpy libsdl2-2.0-0 libgl1 stella xvfb ffmpeg
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+          ffmpeg -version | head -1
+          ffprobe -version | head -1
+      - name: Native emulator assertions
+        run: |
+          set -euxo pipefail
+          r="$RUNNER_TEMP/e";mkdir -p "$r";rom="$RUNNER_TEMP/f/build1/let-me-out.bin"
+          cd rom/fullgame
+          export LMO_FOUR=1
+          python3 ../../tests/f46/${{ matrix.suite }}.py "$rom" ${{ matrix.variant }} "$r/frames" >"$r/test.jsonl" 2>&1 || { tail -50 "$r/test.jsonl";exit 1; }
+          grep -E '"event": "f46_(rules|ai)_summary"' "$r/test.jsonl"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: PACH-IV-${{ matrix.suite }}-${{ matrix.variant }}
+          path: ${{ runner.temp }}/e
+  qualify-qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [death, aim, stress]
+        variant: [1]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47543184431
+          name: F463-native-${{ matrix.variant }}
+          path: ${{ runner.temp }}/f
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-pil python3-numpy libsdl2-2.0-0 libgl1 stella xvfb ffmpeg
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+          ffmpeg -version | head -1
+          ffprobe -version | head -1
+      - name: Native emulator assertions
+        run: |
+          set -euxo pipefail
+          r="$RUNNER_TEMP/e";mkdir -p "$r";rom="$RUNNER_TEMP/f/build1/let-me-out.bin"
+          cd rom/fullgame
+          export LMO_FOUR=1
+          case "${{ matrix.suite }}" in
+          death)
+            python3 ../../tests/f46/death.py "$rom" "$r/frames" >"$r/death.jsonl" 2>&1 || { tail -60 "$r/death.jsonl";exit 1; }
+            grep '"event": "f45_summary"' "$r/death.jsonl";;
+          aim)
+            python3 ../../tests/f46/aim.py "$rom" ${{ matrix.variant }} "$r/aim" >"$r/aim.jsonl" 2>&1 || { tail -40 "$r/aim.jsonl";exit 1; }
+            grep '"event": "f46_aim_summary"' "$r/aim.jsonl";;
+          stress)
+            python3 stress_finish.py "$rom" 777 >"$r/stress.jsonl" 2>&1 || { tail -30 "$r/stress.jsonl";exit 1; }
+            grep '"event": "stress_summary"' "$r/stress.jsonl"
+            python3 - "$r/stress.jsonl" <<'PY'
+          import json,sys
+          d=next(json.loads(l) for l in open(sys.argv[1]) if l.startswith('{') and json.loads(l).get('event')=='stress_summary')
+          assert d['completed']==10000 and not d['bad'],d
+          PY
+            ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: PACH-IV-${{ matrix.suite }}-${{ matrix.variant }}
+          path: ${{ runner.temp }}/e
+  stack-stack:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47543184431
+          name: F463-native-1
+          path: ${{ runner.temp }}/f
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47353117095
+          name: F45-natural-1
+          path: ${{ runner.temp }}/oldtrace
+      - name: Pinned Gopher
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsdl2-2.0-0 libgl1
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+      - name: Trace actual stack thresholds
+        run: |
+          set -euxo pipefail
+          mkdir -p "$RUNNER_TEMP/e"
+          cd rom/fullgame
+          python3 stack_replay_v.py "$RUNNER_TEMP/f/build1/let-me-out.bin" "$RUNNER_TEMP/oldtrace/natural.log" >"$RUNNER_TEMP/e/stack.jsonl" 2>&1 || { tail -40 "$RUNNER_TEMP/e/stack.jsonl"; exit 1; }
+          grep -E '"event": "stack_(new_low|replay_end)"' "$RUNNER_TEMP/e/stack.jsonl"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: PACH-IV-stack
+          path: ${{ runner.temp }}/e
+  stella8-replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ['7.0','6.7.1']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47543184431
+          name: F463-native-1
+          path: /tmp/identity/candidate
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47543184431
+          name: F463-native-0
+          path: /tmp/old
+      - name: Build exact Stella release with observer-only debugger output
+        run: |
+          set -euxo pipefail
+          mkdir -p /tmp/stella-evidence
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libsdl2-dev libpng-dev libsqlite3-dev zlib1g-dev xvfb xauth xdotool
+          git clone --depth 1 --branch "${{ matrix.version }}" https://github.com/stella-emu/stella.git /tmp/stella-source
+          cd /tmp/stella-source
+          git rev-parse HEAD >/tmp/stella-evidence/stella-source-commit.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('src/debugger/DebuggerParser.cxx')
+          s=p.read_text()
+          a='      run(command);'
+          assert s.count(a)==1,s.count(a)
+          s=s.replace(a,'      const auto pachinkoResult = run(command);\n      std::cout << "PACH_CMD " << command << "\\n" << pachinkoResult << "\\nPACH_END\\n" << std::flush;')
+          s='#include <iostream>\n'+s
+          p.write_text(s)
+          PY
+          git diff >/tmp/stella-evidence/observer-only.patch
+          ./configure >/tmp/stella-evidence/configure.log 2>&1 || { tail -60 /tmp/stella-evidence/configure.log; exit 1; }
+          make -j2 >/tmp/stella-evidence/build.log 2>&1 || { tail -80 /tmp/stella-evidence/build.log; exit 1; }
+          test -x ./stella
+          sha256sum ./stella >/tmp/stella-evidence/emulator-sha256.txt
+      - name: Synthetic exact RAM and physical controller readback
+        run: |
+          set -euxo pipefail
+          status=0
+          for ver in V8 C; do
+            rom=/tmp/identity/candidate/build1/let-me-out.bin
+            if [ "$ver" = C ];then rom=/tmp/old/build1/let-me-out.bin;fi
+            for variant in exact neutral;do
+              xvfb-run -a -s '-screen 0 1280x960x24' python3 pachinko/f463v8/stella008.py /tmp/stella-source/stella "$rom" "/tmp/stella-evidence/$ver-$variant" "$variant" >"/tmp/stella-evidence/$ver-$variant.log" 2>&1 || status=1
+              cat "/tmp/stella-evidence/$ver-$variant.log"
+            done
+          done
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: PACH-IV-W008-stella-${{ matrix.version }}
+          path: /tmp/stella-evidence/
+          retention-days: 90
+  w008-reproduce:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {version: C, variant: exact, mode: trace}
+          - {version: V8, variant: neutral, mode: trace}
+          - {version: V8, variant: upfire, mode: trace}
+          - {version: V8, variant: quotaidle, mode: trace}
+          - {version: V8, variant: exact, mode: plain}
+          - {version: V8, variant: nofire, mode: trace}
+          - {version: V8, variant: exact, mode: trace}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47543184431
+          name: F463-native-1
+          path: /tmp/c
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47543184431
+          name: F463-native-0
+          path: /tmp/old
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47523564043
+          name: F462-pinned-project-Gopher0572
+          path: /tmp/tool
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-pil libsdl2-2.0-0 libgl1
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo cp /tmp/tool/gopher2600 /workspace/.g5ar-env01/bin/gopher2600
+          sudo chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+      - name: Replay actual 120-byte state and physical controller inputs
+        run: |
+          set -euxo pipefail
+          mkdir -p /tmp/evidence
+          rom=/tmp/c/build1/let-me-out.bin
+          if [ "${{ matrix.version }}" = C ];then rom=/tmp/old/build1/let-me-out.bin;fi
+          export PYTHONPATH="$PWD/rom/fullgame"
+          python3 pachinko/f463v8/reproduce008.py "$rom" /tmp/evidence ${{ matrix.variant }} ${{ matrix.mode }} >/tmp/evidence/raw.log 2>&1 || { tail -60 /tmp/evidence/raw.log;exit 1; }
+          grep '"event": "p4_008_summary"' /tmp/evidence/raw.log
+          gzip /tmp/evidence/raw.log
+          cp pachinko/f463v8/{fixture008.json,reproduce008.py} /tmp/evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: PACH-IV-W008-${{ matrix.version }}-${{ matrix.variant }}-${{ matrix.mode }}
+          path: /tmp/evidence
+          retention-days: 90
