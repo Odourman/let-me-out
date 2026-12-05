@@ -1,0 +1,42 @@
+name: Pachinko III final repair evidence package
+on:
+  push:
+    branches: [pachinko/f462-c-stress-iii]
+    paths: ['.github/workflows/p3-f462-final-package.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Preserve final report, diagnostic sources and existing raw artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p package/diagnostic-source package/evidence package/harness-negative
+          cp pachinko/f462/FINAL_PACHINKO_III_REPORT.md package/
+          cp pachinko/f462/{fixture007.json,reproduce007.py,stella007.py} package/diagnostic-source/
+          cp .github/workflows/p3-f462-*.yml package/diagnostic-source/
+          for id in 47530137493 47530661693 47530268876 47529502105 47529502078 47529502095 47530661734; do
+            mkdir -p "package/evidence/$id"
+            gh run download "$id" --repo "$GITHUB_REPOSITORY" --dir "package/evidence/$id"
+          done
+          mkdir -p package/evidence/47529502113
+          gh run download 47529502113 --repo "$GITHUB_REPOSITORY" --pattern 'p3-C-corpus-*' --dir package/evidence/47529502113
+          gh run view 47530137493 --repo "$GITHUB_REPOSITORY" --log-failed > package/harness-negative/original-breakpoint-failures.log
+          for id in 47530661700 47530661705 47530661709 47530661744 47530661734; do
+            gh run view "$id" --repo "$GITHUB_REPOSITORY" --log > "package/evidence/$id.log"
+          done
+          cd package
+          find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+          sha256sum -c SHA256SUMS > /tmp/manifest-check.txt
+          wc -l SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PACH_III_F462_C_FINAL_REPAIR_EVIDENCE
+          path: package/
+          retention-days: 90
