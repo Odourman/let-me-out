@@ -1,0 +1,53 @@
+name: Pachinko III independent F462 exact Guided4604 and expanded lower edge poses
+on:
+  push:
+    branches: [pachinko/f462-c-stress-iii]
+    paths: ['.github/workflows/p3-f462-edge.yml','tests/f462/edge.py']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  edge:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [natural, fixture]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47523508497
+          name: F462-native-1
+          path: /tmp/candidate
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47515496859
+          name: final-edge-candidate-natural
+          path: /tmp/original
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-pil libsdl2-2.0-0 libgl1
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+      - name: Measure exact native frame rows and actual register timings
+        run: |
+          set -euxo pipefail
+          mkdir -p /tmp/evidence
+          export PYTHONPATH="$PWD/rom/fullgame" LMO_F43=1 LMO_F46=1 LMO_NPC_COUNT=4
+          cp /tmp/original/00369.png /tmp/evidence/F461-before-00369.png
+          PYTHONPATH="$PWD/rom/fullgame" python3 tests/f462/edge.py /tmp/candidate/build1/let-me-out.bin /tmp/original /tmp/evidence ${{ matrix.mode }} >/tmp/evidence/raw.log 2>&1 || { tail -60 /tmp/evidence/raw.log;exit 1; }
+          grep -E '"event": "(pixel|tia_write|edge_summary)"' /tmp/evidence/raw.log
+          gzip /tmp/evidence/raw.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: p3-C-edge-${{ matrix.mode }}
+          path: /tmp/evidence
+          retention-days: 90
