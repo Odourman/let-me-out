@@ -2,7 +2,7 @@ name: F461 varied controller-only pilot
 on:
   push:
     branches: [rom-dev/f462-timing-raster-repair]
-    paths: ['.github/workflows/f462-pilot.yml','tests/f461/pilot.py']
+    paths: ['.github/workflows/f462-pilot.yml','tests/f462/pilot.py']
 permissions:
   contents: read
   actions: read
@@ -42,7 +42,7 @@ jobs:
           echo "0a0d69ff16250e5ffc829644cf586bc6dd0e2a6777a887ee854001b56a2dd9d6  $rom" | sha256sum -c
           status=0
           for policy in blind panic guided aggressive survivor; do
-            timeout 240 python3 tests/f461/pilot.py "$rom" "/tmp/evidence/$policy" --seed ${{ matrix.seed }} --policy "$policy" --active 1500 >"/tmp/evidence/$policy.log" 2>&1 || status=1
+            timeout 240 python3 tests/f462/pilot.py "$rom" "/tmp/evidence/$policy" --seed ${{ matrix.seed }} --policy "$policy" --active 1500 >"/tmp/evidence/$policy.log" 2>&1 || status=1
             grep '"event": "pachinko_summary"' "/tmp/evidence/$policy.log" || tail -10 "/tmp/evidence/$policy.log"
           done
           exit "$status"
