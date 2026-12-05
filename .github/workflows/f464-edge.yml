@@ -42,7 +42,7 @@ jobs:
           mkdir -p /tmp/evidence
           export PYTHONPATH="$PWD/rom/fullgame" LMO_F43=1 LMO_F46=1 LMO_NPC_COUNT=4
           cp /tmp/original/00369.png /tmp/evidence/F461-before-00369.png
-          PYTHONPATH="$PWD/rom/fullgame" python3 tests/f463/edge.py /tmp/candidate/build1/let-me-out.bin /tmp/original /tmp/evidence ${{ matrix.mode }} >/tmp/evidence/raw.log 2>&1 || { tail -60 /tmp/evidence/raw.log;exit 1; }
+          PYTHONPATH="$PWD/rom/fullgame" python3 tests/f464/edge.py /tmp/candidate/build1/let-me-out.bin /tmp/original /tmp/evidence ${{ matrix.mode }} >/tmp/evidence/raw.log 2>&1 || { tail -60 /tmp/evidence/raw.log;exit 1; }
           grep -E '"event": "(pixel|tia_write|edge_summary)"' /tmp/evidence/raw.log
           gzip /tmp/evidence/raw.log
       - uses: actions/upload-artifact@v4
