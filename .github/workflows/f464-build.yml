@@ -1,0 +1,40 @@
+name: F464 D — f464-build.yml
+on:
+  push:
+    branches: [rom-dev/f464-combined-deadline]
+    paths: ['.github/workflows/f464-build.yml']
+permissions:
+  contents: read
+env:
+  FLAGS: "--polish --new-gait --aggression 5 --fast-box --animation-polish --curve-audio --music-v4 --fair-key --dual-priority --fast-touch --event-priority --d3-planner --f-edge --f-horizontal --f-ai --f-four --f-miss --f-tail --f-yellow --f43 --f43-ddr"
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [0, 1]
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y dasm
+      - name: Two native builds from clean worktrees
+        run: |
+          set -euxo pipefail
+          r="$RUNNER_TEMP/f44"; mkdir -p "$r"
+          for n in 1 2; do
+            git worktree add --detach "$RUNNER_TEMP/tree$n" HEAD
+            (cd "$RUNNER_TEMP/tree$n/rom/fullgame"; python3 build_finish.py $FLAGS --f44 2 --f45 --f46 1 --f461 --f462 --f463 $(if test '${{ matrix.variant }}' = 1; then echo --f464; fi) --dasm /usr/bin/dasm --out "$r/build$n") >"$r/build$n.log" 2>&1 || { tail -100 "$r/build$n.log"; exit 1; }
+          done
+          cmp "$r/build1/let-me-out.bin" "$r/build2/let-me-out.bin"
+          test "$(stat -c %s "$r/build1/let-me-out.bin")" -eq 16384
+          sha256sum "$r/build1/let-me-out.bin" | tee "$r/SHA256SUMS"
+          if test "${{ matrix.variant }}" = 0; then echo "a9a48fd62ca828f7463dc76f2fc15039d7c215babd9c9c6c33be3bae9ffb2e9b  $r/build1/let-me-out.bin" | sha256sum -c; fi
+          if test "${{ matrix.variant }}" = 1; then echo "c8beb031182593b6fcf0d5a88f6f7b441212e92050e4f4c49531f35fa8fb2354  $r/build1/let-me-out.bin" | sha256sum -c; fi
+          git rev-parse HEAD >"$r/SOURCE_COMMIT"
+          dpkg-query -W dasm >"$r/dasm-version.txt"
+          git archive --format=zip --output="$r/source.zip" HEAD rom/fullgame design .github/workflows/f464-build.yml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: F464-native-${{ matrix.variant }}
+          path: ${{ runner.temp }}/f44/
