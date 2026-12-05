@@ -644,6 +644,9 @@ F462PointFull:
  sta TX
  lda BY
  sta TY
+ IF F463
+ inc MapSavedY ; successful wall check, same-update cache valid
+ ENDIF
 F462PointTarget:
  ENDIF
  jmp ShotTarget
@@ -841,6 +844,43 @@ ScoreDone:
  ENDIF
 
 ShotTarget:
+ IF F463
+ ldx BX
+ ldy BY
+ jmp F463ScanFirst
+F463ScanLast:
+ tya
+ sec
+ sbc NY+1
+ cmp #9
+ bcs F463Next1
+ txa
+ sec
+ sbc NX+1
+ cmp #8
+ bcs F463Next1
+ lda Life+1
+ bpl F463Next1
+ ldx #1
+ bne F463TargetHit
+F463Next1:
+ tya
+ sec
+ sbc NY+0
+ cmp #9
+ bcs F463Next0
+ txa
+ sec
+ sbc NX+0
+ cmp #8
+ bcs F463Next0
+ lda Life+0
+ bpl F463Next0
+ ldx #0
+ beq F463TargetHit
+F463Next0:
+ rts
+ ELSE
  IF F462
  ; First wall-clear point: prove that the entire remaining path (at
  ; most three unit steps on either axis) cannot reach any living actor.
@@ -907,6 +947,8 @@ TargetLoop:
  sbc NY,x
  cmp #9
  bcs NextTarget
+ ENDIF
+F463TargetHit:
  IF POLISH
  lda #24
  ELSE
@@ -968,10 +1010,12 @@ ZeroPoints:
  ENDIF
  rts
  ENDIF
+ IF F463=0
 NextTarget:
  dex
  bpl TargetLoop
  rts
+ ENDIF
 
 DeathTicks:
  ldx #NPCCount-1
@@ -1260,6 +1304,16 @@ NoOverlap:
 Touch:
  lda Hunt
  beq TouchDone
+ IF F463
+ lda PX
+ clc
+ adc #7
+ sta Tile
+ lda PY
+ clc
+ adc #8
+ sta MapSavedY
+ ENDIF
  IF EVENT_PRIORITY=0
  lda PX
  sta TX
@@ -1271,6 +1325,18 @@ TouchLoop:
  lda Life,x
  bpl TouchNext
  IF FAST_TOUCH
+ IF F463
+ lda Tile
+ sec
+ sbc NX,x
+ cmp #15
+ bcs TouchNext
+ lda MapSavedY
+ sec
+ sbc NY,x
+ cmp #17
+ bcs TouchNext
+ ELSE
  ; Identical unsigned modular AABB predicate, inline to avoid JSR/RTS.
  IF EVENT_PRIORITY
  lda PX
@@ -1294,6 +1360,7 @@ TouchLoop:
  adc #8
  cmp #17
  bcs TouchNext
+ ENDIF
  ELSE
  jsr Overlap
  bcc TouchNext
