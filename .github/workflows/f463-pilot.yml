@@ -1,4 +1,4 @@
-name: F461 varied controller-only pilot
+name: F463 final variant 8 — F461 varied controller-only pilot
 on:
   push:
     branches: [rom-dev/f463-bounded-target-collision]
@@ -21,7 +21,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 47542086656
+          run-id: 47543184431
           name: F463-native-1
           path: /tmp/identity
       - name: Pinned tools
@@ -39,7 +39,7 @@ jobs:
           mkdir -p /tmp/evidence
           export PYTHONPATH=$GITHUB_WORKSPACE/rom/fullgame LMO_FOUR=1 LMO_NPC_COUNT=4 LMO_F43=1 LMO_F46=1
           rom=/tmp/identity/build1/let-me-out.bin
-          echo "140b1097f776750d0bf226e13ccd0050ffa9764a83b09a9e19ffbc22e0d59f30  $rom" | sha256sum -c
+          echo "a9a48fd62ca828f7463dc76f2fc15039d7c215babd9c9c6c33be3bae9ffb2e9b  $rom" | sha256sum -c
           status=0
           for policy in blind panic guided aggressive survivor; do
             timeout 240 python3 tests/f463/pilot.py "$rom" "/tmp/evidence/$policy" --seed ${{ matrix.seed }} --policy "$policy" --active 1500 >"/tmp/evidence/$policy.log" 2>&1 || status=1

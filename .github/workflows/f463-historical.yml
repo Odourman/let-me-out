@@ -1,4 +1,4 @@
-name: F46 Pachinko historical witness neighborhood
+name: F463 final variant 8 — F46 Pachinko historical witness neighborhood
 on:
   push:
     branches: [rom-dev/f463-bounded-target-collision]
@@ -20,7 +20,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 47542086656
+          run-id: 47543184431
           name: F463-native-1
           path: /tmp/identity/f46
       - name: Pinned tools
@@ -40,7 +40,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p /tmp/witness
-          if [ "$VER" = f46 ]; then sha=140b1097f776750d0bf226e13ccd0050ffa9764a83b09a9e19ffbc22e0d59f30; else sha=6279503994dad144e66c9ac84c02afa483b74622c8126d65fd5278b670abef2e; fi
+          if [ "$VER" = f46 ]; then sha=a9a48fd62ca828f7463dc76f2fc15039d7c215babd9c9c6c33be3bae9ffb2e9b; else sha=6279503994dad144e66c9ac84c02afa483b74622c8126d65fd5278b670abef2e; fi
           echo "$sha  /tmp/identity/$VER/build1/let-me-out.bin" | sha256sum -c
           cat >/tmp/witness/witness_driver.py <<'PY'
           import sys,random,hashlib,json

@@ -1,4 +1,4 @@
-name: F4.6 paired wall navigation and strict door/score tests
+name: F463 final variant 8 — F4.6 paired wall navigation and strict door/score tests
 on:
   push:
     branches: [rom-dev/f463-bounded-target-collision]
@@ -20,7 +20,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 47542086656
+          run-id: 47543184431
           name: F463-native-${{ matrix.variant }}
           path: ${{ runner.temp }}/f
       - run: |

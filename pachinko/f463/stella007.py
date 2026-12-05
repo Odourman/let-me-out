@@ -3,7 +3,7 @@ import argparse,hashlib,json,os,re,shutil,subprocess,time
 from pathlib import Path
 p=argparse.ArgumentParser();p.add_argument('stella',type=Path);p.add_argument('rom',type=Path);p.add_argument('out',type=Path);p.add_argument('variant');a=p.parse_args()
 a.out=a.out.resolve();a.out.mkdir(parents=True,exist_ok=False);rom=a.out/'game.bin';shutil.copyfile(a.rom,rom)
-fixture=json.loads(Path(__file__).with_name('fixture007.json').read_text());initial=fixture['before_frame_80_f7'];sha=hashlib.sha256(rom.read_bytes()).hexdigest();assert sha in (fixture['rom'],'df1ff4137367feed9d83ac02d6e424190db39fd19790b7b66f7190407c2454e2','140b1097f776750d0bf226e13ccd0050ffa9764a83b09a9e19ffbc22e0d59f30')
+fixture=json.loads(Path(__file__).with_name('fixture007.json').read_text());initial=fixture['before_frame_80_f7'];sha=hashlib.sha256(rom.read_bytes()).hexdigest();assert sha in (fixture['rom'],'df1ff4137367feed9d83ac02d6e424190db39fd19790b7b66f7190407c2454e2','a9a48fd62ca828f7463dc76f2fc15039d7c215babd9c9c6c33be3bae9ffb2e9b')
 cmd=['frame #24','joy0Fire 0','frame #1','joy0Fire 1','runToPc $f02c','print pc','print _bank','print _fCount','print _scan','print _sCycles','ram','riot']
 for i in range(0,120,8):cmd+=['ram $%04x '%(128+i)+' '.join('$%02x'%x for x in initial[i:i+8])]
 cmd+=['ram','riot']
@@ -50,4 +50,4 @@ assert pc==0xf02c and banks[0] in (0,3) and d['initial_match'],d
 assert sw&0xf0==(0x50 if a.variant=='exact' else 0xf0) and bool(fire&128)==(a.variant!='exact'),d
 assert frames[1:]==[frames[0]+1,frames[0]+2],d
 
-if sha=='140b1097f776750d0bf226e13ccd0050ffa9764a83b09a9e19ffbc22e0d59f30':assert scans==[262,262] and (a.variant!='exact' or not d['post_diff_gopher_public']),d
+if sha=='a9a48fd62ca828f7463dc76f2fc15039d7c215babd9c9c6c33be3bae9ffb2e9b':assert scans==[262,262] and (a.variant!='exact' or not d['post_diff_gopher_public']),d

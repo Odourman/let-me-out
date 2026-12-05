@@ -16,7 +16,7 @@ if variant=='neutral':buttons=set()
 if variant=='upfire':buttons={'UP','FIRE'}
 if variant=='quotaidle':initial[0xa6-0x80]=4
 data=rom.read_bytes();sha=hashlib.sha256(data).hexdigest()
-assert sha in (fixture['rom'],'df1ff4137367feed9d83ac02d6e424190db39fd19790b7b66f7190407c2454e2','140b1097f776750d0bf226e13ccd0050ffa9764a83b09a9e19ffbc22e0d59f30')
+assert sha in (fixture['rom'],'df1ff4137367feed9d83ac02d6e424190db39fd19790b7b66f7190407c2454e2','a9a48fd62ca828f7463dc76f2fc15039d7c215babd9c9c6c33be3bae9ffb2e9b')
 assert len(data)==16384 and len(initial)==120
 vi=symbols(rom.with_name('video.sym'));sy=symbols(rom.with_name('map-service.sym'))
 labels={}

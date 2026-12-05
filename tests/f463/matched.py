@@ -11,7 +11,7 @@ def read(n):
  return p.read_bytes() if p.exists() else gzip.decompress(p.with_suffix(p.suffix+'.gz').read_bytes())
 raw=read('inputs.jsonl');assert hashlib.sha256(raw).hexdigest()==h
 inputs=[json.loads(l) for l in raw.splitlines()];states=[json.loads(l) for l in read('states.jsonl').splitlines()];n=len(inputs);assert n==len(states)
-assert hashlib.sha256(cand.read_bytes()).hexdigest()=='140b1097f776750d0bf226e13ccd0050ffa9764a83b09a9e19ffbc22e0d59f30'
+assert hashlib.sha256(cand.read_bytes()).hexdigest()=='a9a48fd62ca828f7463dc76f2fc15039d7c215babd9c9c6c33be3bae9ffb2e9b'
 assert hashlib.sha256(base.read_bytes()).hexdigest() in ('df1ff4137367feed9d83ac02d6e424190db39fd19790b7b66f7190407c2454e2','3856427a9eba945fe8fd6b5658c7bb822a0560afdaecd09cf74872dfb9c5bf31')
 expected=states[-1]['scanlines']; fields=[0,1,2,3,4,5,6,7,8,*range(0x11,0x24),0x26,0x29,0x2a,0x2b,0x2c,0x2d,0x2e,0x2f,0x30,0x31,0x32,0x33,0x3a]
 def run(rom,mode,inject=None):
