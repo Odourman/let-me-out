@@ -1,0 +1,47 @@
+name: Pachinko III bounded F4.6 instruction-boundary stack replay
+on:
+  push:
+    branches: [pachinko/f462-c-stress-iii]
+    paths: ['.github/workflows/p3-f462-stack.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  stack:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47523508497
+          name: p3-regression-native-1
+          path: ${{ runner.temp }}/f
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47353117095
+          name: F45-natural-1
+          path: ${{ runner.temp }}/oldtrace
+      - name: Pinned Gopher
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsdl2-2.0-0 libgl1
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+      - name: Trace actual stack thresholds
+        run: |
+          set -euxo pipefail
+          mkdir -p "$RUNNER_TEMP/e"
+          cd rom/fullgame
+          python3 stack_replay_v.py "$RUNNER_TEMP/f/build1/let-me-out.bin" "$RUNNER_TEMP/oldtrace/natural.log" >"$RUNNER_TEMP/e/stack.jsonl" 2>&1 || { tail -40 "$RUNNER_TEMP/e/stack.jsonl"; exit 1; }
+          grep -E '"event": "stack_(new_low|replay_end)"' "$RUNNER_TEMP/e/stack.jsonl"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: p3-regression-stack
+          path: ${{ runner.temp }}/e
