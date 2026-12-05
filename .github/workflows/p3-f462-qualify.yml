@@ -21,7 +21,7 @@ jobs:
         with:
           github-token: ${{ github.token }}
           run-id: 47523508497
-          name: p3-regression-native-${{ matrix.variant }}
+          name: F462-native-${{ matrix.variant }}
           path: ${{ runner.temp }}/f
       - run: |
           sudo apt-get update

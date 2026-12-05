@@ -53,7 +53,7 @@ with Session([str(BIN),'HEADLESS',str(rom)],'pachinko-007',session_limit=180) as
   assert start[0]==entry[0]+1,start
  else:
   stop(s,'WaitBlank',vi,0);wait=budget(s)
-  stop(s,'LogicUpdate',sy,2,230)
+  stop(s,'Gameplay',sy,2,230)
   spmin=255
   for i in range(5000):
    t=tv(s);cpu_now=s.command('CPU').decode().strip();pc=int(re.search(r'PC=([0-9a-f]+)',cpu_now,re.I)[1],16);sp=int(re.search(r'SP=([0-9a-f]+)',cpu_now,re.I)[1],16);spmin=min(sp,spmin)

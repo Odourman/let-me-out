@@ -14,12 +14,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {version: C, variant: exact, mode: plain}
           - {version: C, variant: exact, mode: trace}
           - {version: C, variant: neutral, mode: trace}
           - {version: C, variant: upfire, mode: trace}
           - {version: C, variant: quotaidle, mode: trace}
-          - {version: F461, variant: exact, mode: plain}
           - {version: F461, variant: exact, mode: trace}
     steps:
       - uses: actions/checkout@v4

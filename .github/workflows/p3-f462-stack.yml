@@ -16,7 +16,7 @@ jobs:
         with:
           github-token: ${{ github.token }}
           run-id: 47523508497
-          name: p3-regression-native-1
+          name: F462-native-1
           path: ${{ runner.temp }}/f
       - uses: actions/download-artifact@v4
         with:
