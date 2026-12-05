@@ -208,7 +208,7 @@ InputPortsAndRandom:
  sta $0283 ; RIOT port B all inputs
  jmp Random
  ENDIF
- IF F463
+ IF F463 && F464=0
 ; Y is BY+3 (modulo 256). If (BY+3-NY)&255 >=15 then none of
 ; the four possible points can hit that actor on Y, regardless of X.
 F463Prefix:

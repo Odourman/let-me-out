@@ -1,3 +1,39 @@
+ IF F464
+; X is self index, or NPCCount for player contact. Exact fixed-address peer scan.
+F464NpcPeerScan:
+ cpx #3
+ beq F464PeerNext3
+ lda Life+3
+ bpl F464PeerNext3
+ lda Tile
+ sec
+ sbc NX+3
+ cmp #15
+ bcs F464PeerNext3
+ lda MapSavedY
+ sbc NY+3
+ cmp #17
+ bcc F464PeerBlockedHigh
+F464PeerNext3:
+ cpx #2
+ beq F464PeerNext2
+ lda Life+2
+ bpl F464PeerNext2
+ lda Tile
+ sec
+ sbc NX+2
+ cmp #15
+ bcs F464PeerNext2
+ lda MapSavedY
+ sbc NY+2
+ cmp #17
+ bcc F464PeerBlockedHigh
+F464PeerNext2:
+ jmp F464NpcPeerLow
+F464PeerBlockedHigh:
+ sec
+ rts
+ ELSE
 ; First half of exact descending target scan, in formerly unused map slot.
 F463ScanFirst:
  tya
@@ -38,3 +74,4 @@ F463PrefixPrepare:
  adc #3
  sta Sound
  jmp F463Prefix
+ ENDIF

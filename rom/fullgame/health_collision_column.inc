@@ -2,6 +2,7 @@
 HealthHitColumn:
  IF F461
  IF F463
+ IF F464=0
 ; F462 packed dictionary does not call the legacy F461 crossing routine.
 ; Reject on both axes before retaining the highest possible target index.
 F463PrefixX:
@@ -15,6 +16,7 @@ F463PrefixXYFound:
  inx
  stx MapSavedY
  jmp ShotTarget
+ ENDIF
  ds $fac3-*,0
  ELSE
 F461BoxCross:

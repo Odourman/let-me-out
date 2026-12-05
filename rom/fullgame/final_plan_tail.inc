@@ -1,4 +1,11 @@
  ORG $fd00
+ IF F464
+ include "f464_path_tables.inc"
+ include "f464_peer_low.inc"
+ IF * > $fe52
+ ERR
+ ENDIF
+ ELSE
 AssistPlan:
  ldx FrameClock
  lda PriorityTable,x
@@ -160,6 +167,7 @@ AssistContinue:
 AssistReturn:
  rts
  include "final_plan_data.inc"
+ ENDIF
  IF POLISH
  IF PLAYER_WALK
  ORG $fe52

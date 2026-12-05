@@ -841,6 +841,27 @@ ScoreDone:
  ENDIF
 
 ShotTarget:
+ IF F464
+ ; Wall-first caller has just accepted this actual point. MapSavedY=0
+ ; only at first point. Cache earliest exact hit in up to four points.
+ lda MapSavedY
+ beq F464First
+ bmi F464Done
+ sec
+ sbc #4
+ sta MapSavedY
+ cmp #8
+ bcc F464Hit
+F464Done:
+ rts
+F464Hit:
+ eor #3
+ and #3
+ tax
+ jmp F463TargetHit
+F464First:
+ jmp F464PathFirst
+ ELSE
  IF F463
  ; First point: exclude the descending prefix whose Y distance cannot
  ; enter the hit box in any of the next three unit steps. Never revisit
@@ -969,6 +990,7 @@ TargetLoop:
  cmp #9
  bcs NextTarget
  ENDIF
+ ENDIF ; F464
 F463TargetHit:
  IF POLISH
  lda #24
@@ -1198,9 +1220,19 @@ NpcStrideReady:
  sta Tile
  lda TY
  clc
+ IF F464
+ adc #9
+ ELSE
  adc #8
+ ENDIF
  sta MapSavedY
  ENDIF
+ IF F464
+ ldx Actor
+ jsr F464NpcPeerScan
+ bcs TryAnother
+F464NpcPeerClear:
+ ELSE
  ldx #NPCCount-1
 NpcOverlapLoop:
  cpx Actor
@@ -1256,6 +1288,7 @@ NpcOverlapLoop:
 NpcOverlapNext:
  dex
  bpl NpcOverlapLoop
+ ENDIF
  ldx Actor
  lda TX
  sta NX,x
@@ -1347,7 +1380,11 @@ Touch:
  sta Tile
  lda PY
  clc
+ IF F464
+ adc #9
+ ELSE
  adc #8
+ ENDIF
  sta MapSavedY
  ENDIF
  IF EVENT_PRIORITY=0
@@ -1356,6 +1393,11 @@ Touch:
  lda PY
  sta TY
  ENDIF
+ IF F464
+ ldx #NPCCount
+ jsr F464NpcPeerScan
+ bcc TouchDone
+ ELSE
  ldx #NPCCount-1
 TouchLoop:
  lda Life,x
@@ -1401,6 +1443,7 @@ TouchLoop:
  jsr Overlap
  bcc TouchNext
  ENDIF
+ ENDIF ; F464 shared overlap
  dec Lives
  IF ARCADE
  IF CURVE_AUDIO
@@ -1430,9 +1473,11 @@ TouchLoop:
  ENDIF
  rts
  ENDIF
+ IF F464=0
 TouchNext:
  dex
  bpl TouchLoop
+ ENDIF
 TouchDone:
  rts
 
