@@ -1,0 +1,25 @@
+name: Pachinko V report export
+on:
+  push:
+    branches: [pachinko/f464-d-stress-v]
+    paths: ['.github/workflows/pachinko-v-report-export.yml']
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: aa744780841a19b0a2e6908418de2783301c9ce7
+      - run: |
+          set -euxo pipefail
+          mkdir -p report
+          cp pachinko/f464v/FINAL_PACHINKO_V_REPORT.md report/
+          cp pachinko/f464v/new_witnesses.json pachinko/f464v/stella_new.py report/
+          (cd report && sha256sum *.md *.json *.py > SHA256SUMS && sha256sum -c SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PACH-V-FINAL-REPORT
+          path: report/
+          retention-days: 90
