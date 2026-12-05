@@ -1,0 +1,53 @@
+name: F461 varied controller-only pilot
+on:
+  push:
+    branches: [rom-dev/f462-timing-raster-repair]
+    paths: ['.github/workflows/f462-pilot.yml','tests/f461/pilot.py']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  pilot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [777, 4604, 46101, 46102, 46103, 46104]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47523508497
+          name: F462-native-1
+          path: /tmp/identity
+      - name: Pinned tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-pil python3-numpy libsdl2-2.0-0 libgl1 ffmpeg
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+      - name: Controller-only pilot with exact candidate
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/evidence
+          export PYTHONPATH=$GITHUB_WORKSPACE/rom/fullgame LMO_FOUR=1 LMO_NPC_COUNT=4 LMO_F43=1 LMO_F46=1
+          rom=/tmp/identity/build1/let-me-out.bin
+          echo "0a0d69ff16250e5ffc829644cf586bc6dd0e2a6777a887ee854001b56a2dd9d6  $rom" | sha256sum -c
+          status=0
+          for policy in blind panic guided aggressive survivor; do
+            timeout 240 python3 tests/f461/pilot.py "$rom" "/tmp/evidence/$policy" --seed ${{ matrix.seed }} --policy "$policy" --active 1500 >"/tmp/evidence/$policy.log" 2>&1 || status=1
+            grep '"event": "pachinko_summary"' "/tmp/evidence/$policy.log" || tail -10 "/tmp/evidence/$policy.log"
+          done
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: F462-pilot-${{ matrix.seed }}
+          path: /tmp/evidence

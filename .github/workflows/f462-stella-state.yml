@@ -1,0 +1,83 @@
+name: Pachinko II final Stella state divergence
+on:
+  push:
+    branches: [rom-dev/f462-timing-raster-repair]
+    paths: ['.github/workflows/f462-stella-state.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ['7.0','6.7.1']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47523508497
+          name: F462-native-1
+          path: /tmp/identity/candidate
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47495863386
+          name: pachinko-ii-fixed-blind-0
+          path: /tmp/blind
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47495863386
+          name: pachinko-ii-fixed-diagonal-0
+          path: /tmp/diagonal
+      - name: Build exact Stella release with observer-only debugger output
+        run: |
+          set -euxo pipefail
+          mkdir -p /tmp/stella-evidence
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libsdl2-dev libpng-dev libsqlite3-dev zlib1g-dev xvfb xauth xdotool
+          git clone --depth 1 --branch "${{ matrix.version }}" https://github.com/stella-emu/stella.git /tmp/stella-source
+          cd /tmp/stella-source
+          git rev-parse HEAD >/tmp/stella-evidence/stella-source-commit.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('src/debugger/DebuggerParser.cxx')
+          s=p.read_text()
+          a='      run(command);'
+          assert s.count(a)==1,s.count(a)
+          s=s.replace(a,'      const auto pachinkoResult = run(command);\n      std::cout << "PACH_CMD " << command << "\\n" << pachinkoResult << "\\nPACH_END\\n" << std::flush;')
+          s='#include <iostream>\n'+s
+          p.write_text(s)
+          PY
+          git diff >/tmp/stella-evidence/observer-only.patch
+          ./configure >/tmp/stella-evidence/configure.log 2>&1 || { tail -60 /tmp/stella-evidence/configure.log; exit 1; }
+          make -j2 >/tmp/stella-evidence/build.log 2>&1 || { tail -80 /tmp/stella-evidence/build.log; exit 1; }
+          test -x ./stella
+          sha256sum ./stella >/tmp/stella-evidence/emulator-sha256.txt
+      - name: Replay saved physical inputs, read back SWCHA and INPT4
+        run: |
+          set -euo pipefail
+          echo "0a0d69ff16250e5ffc829644cf586bc6dd0e2a6777a887ee854001b56a2dd9d6  /tmp/identity/candidate/build1/let-me-out.bin" | sha256sum -c
+          status=0
+          for ver in candidate; do
+            for witness in blind461202 diagonal461201;do
+              case "$witness" in
+                blind461202) src=/tmp/blind/blind-461202;;
+                diagonal461201) src=/tmp/diagonal/diagonal-461201;;
+              esac
+              gzip -dc "$src/inputs.jsonl.gz" > "$src/inputs.jsonl"
+              xvfb-run -a -s '-screen 0 1280x960x24' python3 pachinko/f461/stella_state_compare.py /tmp/stella-source/stella "/tmp/identity/$ver/build1/let-me-out.bin" "$src/inputs.jsonl" "/tmp/stella-evidence/$ver-$witness" >"/tmp/stella-evidence/$ver-$witness.log" 2>&1 || status=1
+              cat "/tmp/stella-evidence/$ver-$witness.log"
+            done
+          done
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: F462-stella-state-${{ matrix.version }}
+          path: /tmp/stella-evidence/
+          retention-days: 90
