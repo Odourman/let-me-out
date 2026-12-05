@@ -1,0 +1,106 @@
+name: F46 Pachinko historical witness neighborhood
+on:
+  push:
+    branches: [rom-dev/f463-bounded-target-collision]
+    paths: ['.github/workflows/f463-historical.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [f46]
+        mutation: [exact, nofire, neutral, diagonal]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47542086656
+          name: F463-native-1
+          path: /tmp/identity/f46
+      - name: Pinned tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-pil libsdl2-2.0-0 libgl1
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+      - name: Exact archived prefix and one local input mutation
+        working-directory: rom/fullgame
+        env:
+          VER: ${{ matrix.version }}
+          MUTATION: ${{ matrix.mutation }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/witness
+          if [ "$VER" = f46 ]; then sha=140b1097f776750d0bf226e13ccd0050ffa9764a83b09a9e19ffbc22e0d59f30; else sha=6279503994dad144e66c9ac84c02afa483b74622c8126d65fd5278b670abef2e; fi
+          echo "$sha  /tmp/identity/$VER/build1/let-me-out.bin" | sha256sum -c
+          cat >/tmp/witness/witness_driver.py <<'PY'
+          import sys,random,hashlib,json
+          from pathlib import Path
+          from collections import Counter
+          from time import monotonic
+          from capture import BIN,Session,record
+          from replay import peek
+          rom=Path(sys.argv[1]);mutation=sys.argv[2];out=Path('/tmp/witness')
+          rng=random.Random(777);commands=[]
+          for i in range(7120):
+              if i%9==0:
+                  commands.extend('STICK LEFT '+d for d in ['NOLEFT','NORIGHT','NOUP','NODOWN'])
+                  d=rng.choice(['LEFT','RIGHT','UP','DOWN',None])
+                  if d:commands.append('STICK LEFT '+d)
+                  commands.append('STICK LEFT FIRE' if rng.random()<.25 else 'STICK LEFT NOFIRE')
+              if i%9==2:commands.append('STICK LEFT NOFIRE')
+              if i%1800==1799:commands.append('PANEL HOLD RESET')
+              if i%1800==0 and i>0:commands.append('PANEL RELEASE RESET')
+              commands.append('STEP FRAME')
+          # The raw historical archive has 7119 STEP FRAME calls, then the
+          # final controller commands and debugger breakpoints, not a 7120th step.
+          # Compare the filtered archive prefix byte hash before any mutation.
+          raw='\n'.join(commands[:-1])+'\n'
+          assert len(commands[:-1])==12507
+          assert hashlib.sha256(raw.encode()).hexdigest()=='204ebfe6373c182c567df270d3d24720eec06199858615a29fe318be377d1d55'
+          assert commands[-3:]==['STICK LEFT RIGHT','STICK LEFT FIRE','STEP FRAME']
+          (out/'historical-controller-prefix.txt').write_text(raw)
+          if mutation=='nofire':commands[-2]='STICK LEFT NOFIRE'
+          elif mutation=='neutral':commands[-3]='STICK LEFT NORIGHT'
+          elif mutation=='diagonal':commands.insert(-2,'STICK LEFT UP')
+          commands.extend(['STEP FRAME']*60)
+          (out/'actual-input.txt').write_text('\n'.join(commands)+'\n')
+          record('identity',rom_sha256=hashlib.sha256(rom.read_bytes()).hexdigest(),mutation=mutation,archived_prefix_sha256=hashlib.sha256(raw.encode()).hexdigest())
+          hist=Counter();bad=[];n=0;active=0
+          with Session([str(BIN),'HEADLESS',str(rom)],'pachinko-witness',session_limit=720) as s:
+              s.receive(monotonic()+30)
+              record('emulator',revision=s.command('VERSION REVISION').decode(),mapper=s.command('CARTRIDGE MAPPER').decode())
+              for cmd in commands:
+                  s.command(cmd)
+                  if cmd!='STEP FRAME':continue
+                  n+=1
+                  t=int(s.command('TV FRAME').decode().split('total: ')[1]);hist[t]+=1
+                  if n>=24 and t!=262:
+                      bad.append([n,t]);s.command(f'SCREENSHOT {out}/bad-{n}.png')
+                      record('fault',frame=n,scanlines=t,ram=peek(s,range(0x80,0x100)),cpu=s.command('CPU').decode(),timer=s.command('RIOT TIMER').decode(),beam=s.command('TV').decode())
+                  if 7115<=n<=7125:
+                      state=peek(s,range(0x80,0xbc))
+                      record('neighborhood',frame=n,scanlines=t,ram=state,timer=s.command('RIOT TIMER').decode())
+                      if n in (7119,7120,7121):s.command(f'SCREENSHOT {out}/frame-{n}.png')
+                  if bad:break
+          summary=dict(frames=n,hist=dict(hist),bad=bad,mutation=mutation,rom_sha256=hashlib.sha256(rom.read_bytes()).hexdigest(),archive_prefix_verified=True)
+          (out/'summary.json').write_text(json.dumps(summary,indent=2))
+          record('witness_summary',**summary)
+          if bad:sys.exit(2)
+          PY
+          PYTHONPATH="$PWD" python3 /tmp/witness/witness_driver.py "/tmp/identity/$VER/build1/let-me-out.bin" "$MUTATION" >/tmp/witness/raw.log 2>&1 || { tail -30 /tmp/witness/raw.log; exit 1; }
+          grep -E '"event": "(identity|neighborhood|witness_summary)"' /tmp/witness/raw.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: F463-witness-${{ matrix.version }}-${{ matrix.mutation }}
+          path: /tmp/witness/
