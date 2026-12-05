@@ -1,0 +1,549 @@
+name: Pachinko V bounded history and protected regression gate
+on:
+  push:
+    branches: [pachinko/f464-d-stress-v]
+    paths: ['.github/workflows/pachinko-v-bounded.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  tool:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          mkdir -p /tmp/tool
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /tmp/tool/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /tmp/tool/gopher2600' | sha256sum -c
+      - uses: actions/upload-artifact@v4
+        with:
+          name: F463-pinned-project-Gopher0572
+          path: /tmp/tool
+  corpus:
+    needs: tool
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: aggressive777, run: 47445186633, artifact: pachinko-pilot-777, folder: aggressive, hash: 30c999094b5a8509b4a79501d6a7fbbae700aa023d120f1482c95799ab03636a}
+          - {name: panic4601, run: 47445186633, artifact: pachinko-pilot-4601, folder: panic, hash: feb296e9b2e8f6115329cd3d19298a22cfc3871391e079c0e09ffb092e5584a4}
+          - {name: panic4602, run: 47445186633, artifact: pachinko-pilot-4602, folder: panic, hash: 158dcefe7e753af7d19b9ec6d5c1a0a61eae925dbe2e9f7379b856615a9b2038}
+          - {name: blind4603, run: 47445186633, artifact: pachinko-pilot-4603, folder: blind, hash: dc4348ccbd9fb1b0e7c5f44ce3468433aae5d17b3e4eba1f17a7f12f33f796d3}
+          - {name: panic4603, run: 47445186633, artifact: pachinko-pilot-4603, folder: panic, hash: 932897ba80fe510dceca59a29dce943afd8e585c90fd77819bc9edfb7fb28a17}
+          - {name: blind4604, run: 47445186633, artifact: pachinko-pilot-4604, folder: blind, hash: 20c9218c9db8ebb7904cbed4a3e0ae97b7af815340ef25e4e767235743085d40}
+          - {name: blind4605, run: 47445186633, artifact: pachinko-pilot-4605, folder: blind, hash: 47f4f8040750ada1956418f5f74324ea5a1b2a93849bb7f5844ed6a1dc4edafb}
+          - {name: panic4606, run: 47445186633, artifact: pachinko-pilot-4606, folder: panic, hash: 9c78db15c2ca9000ca48c6024fce0053ed4779b4e25b5b8e1e4b33c0f1c1ac26}
+          - {name: blind777, run: 47445186633, artifact: pachinko-pilot-777, folder: blind, hash: 13530a21e438b46c2ba6f604c53a8f3048f26ec130b71aa3731a980c295924d6}
+          - {name: panic777, run: 47445186633, artifact: pachinko-pilot-777, folder: panic, hash: 796ac6b901812e4a7c60fcc9612037bf06144b918d96dc2fac9963b2c88c2004}
+          - {name: blind461202, run: 47495863386, artifact: pachinko-ii-fixed-blind-0, folder: blind-461202, hash: a6a135591319aadb602fccca111faf42cd3f5b242a5a6fa8466a6c24de324150}
+          - {name: diagonal461201, run: 47495863386, artifact: pachinko-ii-fixed-diagonal-0, folder: diagonal-461201, hash: ab1e08c496964dbf4312633991eb041493c2834659d51278cc7f71f54af54489}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: F463-pinned-project-Gopher0572
+          path: /tmp/tool
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ matrix.run }}
+          name: ${{ matrix.artifact }}
+          path: /tmp/original
+      - name: Require exact candidate build artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 60); do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/47563712056/artifacts" --jq '.artifacts[].name' | grep -Fxq 'F464-native-1'; then exit 0; fi
+            sleep 5
+          done
+          exit 1
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47563712056
+          name: F464-native-1
+          path: /tmp/build
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-pil libsdl2-2.0-0 libgl1
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo cp /tmp/tool/gopher2600 /workspace/.g5ar-env01/bin/gopher2600
+          sudo chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+      - name: Exact controller-only replay
+        run: |
+          mkdir -p /tmp/result
+          PYTHONPATH="$PWD/rom/fullgame" python3 tests/f463/corpus.py /tmp/build/build1/let-me-out.bin /tmp/original/${{ matrix.folder }} /tmp/result ${{ matrix.name }} ${{ matrix.hash }} >/tmp/result/raw.log 2>&1 || { tail -30 /tmp/result/raw.log; exit 1; }
+          grep '"event": "f462_replay_summary"' /tmp/result/raw.log
+          gzip /tmp/result/raw.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: PACH-V-corpus-${{ matrix.name }}
+          path: /tmp/result
+  matched:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: aggressive777, run: 47445186633, artifact: pachinko-pilot-777, folder: aggressive, baseline: faulty, hash: 30c999094b5a8509b4a79501d6a7fbbae700aa023d120f1482c95799ab03636a}
+          - {name: blind4604, run: 47445186633, artifact: pachinko-pilot-4604, folder: blind, baseline: faulty, hash: 20c9218c9db8ebb7904cbed4a3e0ae97b7af815340ef25e4e767235743085d40}
+          - {name: blind777, run: 47445186633, artifact: pachinko-pilot-777, folder: blind, baseline: faulty, hash: 13530a21e438b46c2ba6f604c53a8f3048f26ec130b71aa3731a980c295924d6}
+          - {name: panic777, run: 47445186633, artifact: pachinko-pilot-777, folder: panic, baseline: faulty, hash: 796ac6b901812e4a7c60fcc9612037bf06144b918d96dc2fac9963b2c88c2004}
+          - {name: blind461202, run: 47495863386, artifact: pachinko-ii-fixed-blind-0, folder: blind-461202, baseline: candidate, hash: a6a135591319aadb602fccca111faf42cd3f5b242a5a6fa8466a6c24de324150}
+          - {name: diagonal461201, run: 47495863386, artifact: pachinko-ii-fixed-diagonal-0, folder: diagonal-461201, baseline: candidate, hash: ab1e08c496964dbf4312633991eb041493c2834659d51278cc7f71f54af54489}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47495386540
+          name: pachinko-ii-native-identity
+          path: /tmp/identity
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47563712056
+          name: F464-native-1
+          path: /tmp/candidate
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ matrix.run }}
+          name: ${{ matrix.artifact }}
+          path: /tmp/original
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-pil libsdl2-2.0-0 libgl1
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+      - name: Exact natural negative baseline and matched candidate gameplay entry
+        run: |
+          set -euxo pipefail
+          mkdir -p /tmp/evidence
+          export PYTHONPATH="$PWD/rom/fullgame"
+          python3 pachinko/f464v/matched.py /tmp/identity/${{ matrix.baseline }}/let-me-out.bin /tmp/candidate/build1/let-me-out.bin /tmp/original/${{ matrix.folder }} /tmp/evidence ${{ matrix.name }} ${{ matrix.hash }} >/tmp/evidence/raw.log 2>&1 || { tail -60 /tmp/evidence/raw.log;exit 1; }
+          grep -E '"event": "(stage|matched_summary)"' /tmp/evidence/raw.log
+          gzip /tmp/evidence/raw.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: PACH-V-matched-${{ matrix.name }}
+          path: /tmp/evidence
+          retention-days: 90
+  edge-edge:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [natural, fixture]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reproduce frozen candidate with native DASM
+        run: |
+          set -euxo pipefail
+          sudo apt-get update && sudo apt-get install -y dasm
+          (cd rom/fullgame; python3 build_finish.py --polish --new-gait --aggression 5 --fast-box --animation-polish --curve-audio --music-v4 --fair-key --dual-priority --fast-touch --event-priority --d3-planner --f-edge --f-horizontal --f-ai --f-four --f-miss --f-tail --f-yellow --f43 --f43-ddr --f44 2 --f45 --f46 1 --f461 --f462 --f463 --f464 --dasm /usr/bin/dasm --out "/tmp/candidate/build1")
+          echo 'c8beb031182593b6fcf0d5a88f6f7b441212e92050e4f4c49531f35fa8fb2354  '"/tmp/candidate/build1/let-me-out.bin" | sha256sum -c
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47515496859
+          name: final-edge-candidate-natural
+          path: /tmp/original
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-pil libsdl2-2.0-0 libgl1
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+      - name: Measure exact native frame rows and actual register timings
+        run: |
+          set -euxo pipefail
+          mkdir -p /tmp/evidence
+          export PYTHONPATH="$PWD/rom/fullgame" LMO_F43=1 LMO_F46=1 LMO_NPC_COUNT=4
+          cp /tmp/original/00369.png /tmp/evidence/F461-before-00369.png
+          PYTHONPATH="$PWD/rom/fullgame" python3 tests/f464/edge.py /tmp/candidate/build1/let-me-out.bin /tmp/original /tmp/evidence ${{ matrix.mode }} >/tmp/evidence/raw.log 2>&1 || { tail -60 /tmp/evidence/raw.log;exit 1; }
+          grep -E '"event": "(pixel|tia_write|edge_summary)"' /tmp/evidence/raw.log
+          gzip /tmp/evidence/raw.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: PACH-V-edge-${{ matrix.mode }}
+          path: /tmp/evidence
+          retention-days: 90
+  qualify-qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [death, aim, stress]
+        variant: [1]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reproduce frozen candidate with native DASM
+        run: |
+          set -euxo pipefail
+          sudo apt-get update && sudo apt-get install -y dasm
+          (cd rom/fullgame; python3 build_finish.py --polish --new-gait --aggression 5 --fast-box --animation-polish --curve-audio --music-v4 --fair-key --dual-priority --fast-touch --event-priority --d3-planner --f-edge --f-horizontal --f-ai --f-four --f-miss --f-tail --f-yellow --f43 --f43-ddr --f44 2 --f45 --f46 1 --f461 --f462 --f463 --f464 --dasm /usr/bin/dasm --out "$RUNNER_TEMP/f/build1")
+          echo 'c8beb031182593b6fcf0d5a88f6f7b441212e92050e4f4c49531f35fa8fb2354  '"$RUNNER_TEMP/f/build1/let-me-out.bin" | sha256sum -c
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-pil python3-numpy libsdl2-2.0-0 libgl1 stella xvfb ffmpeg
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+          ffmpeg -version | head -1
+          ffprobe -version | head -1
+      - name: Native emulator assertions
+        run: |
+          set -euxo pipefail
+          r="$RUNNER_TEMP/e";mkdir -p "$r";rom="$RUNNER_TEMP/f/build1/let-me-out.bin"
+          cd rom/fullgame
+          export LMO_FOUR=1
+          case "${{ matrix.suite }}" in
+          death)
+            python3 ../../tests/f46/death.py "$rom" "$r/frames" >"$r/death.jsonl" 2>&1 || { tail -60 "$r/death.jsonl";exit 1; }
+            grep '"event": "f45_summary"' "$r/death.jsonl";;
+          aim)
+            python3 ../../tests/f46/aim.py "$rom" ${{ matrix.variant }} "$r/aim" >"$r/aim.jsonl" 2>&1 || { tail -40 "$r/aim.jsonl";exit 1; }
+            grep '"event": "f46_aim_summary"' "$r/aim.jsonl";;
+          stress)
+            python3 stress_finish.py "$rom" 777 >"$r/stress.jsonl" 2>&1 || { tail -30 "$r/stress.jsonl";exit 1; }
+            grep '"event": "stress_summary"' "$r/stress.jsonl"
+            python3 - "$r/stress.jsonl" <<'PY'
+          import json,sys
+          d=next(json.loads(l) for l in open(sys.argv[1]) if l.startswith('{') and json.loads(l).get('event')=='stress_summary')
+          assert d['completed']==10000 and not d['bad'],d
+          PY
+            ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: PACH-V-${{ matrix.suite }}-${{ matrix.variant }}
+          path: ${{ runner.temp }}/e
+  rules-qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [rules, ai]
+        variant: [1]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reproduce frozen candidate with native DASM
+        run: |
+          set -euxo pipefail
+          sudo apt-get update && sudo apt-get install -y dasm
+          (cd rom/fullgame; python3 build_finish.py --polish --new-gait --aggression 5 --fast-box --animation-polish --curve-audio --music-v4 --fair-key --dual-priority --fast-touch --event-priority --d3-planner --f-edge --f-horizontal --f-ai --f-four --f-miss --f-tail --f-yellow --f43 --f43-ddr --f44 2 --f45 --f46 1 --f461 --f462 --f463 --f464 --dasm /usr/bin/dasm --out "$RUNNER_TEMP/f/build1")
+          echo 'c8beb031182593b6fcf0d5a88f6f7b441212e92050e4f4c49531f35fa8fb2354  '"$RUNNER_TEMP/f/build1/let-me-out.bin" | sha256sum -c
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-pil python3-numpy libsdl2-2.0-0 libgl1 stella xvfb ffmpeg
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+          ffmpeg -version | head -1
+          ffprobe -version | head -1
+      - name: Native emulator assertions
+        run: |
+          set -euxo pipefail
+          r="$RUNNER_TEMP/e";mkdir -p "$r";rom="$RUNNER_TEMP/f/build1/let-me-out.bin"
+          cd rom/fullgame
+          export LMO_FOUR=1
+          python3 ../../tests/f46/${{ matrix.suite }}.py "$rom" ${{ matrix.variant }} "$r/frames" >"$r/test.jsonl" 2>&1 || { tail -50 "$r/test.jsonl";exit 1; }
+          grep -E '"event": "f46_(rules|ai)_summary"' "$r/test.jsonl"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: PACH-V-${{ matrix.suite }}-${{ matrix.variant }}
+          path: ${{ runner.temp }}/e
+  stack-stack:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reproduce frozen candidate with native DASM
+        run: |
+          set -euxo pipefail
+          sudo apt-get update && sudo apt-get install -y dasm
+          (cd rom/fullgame; python3 build_finish.py --polish --new-gait --aggression 5 --fast-box --animation-polish --curve-audio --music-v4 --fair-key --dual-priority --fast-touch --event-priority --d3-planner --f-edge --f-horizontal --f-ai --f-four --f-miss --f-tail --f-yellow --f43 --f43-ddr --f44 2 --f45 --f46 1 --f461 --f462 --f463 --f464 --dasm /usr/bin/dasm --out "$RUNNER_TEMP/f/build1")
+          echo 'c8beb031182593b6fcf0d5a88f6f7b441212e92050e4f4c49531f35fa8fb2354  '"$RUNNER_TEMP/f/build1/let-me-out.bin" | sha256sum -c
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47353117095
+          name: F45-natural-1
+          path: ${{ runner.temp }}/oldtrace
+      - name: Pinned Gopher
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsdl2-2.0-0 libgl1
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+      - name: Trace actual stack thresholds
+        run: |
+          set -euxo pipefail
+          mkdir -p "$RUNNER_TEMP/e"
+          cd rom/fullgame
+          python3 stack_replay_v.py "$RUNNER_TEMP/f/build1/let-me-out.bin" "$RUNNER_TEMP/oldtrace/natural.log" >"$RUNNER_TEMP/e/stack.jsonl" 2>&1 || { tail -40 "$RUNNER_TEMP/e/stack.jsonl"; exit 1; }
+          grep -E '"event": "stack_(new_low|replay_end)"' "$RUNNER_TEMP/e/stack.jsonl"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: PACH-V-stack
+          path: ${{ runner.temp }}/e
+  stella-witnesses-replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ['7.0','6.7.1']
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reproduce frozen candidate with native DASM
+        run: |
+          set -euxo pipefail
+          sudo apt-get update && sudo apt-get install -y dasm
+          (cd rom/fullgame; python3 build_finish.py --polish --new-gait --aggression 5 --fast-box --animation-polish --curve-audio --music-v4 --fair-key --dual-priority --fast-touch --event-priority --d3-planner --f-edge --f-horizontal --f-ai --f-four --f-miss --f-tail --f-yellow --f43 --f43-ddr --f44 2 --f45 --f46 1 --f461 --f462 --f463 --f464 --dasm /usr/bin/dasm --out "/tmp/identity/candidate/build1")
+          echo 'c8beb031182593b6fcf0d5a88f6f7b441212e92050e4f4c49531f35fa8fb2354  '"/tmp/identity/candidate/build1/let-me-out.bin" | sha256sum -c
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47495386540
+          name: pachinko-ii-native-identity
+          path: /tmp/old
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47563712056
+          name: F464-native-0
+          path: /tmp/v8baseline
+      - name: Build exact Stella release with observer-only debugger output
+        run: |
+          set -euxo pipefail
+          mkdir -p /tmp/stella-evidence
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libsdl2-dev libpng-dev libsqlite3-dev zlib1g-dev xvfb xauth xdotool
+          git clone --depth 1 --branch "${{ matrix.version }}" https://github.com/stella-emu/stella.git /tmp/stella-source
+          cd /tmp/stella-source
+          git rev-parse HEAD >/tmp/stella-evidence/stella-source-commit.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('src/debugger/DebuggerParser.cxx')
+          s=p.read_text()
+          a='      run(command);'
+          assert s.count(a)==1,s.count(a)
+          s=s.replace(a,'      const auto pachinkoResult = run(command);\n      std::cout << "PACH_CMD " << command << "\\n" << pachinkoResult << "\\nPACH_END\\n" << std::flush;')
+          s='#include <iostream>\n'+s
+          p.write_text(s)
+          PY
+          git diff >/tmp/stella-evidence/observer-only.patch
+          ./configure >/tmp/stella-evidence/configure.log 2>&1 || { tail -60 /tmp/stella-evidence/configure.log; exit 1; }
+          make -j2 >/tmp/stella-evidence/build.log 2>&1 || { tail -80 /tmp/stella-evidence/build.log; exit 1; }
+          test -x ./stella
+          sha256sum ./stella >/tmp/stella-evidence/emulator-sha256.txt
+      - name: Synthetic exact RAM and physical controller readback
+        run: |
+          set -euxo pipefail
+          status=0
+          for ver in D F461; do
+            rom=/tmp/identity/candidate/build1/let-me-out.bin
+            if [ "$ver" = F461 ];then rom=/tmp/old/candidate/let-me-out.bin;fi
+            for variant in exact neutral;do
+              xvfb-run -a -s '-screen 0 1280x960x24' python3 pachinko/f464/stella007.py /tmp/stella-source/stella "$rom" "/tmp/stella-evidence/$ver-$variant" "$variant" >"/tmp/stella-evidence/$ver-$variant.log" 2>&1 || status=1
+              cat "/tmp/stella-evidence/$ver-$variant.log"
+            done
+          done
+          for variant in exact neutral; do
+            xvfb-run -a -s '-screen 0 1280x960x24' python3 pachinko/f464/stella008.py /tmp/stella-source/stella /tmp/identity/candidate/build1/let-me-out.bin "/tmp/stella-evidence/W008-$variant" "$variant" >"/tmp/stella-evidence/W008-$variant.log" 2>&1 || status=1
+            cat "/tmp/stella-evidence/W008-$variant.log"
+          done
+          for variant in exact neutral;do
+            xvfb-run -a -s '-screen 0 1280x960x24' python3 pachinko/f464/stella008.py /tmp/stella-source/stella /tmp/v8baseline/build1/let-me-out.bin "/tmp/stella-evidence/V8-W008-$variant" "$variant" >"/tmp/stella-evidence/V8-W008-$variant.log" 2>&1 || status=1
+            cat "/tmp/stella-evidence/V8-W008-$variant.log"
+          done
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: PACH-V-W007-stella-${{ matrix.version }}
+          path: /tmp/stella-evidence/
+          retention-days: 90
+  full-behavior:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [1]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reproduce frozen candidate with native DASM
+        run: |
+          set -euxo pipefail
+          sudo apt-get update && sudo apt-get install -y dasm
+          (cd rom/fullgame; python3 build_finish.py --polish --new-gait --aggression 5 --fast-box --animation-polish --curve-audio --music-v4 --fair-key --dual-priority --fast-touch --event-priority --d3-planner --f-edge --f-horizontal --f-ai --f-four --f-miss --f-tail --f-yellow --f43 --f43-ddr --f44 2 --f45 --f46 1 --f461 --f462 --f463 --f464 --dasm /usr/bin/dasm --out "$RUNNER_TEMP/f/build1")
+          echo 'c8beb031182593b6fcf0d5a88f6f7b441212e92050e4f4c49531f35fa8fb2354  '"$RUNNER_TEMP/f/build1/let-me-out.bin" | sha256sum -c
+      - name: Pinned Gopher tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dasm python3-pil python3-numpy libsdl2-2.0-0 libgl1 ffmpeg
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+      - name: Exact movement and held-Fire native pixels
+        run: |
+          set -euxo pipefail
+          r="$RUNNER_TEMP/e";mkdir -p "$r";rom="$RUNNER_TEMP/f/build1/let-me-out.bin"
+          export LMO_ANIMATION_POLISH=1 LMO_CURVE_AUDIO=1 LMO_NPC_COUNT=4
+          export LMO_F43=1 LMO_F46=1
+          python3 tests/f46/behavior.py "$rom" "$r/frames" >"$r/behavior.jsonl" 2>&1 || { tail -60 "$r/behavior.jsonl";exit 1; }
+          grep '"event": "behavior_summary"' "$r/behavior.jsonl"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: PACH-V-qual-behavior-${{ matrix.variant }}
+          path: ${{ runner.temp }}/e
+          retention-days: 30
+  full-raster:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [1]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Reproduce frozen candidate with native DASM
+        run: |
+          set -euxo pipefail
+          sudo apt-get update && sudo apt-get install -y dasm
+          (cd rom/fullgame; python3 build_finish.py --polish --new-gait --aggression 5 --fast-box --animation-polish --curve-audio --music-v4 --fair-key --dual-priority --fast-touch --event-priority --d3-planner --f-edge --f-horizontal --f-ai --f-four --f-miss --f-tail --f-yellow --f43 --f43-ddr --f44 2 --f45 --f46 1 --f461 --f462 --f463 --f464 --dasm /usr/bin/dasm --out "$RUNNER_TEMP/f/build1")
+          echo 'c8beb031182593b6fcf0d5a88f6f7b441212e92050e4f4c49531f35fa8fb2354  '"$RUNNER_TEMP/f/build1/let-me-out.bin" | sha256sum -c
+      - name: Install stock pinned tools and original HEALTH probes
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dasm python3-pil python3-numpy libsdl2-2.0-0 libgl1 ffmpeg
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+          git fetch origin 867a5b2467562c82e981798b05dc5ef88504100b
+          git archive FETCH_HEAD health-d3/tools health-d3/evidence/fixture-legality.json | tar -x
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path('health-d3/evidence/fixture-legality.json')
+          (p.parent/'prior-budget-fixtures.jsonl').write_text(json.dumps(dict(event='budget_fixture',expired=True,initial=json.loads(p.read_text())['initial_ram_80_bf']))+'\n')
+          PY
+      - name: Count-adapted timing, exact masks and pairs
+        run: |
+          set -euxo pipefail
+          export LMO_NPC_COUNT=4
+          r="$RUNNER_TEMP/e";mkdir -p "$r";b="$RUNNER_TEMP/f/build1";rom="$b/let-me-out.bin"
+          sha256sum "$rom" >"$r/ROM-SHA256"
+          cp tests/f46/raster.py health-d3/tools/raster_lab.py
+          export LMO_F43=1 LMO_F46=1
+          if test "$LMO_NPC_COUNT" = 4;then
+            # Same original timing fixture generator, now four live or three + a key.
+            python3 - <<'PY'
+          from pathlib import Path
+          for name in ('budget_fixtures.py','new_dense128.py'):
+           p=Path('health-d3/tools')/name;s=p.read_text()
+           s=s.replace('0xae:4','0xae:3').replace('255 if i<4 else 0','255 if i<3 else 0').replace('0xa0+i:255,','0xa0+i:255 if i<4 else 0,')
+           p.write_text(s)
+          PY
+          fi
+          python3 health-d3/tools/budget_fixtures.py "$rom" >"$r/dense.jsonl" 2>&1 || { tail -20 "$r/dense.jsonl";exit 1; }
+          python3 health-d3/tools/new_dense128.py "$rom" >"$r/dense128.jsonl" 2>&1 || { tail -20 "$r/dense128.jsonl";exit 1; }
+          python3 health-d3/tools/raster_lab.py "$b" "$r/edge" --suite edge --phases 30 >"$r/edge.jsonl" 2>&1
+          python3 health-d3/tools/raster_lab.py "$b" "$r/broad" --suite broad --phases 12 >"$r/broad.jsonl" 2>&1
+          
+          python3 health-d3/tools/raster_lab.py "$b" "$r/death" --suite death --phases 12 >"$r/death.jsonl" 2>&1 || { tail -30 "$r/death.jsonl";exit 1; }
+          grep -hE 'fixture_summary|lab_summary' "$r/"*.jsonl
+          python3 - "$r" <<'PY'
+          import json,sys
+          from pathlib import Path
+          p=Path(sys.argv[1])
+          for f,n in [('dense.jsonl',384),('dense128.jsonl',128)]:
+           d=next(json.loads(l) for l in (p/f).open() if l.startswith('{') and json.loads(l).get('event')=='fixture_summary')
+           assert d['cases']==n and d['points']==n*2 and not d['expired'],d
+          for name in ('edge','broad','death'):
+           s=json.loads((p/name/'summary.json').read_text())['summary']
+           assert s['frames']==s['regular262'] and not any(s.get(k,0) for k in ('white_extra','player_missing','yellow_extra','shot_missing','wall_missing','gold_extra','key_lit_missing','red_extra','red_player_missing')),s
+           print(name,s)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: PACH-V-qual-raster-${{ matrix.variant }}
+          path: ${{ runner.temp }}/e/
+          retention-days: 30
+  full-stella:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [1]
+        version: ['6.7.1', '7.0']
+        mode: [auto]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reproduce frozen candidate with native DASM
+        run: |
+          set -euxo pipefail
+          sudo apt-get update && sudo apt-get install -y dasm
+          (cd rom/fullgame; python3 build_finish.py --polish --new-gait --aggression 5 --fast-box --animation-polish --curve-audio --music-v4 --fair-key --dual-priority --fast-touch --event-priority --d3-planner --f-edge --f-horizontal --f-ai --f-four --f-miss --f-tail --f-yellow --f43 --f43-ddr --f44 2 --f45 --f46 1 --f461 --f462 --f463 --f464 --dasm /usr/bin/dasm --out "$RUNNER_TEMP/f/build1")
+          echo 'c8beb031182593b6fcf0d5a88f6f7b441212e92050e4f4c49531f35fa8fb2354  '"$RUNNER_TEMP/f/build1/let-me-out.bin" | sha256sum -c
+      - name: Stock Stella frontend behavioral test
+        run: |
+          set -euxo pipefail
+          sudo apt-get update
+          sudo apt-get install -y stella xvfb xdotool x11-utils python3-pil ffmpeg
+          if test "${{ matrix.version }}" = 7.0; then
+            curl -fL --retry 3 https://github.com/stella-emu/stella/releases/download/7.0/stella_7.0_amd64.deb -o "$RUNNER_TEMP/stella7.deb"
+            sudo apt-get install -y "$RUNNER_TEMP/stella7.deb"
+          fi
+          r="$RUNNER_TEMP/e";mkdir -p "$r"
+          rom="$RUNNER_TEMP/f/build1/let-me-out.bin"
+          test "$(stat -c%s "$rom")" = 16384
+          sha256sum "$rom" >"$r/ROM-SHA256"
+          dpkg-query -W stella | tee "$r/version"
+          xvfb-run -a stella -rominfo "$rom" >"$r/rominfo.txt" 2>&1 || true
+          cat "$r/rominfo.txt"
+          xvfb-run -a -s '-screen 0 960x720x24' python3 tests/f46/stella_anchor.py "$rom" "$r/captures" --mode "${{ matrix.mode }}" >"$r/input.jsonl" 2>&1 || { tail -60 "$r/input.jsonl";exit 1; }
+          cat "$r/input.jsonl"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: PACH-V-qual-stella-${{ matrix.variant }}-${{ matrix.version }}-${{ matrix.mode }}
+          path: ${{ runner.temp }}/e
+          retention-days: 30
