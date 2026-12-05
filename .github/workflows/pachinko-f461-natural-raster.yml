@@ -1,0 +1,73 @@
+name: Pachinko II F461 natural exact-pixel and flicker replay
+on:
+  push:
+    branches: [pachinko/f461-stress-ii]
+    paths: ['.github/workflows/pachinko-f461-natural-raster.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  raster:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        witness: [blind4604, blind777, panic777, aggressive777, guided4604, survivor777]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: dfed6e323e7dcd6725f07c64c87d979094319372
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47495386540
+          name: pachinko-ii-native-identity
+          path: /tmp/identity
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47445186633
+          name: pachinko-pilot-777
+          path: /tmp/pilot777
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47445186633
+          name: pachinko-pilot-4604
+          path: /tmp/pilot4604
+      - name: Pinned Gopher
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-pil python3-numpy libsdl2-2.0-0 libgl1
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+      - name: Read-only frame-locked exact mask, wall and visibility oracle
+        env:
+          WITNESS: ${{ matrix.witness }}
+        run: |
+          set -euxo pipefail
+          mkdir -p /tmp/evidence
+          echo 'df1ff4137367feed9d83ac02d6e424190db39fd19790b7b66f7190407c2454e2  /tmp/identity/candidate/let-me-out.bin' | sha256sum -c
+          case "$WITNESS" in
+            blind4604) trace=/tmp/pilot4604/blind.log;;
+            blind777) trace=/tmp/pilot777/blind.log;;
+            panic777) trace=/tmp/pilot777/panic.log;;
+            aggressive777) trace=/tmp/pilot777/aggressive.log;;
+            guided4604) trace=/tmp/pilot4604/guided.log;;
+            survivor777) trace=/tmp/pilot777/survivor.log;;
+          esac
+          sha256sum "$trace" >/tmp/evidence/input-log-sha256.txt
+          export LMO_NPC_COUNT=4 LMO_F43=1 LMO_F46=1
+          python3 tests/f46/raster.py /tmp/identity/candidate /tmp/evidence/frames --replay "$trace" >/tmp/evidence/raw.log 2>&1 || { tail -50 /tmp/evidence/raw.log;exit 1; }
+          grep '"event": "lab_summary"' /tmp/evidence/raw.log
+          gzip /tmp/evidence/raw.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pachinko-ii-natural-raster-${{ matrix.witness }}
+          path: /tmp/evidence/
+          retention-days: 90
