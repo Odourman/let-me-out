@@ -15,6 +15,7 @@ F463ScanFirst:
  ldx #3
  jmp F463TargetHit
 F463Next3:
+F463Check2:
  tya
  sec
  sbc NY+2

@@ -644,9 +644,6 @@ F462PointFull:
  sta TX
  lda BY
  sta TY
- IF F463
- inc MapSavedY ; successful wall check, same-update cache valid
- ENDIF
 F462PointTarget:
  ENDIF
  jmp ShotTarget
@@ -845,9 +842,32 @@ ScoreDone:
 
 ShotTarget:
  IF F463
+ ; First point: exclude the descending prefix whose Y distance cannot
+ ; enter the hit box in any of the next three unit steps. Never revisit
+ ; that proven-absent prefix in this update. Any remaining actor is
+ ; checked with the original exact predicate, in descending priority.
+ lda MapSavedY
+ beq F463FirstPoint
+ bmi F463NoTargets
  ldx BX
  ldy BY
+ cmp #2
+ bcc F463Check0
+ beq F463ScanLast
+ cmp #3
+ bne F463Scan3
+ jmp F463Check2
+F463Scan3:
  jmp F463ScanFirst
+F463FirstPoint:
+ lda BY
+ clc
+ adc #3
+ tay
+ ldx #NPCCount-1
+ jmp F463Prefix
+F463NoTargets:
+ rts
 F463ScanLast:
  tya
  sec
@@ -864,6 +884,7 @@ F463ScanLast:
  ldx #1
  bne F463TargetHit
 F463Next1:
+F463Check0:
  tya
  sec
  sbc NY+0
@@ -1189,6 +1210,16 @@ NpcOverlapLoop:
  IF EVENT_PRIORITY
  ; Same modular AABB predicate, no JSR/RTS or carry normalization.
  IF F462
+ IF F463
+ lda MapSavedY
+ sec
+ sbc NY,x
+ cmp #17
+ bcs NpcOverlapNext
+ lda Tile
+ sec
+ sbc NX,x
+ ELSE
  lda Tile
  sec
  sbc NX,x
@@ -1197,6 +1228,7 @@ NpcOverlapLoop:
  lda MapSavedY
  sec
  sbc NY,x
+ ENDIF
  ELSE
  lda TX
  sec
@@ -1211,7 +1243,11 @@ NpcOverlapLoop:
  clc
  adc #8
  ENDIF
+ IF F463
+ cmp #15
+ ELSE
  cmp #17
+ ENDIF
  bcc TryAnother
  ELSE
  jsr Overlap
@@ -1326,15 +1362,15 @@ TouchLoop:
  bpl TouchNext
  IF FAST_TOUCH
  IF F463
- lda Tile
- sec
- sbc NX,x
- cmp #15
- bcs TouchNext
  lda MapSavedY
  sec
  sbc NY,x
  cmp #17
+ bcs TouchNext
+ lda Tile
+ sec
+ sbc NX,x
+ cmp #15
  bcs TouchNext
  ELSE
  ; Identical unsigned modular AABB predicate, inline to avoid JSR/RTS.

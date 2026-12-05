@@ -208,6 +208,24 @@ InputPortsAndRandom:
  sta $0283 ; RIOT port B all inputs
  jmp Random
  ENDIF
+ IF F463
+; Y is BY+3 (modulo 256). If (BY+3-NY)&255 >=15 then none of
+; the four possible points can hit that actor on Y, regardless of X.
+F463Prefix:
+ tya
+ sec
+ sbc NY,x
+ cmp #15
+ bcc F463PrefixFound
+ dex
+ bpl F463Prefix
+ stx MapSavedY ; $ff = no target for this trajectory
+ rts
+F463PrefixFound:
+ inx
+ stx MapSavedY ; 1..4 = highest non-rejected actor index +1
+ jmp ShotTarget
+ ENDIF
  IF * > $f800
  ERR
  ENDIF
