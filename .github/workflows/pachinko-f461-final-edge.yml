@@ -45,6 +45,8 @@ jobs:
         run: |
           set -euxo pipefail
           mkdir -p /tmp/evidence
+          git fetch --depth 1 origin dfed6e323e7dcd6725f07c64c87d979094319372
+          git show FETCH_HEAD:rom/fullgame/f43_oracle.py > rom/fullgame/f43_oracle.py
           export PYTHONPATH="$PWD/rom/fullgame" LMO_F43=1 LMO_F46=1 LMO_NPC_COUNT=4
           if [ "$VER" = reserve ];then export LMO_F46=0;fi
           python3 pachinko/f461/final_edge_isolation.py "/tmp/identity/$VER/let-me-out.bin" /tmp/guided /tmp/evidence "$MODE" >/tmp/evidence/raw.log 2>&1 || { tail -60 /tmp/evidence/raw.log;exit 1; }
