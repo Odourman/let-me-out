@@ -1,0 +1,75 @@
+name: Pachinko II F461 corrected historical replay harness
+on:
+  push:
+    branches: [pachinko/f461-stress-ii]
+    paths: ['.github/workflows/pachinko-f461-saved-replays.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  historical:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [777, 4601, 4602, 4603, 4604, 4605, 4606, 4607, 4608, 4609]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47495386540
+          name: pachinko-ii-native-identity
+          path: /tmp/identity
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47445186633
+          name: pachinko-pilot-${{ matrix.seed }}
+          path: /tmp/pilot
+      - name: Pinned stock Gopher and capture dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-pil python3-numpy libsdl2-2.0-0 libgl1 ffmpeg
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+          ffmpeg -version | head -1
+          ffprobe -version | head -1
+      - name: Original failing sessions and neutral controls on both ROMs
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/evidence/candidate /tmp/evidence/faulty
+          export PYTHONPATH="$PWD/rom/fullgame"
+          cp tests/f461/replay.py /tmp/saved_input_driver.py
+          for ver in faulty candidate; do
+            if [ "$ver" = candidate ];then sha=df1ff4137367feed9d83ac02d6e424190db39fd19790b7b66f7190407c2454e2;else sha=3856427a9eba945fe8fd6b5658c7bb822a0560afdaecd09cf74872dfb9c5bf31;fi
+            rom="/tmp/identity/$ver/let-me-out.bin"
+            echo "$sha  $rom" | sha256sum -c
+            status=0
+            python3 /tmp/saved_input_driver.py "$rom" /tmp/pilot "/tmp/evidence/$ver" ${{ matrix.seed }} >"/tmp/evidence/$ver.raw.log" 2>&1 || status=$?
+            grep -E '"event": "(replay_summary|aggregate)"' "/tmp/evidence/$ver.raw.log" || true
+            test -f "/tmp/evidence/$ver/summary.json" || { tail -40 "/tmp/evidence/$ver.raw.log";exit 1; }
+            if [ "$ver" = candidate ];then test "$status" = 0;fi
+          done
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          f,c=[json.loads(Path('/tmp/evidence/'+v+'/summary.json').read_text()) for v in ('faulty','candidate')]
+          assert len(f)==len(c)
+          for b,n in zip(f,c):
+           assert (b['input_sha256'],b['variant'])==(n['input_sha256'],n['variant'])
+           if b['variant']=='exact':assert b['bad'] and b['bad'][0]==[b['frames'],b['original_final']],b
+           else:assert not b['bad'],b
+           assert not n['bad'],n
+          print(json.dumps({'paired_replays':len(c),'original_negative_preserved':True,'candidate_bad':0,'candidate_active':sum(d['active'] for d in c)}))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pachinko-ii-historical-fixed-${{ matrix.seed }}
+          path: /tmp/evidence/
+          retention-days: 90
