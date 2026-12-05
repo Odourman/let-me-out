@@ -51,6 +51,22 @@ F464PathLoop:
  sbc NX,x
  cmp #14
  bcs F464PathNext
+ IF F465
+ ora TryDir
+ tay
+ lda F464XMask,y
+ beq F464PathNext
+ sta Tmp
+ lda Sound
+ ; CMP #14 above established C=0; LDA/TAY/STA/BEQ do not change carry.
+ sbc NY,x
+ cmp #15
+ bcs F464PathNext
+ ora Retry
+ tay
+ lda F464YMask,y
+ and Tmp
+ ELSE
  ora TryDir
  sta Tmp
  lda Sound
@@ -63,6 +79,7 @@ F464PathLoop:
  beq F464PathNext
  ldy Tmp
  and F464XMask,y
+ ENDIF
  beq F464PathNext
  tay
  lda F464HitTime,y

@@ -1186,6 +1186,14 @@ StartAttempts:
  sta Retry
  ENDIF
 TryMove:
+ IF F465
+ ldx Actor
+ lda TryDir
+ ora Sound
+ tay
+ jmp F465MoveReady
+F465PrepareStride:
+ ENDIF
  ldx Actor
  ldy TryDir
  IF POLISH
@@ -1195,6 +1203,12 @@ TryMove:
  ; Quota(5) and the phase period(4 or 2) are coprime.
  IF AGGRESSION
  jsr AggressiveStride
+ IF F465
+ tya
+ and #12
+ sta Sound ; stride is invariant across both attempts
+F465MoveReady:
+ ENDIF
  ELSE
  lda CapStart
  cmp #4
@@ -1445,6 +1459,25 @@ TouchLoop:
  ENDIF
  ENDIF ; F464 shared overlap
  dec Lives
+ IF F465
+ ; Exact V4 terminal event 5, with same TIA writes in original order.
+ ; StopAlarm clears phase and channel1, then event 5 unconditionally replaces transient.
+ lda #0
+ sta AlarmTicks
+ sta AUDV1
+ sta AudioTicks
+ lda #$5c
+ sta AudioTicks
+ lda #12
+ sta AUDC0
+ lda #19
+ sta AUDF0
+ lda #8
+ sta AUDV0
+ lda #1
+ sta Pressed
+ jmp F45StartDeath
+ ELSE
  IF ARCADE
  IF CURVE_AUDIO
  jsr StopAlarm
@@ -1473,6 +1506,7 @@ TouchLoop:
  ENDIF
  rts
  ENDIF
+ ENDIF ; F465 terminal event
  IF F464=0
 TouchNext:
  dex

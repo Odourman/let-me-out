@@ -252,7 +252,11 @@ FChoose:
  lda #1
  sta PlanOrigin
 FChooseDone:
+ IF F465
+ jmp F465PrepareStride
+ ELSE
  jmp TryMove
+ ENDIF
  IF F44
 ; Bank2 F8B0..F8FF tail: simulation-only, never entered by FChoose.
 F44DoubleStep:
