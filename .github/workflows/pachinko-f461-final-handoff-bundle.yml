@@ -1,0 +1,81 @@
+name: Pachinko II final repair evidence bundle (archive only)
+on:
+  push:
+    branches: [pachinko/f461-stress-ii]
+    paths: ['.github/workflows/pachinko-f461-final-handoff-bundle.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  archive:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Retrieve existing exact evidence, no emulation or build
+        run: |
+          set -euxo pipefail
+          mkdir -p /tmp/bundle /tmp/raw /tmp/bundle/corpus /tmp/bundle/evidence /tmp/bundle/diagnostic-source
+          for seed in 777 4601 4602 4603 4604 4605 4606; do
+            gh run download 47445186633 -n "pachinko-pilot-$seed" -D "/tmp/raw/old-$seed"
+          done
+          gh run download 47495863386 -n pachinko-ii-fixed-blind-0 -D /tmp/raw/new-blind
+          gh run download 47495863386 -n pachinko-ii-fixed-diagonal-0 -D /tmp/raw/new-diagonal
+          for v in candidate faulty reserve; do
+            for m in natural fixture; do
+              gh run download 47515496859 -n "final-edge-$v-$m" -D "/tmp/bundle/evidence/edge-$v-$m"
+            done
+          done
+          for v in 6.7.1 7.0; do
+            gh run download 47515412208 -n "final-stella-state-$v" -D "/tmp/bundle/evidence/stella-$v"
+            # ROM identity is documented in summaries. Do not duplicate binaries in this diagnostic bundle.
+            find "/tmp/bundle/evidence/stella-$v" -name game.bin -delete
+          done
+          gh run download 47495386540 -n pachinko-ii-native-identity -D /tmp/raw/identity
+          cp pachinko/f461/FINAL_FAULT_ISOLATION_REPAIR_HANDOFF.md /tmp/bundle/
+          cp pachinko/f461/{final_edge_isolation,stella_state_compare,repair_reuse_model}.py /tmp/bundle/diagnostic-source/
+          cp /tmp/raw/identity/candidate/{SOURCE_COMMIT,ROM_SHA256SUMS} /tmp/bundle/
+          python3 pachinko/f461/repair_reuse_model.py /tmp/raw/identity/candidate > /tmp/bundle/evidence/cell-delta-model.json
+      - name: Materialize and verify twelve exact streams and original state
+        run: |
+          python3 - <<'PY'
+          import hashlib,gzip,json
+          from pathlib import Path
+          raw=Path('/tmp/raw'); out=Path('/tmp/bundle/corpus')
+          refs=[
+          ('aggressive777','old-777/aggressive',1305,'30c999094b5a8509b4a79501d6a7fbbae700aa023d120f1482c95799ab03636a'),
+          ('panic4601','old-4601/panic',1140,'feb296e9b2e8f6115329cd3d19298a22cfc3871391e079c0e09ffb092e5584a4'),
+          ('panic4602','old-4602/panic',926,'158dcefe7e753af7d19b9ec6d5c1a0a61eae925dbe2e9f7379b856615a9b2038'),
+          ('blind4603','old-4603/blind',1372,'dc4348ccbd9fb1b0e7c5f44ce3468433aae5d17b3e4eba1f17a7f12f33f796d3'),
+          ('panic4603','old-4603/panic',430,'932897ba80fe510dceca59a29dce943afd8e585c90fd77819bc9edfb7fb28a17'),
+          ('blind4604','old-4604/blind',716,'20c9218c9db8ebb7904cbed4a3e0ae97b7af815340ef25e4e767235743085d40'),
+          ('blind4605','old-4605/blind',465,'47f4f8040750ada1956418f5f74324ea5a1b2a93849bb7f5844ed6a1dc4edafb'),
+          ('panic4606','old-4606/panic',840,'9c78db15c2ca9000ca48c6024fce0053ed4779b4e25b5b8e1e4b33c0f1c1ac26'),
+          ('blind777','old-777/blind',912,'13530a21e438b46c2ba6f604c53a8f3048f26ec130b71aa3731a980c295924d6'),
+          ('panic777','old-777/panic',922,'796ac6b901812e4a7c60fcc9612037bf06144b918d96dc2fac9963b2c88c2004'),
+          ('blind461202','new-blind/blind-461202',4563,'a6a135591319aadb602fccca111faf42cd3f5b242a5a6fa8466a6c24de324150'),
+          ('diagonal461201','new-diagonal/diagonal-461201',1290,'ab1e08c496964dbf4312633991eb041493c2834659d51278cc7f71f54af54489')]
+          def get(d,n):
+           p=d/n
+           return p.read_bytes() if p.exists() else gzip.decompress((d/(n+'.gz')).read_bytes())
+          manifest=[]
+          for name,src,f,h in refs:
+           d=raw/src; a=get(d,'inputs.jsonl'); s=get(d,'states.jsonl')
+           assert hashlib.sha256(a).hexdigest()==h and len(a.splitlines())==len(s.splitlines())==f,(name,len(a.splitlines()),len(s.splitlines()))
+           dest=out/name;dest.mkdir();(dest/'inputs.jsonl').write_bytes(a);(dest/'states.jsonl.gz').write_bytes(gzip.compress(s,mtime=0));(dest/'original-summary.json').write_bytes((d/'summary.json').read_bytes())
+           manifest.append(dict(name=name,frame=f,input_sha256=h,state_uncompressed_sha256=hashlib.sha256(s).hexdigest(),source_run=47445186633 if src.startswith('old-') else 47495863386))
+          assert len(set(m['input_sha256'] for m in manifest))==12
+          (out/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
+          print('VERIFIED 12 DISTINCT ORIGINAL INPUT AND STATE STREAMS',sum(m['frame'] for m in manifest))
+          PY
+          cd /tmp/bundle
+          find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+          sha256sum -c SHA256SUMS >/tmp/checks.txt
+          echo "All bundle manifest files verified"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pachinko-ii-final-repair-handoff
+          path: /tmp/bundle
+          retention-days: 90
