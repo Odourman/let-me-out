@@ -49,7 +49,7 @@ q=z.copy();q[0x2a]=45
 assert 'SCORE_WITHOUT_EXIT' in check(z,q,262,2,[])
 record('checker_controls',kind='SYNTHETIC',pass_=True)
 held=set();hist=Counter();counts=Counter();rooms=Counter();bad=[];visited=set();state_hash=hashlib.sha256();input_hash=hashlib.sha256();n=0;act=0;desired=set();latest_rgb=None;last_fire=False;last_dir=None;path_cache=[];cache_key=None
-ff=None
+ff=None;harness_error=None
 if a.video:
     (a.out/'video').mkdir()
     ff=subprocess.Popen(['ffmpeg','-hide_banner','-loglevel','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s','160x214','-r','60000/1001','-i','-','-vf','scale=640:480:flags=neighbor,setsar=1','-c:v','libx264','-preset','veryfast','-crf','16','-pix_fmt','yuv420p',str(a.out/'video/gameplay-silent.mp4')],stdin=subprocess.PIPE)
@@ -130,7 +130,7 @@ def policy(r,i,rgb):
     if a.profile=='mixed' and k%97<40:return set(rng.choice(dirs))|({'FIRE'} if k%3==0 else set())
     return route_policy(r,i) if i%4==0 else desired
 def save_summary():
-    summary=dict(rom_sha256=SHA,profile=a.profile,seed=a.seed,population=population,menu_wait=wait,frames=n,active=act,target=a.active,hist=dict(hist),counts=dict(counts),rooms=dict(rooms),unique_projected_states=len(visited),input_sha256=input_hash.hexdigest(),state_sha256=state_hash.hexdigest(),bad=bad)
+    summary=dict(rom_sha256=SHA,profile=a.profile,seed=a.seed,population=population,menu_wait=wait,frames=n,active=act,target=a.active,hist=dict(hist),counts=dict(counts),rooms=dict(rooms),unique_projected_states=len(visited),input_sha256=input_hash.hexdigest(),state_sha256=state_hash.hexdigest(),bad=bad,harness_error=harness_error)
     (a.out/'summary.json').write_text(json.dumps(summary,indent=2));record('campaign_summary',**summary)
 record('identity',sha256=SHA,profile=a.profile,seed=a.seed,population=population,menu_wait=wait)
 try:
@@ -138,7 +138,8 @@ try:
         with Session([str(BIN),'HEADLESS',str(rom)],'pachinko-ii',session_limit=1800 if a.video else 1100) as s:
             s.receive(monotonic()+30)
             rev=s.command('VERSION REVISION').decode();mapper=s.command('CARTRIDGE MAPPER').decode()
-            assert 'v0.57.2' in rev and mapper.strip()=='F6',(rev,mapper)
+            assert mapper.strip()=='F6' and (('v0.57.2' in rev and not a.video) or (a.video and '2af86eb725739adbf3d9d45cea2ed69eea57da2a+dirty' in rev)),(rev,mapper)
+            record('emulator',revision=rev,mapper=mapper,observer_only=a.video)
             old=peek(s,range(0x80,0xbb))
             for i in range(a.active*4+240):
                 desired=policy(old if not blind and a.profile!='pixel' else None,i,latest_rgb)
@@ -151,6 +152,8 @@ try:
                 top,bottom,t=map(int,TV.fullmatch(s.command('TV FRAME').decode()).groups());hist[t]+=1
                 new=peek(s,range(0x80,0xbb))
                 is_active=active(old);act+=int(is_active)
+                row=dict(index=n,active=is_active,scanlines=t,before=old,after=new,buttons=sorted(desired))
+                line=(json.dumps(row,separators=(',',':'))+'\n').encode();trace.write(line);state_hash.update(line)
                 if is_active:
                     rooms[old[0x3a]]+=1
                     visited.add(tuple([old[0],old[1],old[0x3a],old[4],old[0x2f]&127,*old[0x11:0x15],*old[0x16:0x1a],*old[0x20:0x24]]))
@@ -158,15 +161,13 @@ try:
                     counts['diagonal_live_shot']+=int(old[4]!=0 and len(desired-{'FIRE'})==2)
                     counts['life_decrement']+=max(0,old[0x2c]-new[0x2c])
                     counts['exit_pending']+=int(new[0x33]==1)
-                    if new[0x33]==1 and new[0x3a]==old[0x3a] and new[0x81] in (0,168) and old[0x2f]&127==2 and old[0x32]:
+                    if new[0x33]==1 and new[0x3a]==old[0x3a] and new[1] in (0,168) and old[0x2f]&127==2 and old[0x32]:
                         counts['physical_exit_geometry']+=1
                         award=45*sum(v==255 for v in new[0x20:0x24])
                         counts['exit_award_observations']+=1
                         if score(new)-score(old)!=award:counts['award_mismatch_or_cap']+=1
                     if old[4] and new[4]:counts['shot_displacement_'+str(max(abs(old[5]-new[5]),abs(old[6]-new[6])))]+=1
                 if old[0x3a]!=new[0x3a]:counts['room_changes']+=1
-                row=dict(index=n,active=is_active,scanlines=t,before=old,after=new,buttons=sorted(desired))
-                line=(json.dumps(row,separators=(',',':'))+'\n').encode();trace.write(line);state_hash.update(line)
                 errors=check(old,new,t,n,desired)
                 if errors or ff or (a.profile=='pixel' and n%4==0) or n%300==0:
                     pic=a.out/'capture.png';s.command('SCREENSHOT '+str(pic))
@@ -189,6 +190,10 @@ try:
                 if act>=a.active and (not a.video or n>=18050):break
                 if n%1000==0:
                     save_summary()
+except Exception as exc:
+    harness_error=repr(exc)
+    record('harness_error',error=harness_error)
+    raise
 finally:
     if ff:ff.stdin.close();assert ff.wait()==0
     (a.out/'capture.png').unlink(missing_ok=True)
