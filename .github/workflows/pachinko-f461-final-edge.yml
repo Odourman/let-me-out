@@ -1,0 +1,58 @@
+name: Pachinko II final bottom edge register isolation
+on:
+  push:
+    branches: [pachinko/f461-stress-ii]
+    paths: ['.github/workflows/pachinko-f461-final-edge.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  edge:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [candidate, faulty, reserve]
+        mode: [natural, fixture]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47495386540
+          name: pachinko-ii-native-identity
+          path: /tmp/identity
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47496124771
+          name: pachinko-ii-natural-raster-guided4604
+          path: /tmp/guided
+      - name: Qualified project-specific stock Gopher v0.57.2
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-pil libsdl2-2.0-0 libgl1
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+      - name: Frame-locked prefix or explicitly forced public state, trace bottom writes
+        env:
+          VER: ${{ matrix.version }}
+          MODE: ${{ matrix.mode }}
+        run: |
+          set -euxo pipefail
+          mkdir -p /tmp/evidence
+          export PYTHONPATH="$PWD/rom/fullgame" LMO_F43=1 LMO_F46=1 LMO_NPC_COUNT=4
+          if [ "$VER" = reserve ];then export LMO_F46=0;fi
+          python3 pachinko/f461/final_edge_isolation.py "/tmp/identity/$VER/let-me-out.bin" /tmp/guided /tmp/evidence "$MODE" >/tmp/evidence/raw.log 2>&1 || { tail -60 /tmp/evidence/raw.log;exit 1; }
+          grep -E '"event": "(pixel|tia_write|edge_summary)"' /tmp/evidence/raw.log
+          gzip /tmp/evidence/raw.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: final-edge-${{ matrix.version }}-${{ matrix.mode }}
+          path: /tmp/evidence
+          retention-days: 90
