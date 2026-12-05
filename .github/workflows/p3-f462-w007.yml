@@ -1,0 +1,67 @@
+name: Pachinko III W007 exact synthetic timing and negative controls
+on:
+  push:
+    branches: [pachinko/f462-c-stress-iii]
+    paths: ['.github/workflows/p3-f462-w007.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  reproduce:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {version: C, variant: exact, mode: plain}
+          - {version: C, variant: exact, mode: trace}
+          - {version: C, variant: neutral, mode: trace}
+          - {version: C, variant: upfire, mode: trace}
+          - {version: C, variant: quotaidle, mode: trace}
+          - {version: F461, variant: exact, mode: plain}
+          - {version: F461, variant: exact, mode: trace}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47523508497
+          name: F462-native-1
+          path: /tmp/c
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47495386540
+          name: pachinko-ii-native-identity
+          path: /tmp/old
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47523564043
+          name: F462-pinned-project-Gopher0572
+          path: /tmp/tool
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-pil libsdl2-2.0-0 libgl1
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo cp /tmp/tool/gopher2600 /workspace/.g5ar-env01/bin/gopher2600
+          sudo chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+      - name: Replay actual 120-byte state and physical controller inputs
+        run: |
+          set -euxo pipefail
+          mkdir -p /tmp/evidence
+          rom=/tmp/c/build1/let-me-out.bin
+          if [ "${{ matrix.version }}" = F461 ];then rom=/tmp/old/candidate/let-me-out.bin;fi
+          export PYTHONPATH="$PWD/rom/fullgame"
+          python3 pachinko/f462/reproduce007.py "$rom" /tmp/evidence ${{ matrix.variant }} ${{ matrix.mode }} >/tmp/evidence/raw.log 2>&1 || { tail -60 /tmp/evidence/raw.log;exit 1; }
+          grep '"event": "p3_007_summary"' /tmp/evidence/raw.log
+          gzip /tmp/evidence/raw.log
+          cp pachinko/f462/{fixture007.json,reproduce007.py} /tmp/evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: p3-W007-${{ matrix.version }}-${{ matrix.variant }}-${{ matrix.mode }}
+          path: /tmp/evidence
+          retention-days: 90
