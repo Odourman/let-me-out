@@ -1,0 +1,197 @@
+name: Pachinko II F461 corrected campaign and native AV
+on:
+  push:
+    branches: [pachinko/f461-stress-ii]
+    paths: ['.github/workflows/pachinko-f461-corrected.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  campaign:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      max-parallel: 18
+      matrix:
+        profile: [blind, panic, diagonal, reversal, aggressive, survivor, wall, keyroute, prolonged, restart, longplay, mixed, pixel]
+        group: [0, 1]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47495386540
+          name: pachinko-ii-native-identity
+          path: /tmp/identity
+      - name: Pinned stock Gopher and capture dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-pil python3-numpy libsdl2-2.0-0 libgl1 ffmpeg
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+          ffmpeg -version | head -1
+          ffprobe -version | head -1
+      - name: Five distinct cold-start seeds per shard, 8500 active frames each
+        env:
+          PROFILE: ${{ matrix.profile }}
+          GROUP: ${{ matrix.group }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/evidence
+          export PYTHONPATH="$PWD/rom/fullgame" LMO_FOUR=1 LMO_NPC_COUNT=4 LMO_F43=1 LMO_F46=1
+          rom=/tmp/identity/candidate/let-me-out.bin
+          echo "df1ff4137367feed9d83ac02d6e424190db39fd19790b7b66f7190407c2454e2  $rom" | sha256sum -c
+          status=0
+          # Reuse only full trace-verified earlier sessions. If unavailable, rerun.
+          mkdir -p /tmp/original
+          gh run download 47495386540 -n "pachinko-ii-$PROFILE-$GROUP" -D /tmp/original || true
+          for j in $(seq 1 5); do
+            seed=$((461200+GROUP*5+j))
+            label="$PROFILE-$seed"
+            if python3 - "/tmp/original/$label" <<'PY'
+          import sys,json,hashlib,gzip
+          from pathlib import Path
+          p=Path(sys.argv[1])
+          try:
+           d=json.loads((p/'summary.json').read_text())
+           assert d['active']==8500 and not d['bad']
+           raw=gzip.decompress((p/'inputs.jsonl.gz').read_bytes());states=gzip.decompress((p/'states.jsonl.gz').read_bytes())
+           assert hashlib.sha256(raw).hexdigest()==d['input_sha256'] and hashlib.sha256(states).hexdigest()==d['state_sha256']
+           assert len(states.splitlines())==len(raw.splitlines())==d['frames']
+           assert sum(json.loads(l)['active'] for l in states.splitlines())==8500
+          except Exception:sys.exit(1)
+          PY
+            then
+              cp -a "/tmp/original/$label" "/tmp/evidence/$label"
+              if test -f "/tmp/original/$label.raw.log.gz";then cp "/tmp/original/$label.raw.log.gz" "/tmp/evidence/$label.raw.log.gz";fi
+              echo "REUSED_TRACE_VERIFIED $label";cat "/tmp/evidence/$label/summary.json"
+              continue
+            fi
+            timeout 1150 python3 pachinko/f461/campaign.py "$rom" "/tmp/evidence/$label" --profile "$PROFILE" --seed "$seed" --active 8500 >"/tmp/evidence/$label.raw.log" 2>&1 || status=1
+            if test -f "/tmp/evidence/$label/summary.json";then cat "/tmp/evidence/$label/summary.json";else tail -30 "/tmp/evidence/$label.raw.log";fi
+            gzip "/tmp/evidence/$label.raw.log"
+          done
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pachinko-ii-fixed-${{ matrix.profile }}-${{ matrix.group }}
+          path: /tmp/evidence/
+          retention-days: 90
+  media:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47495386540
+          name: pachinko-ii-native-identity
+          path: /tmp/identity
+      - name: Pinned stock Gopher and capture dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-pil python3-numpy libsdl2-2.0-0 libgl1 ffmpeg
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+          ffmpeg -version | head -1
+          ffprobe -version | head -1
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.0'
+          cache: false
+      - name: Same-execution audio observer
+        run: |
+          mkdir -p /tmp/media
+          git clone --depth 1 --branch v0.57.2 https://github.com/JetSetIlly/Gopher2600.git "$RUNNER_TEMP/gopher"
+          cd "$RUNNER_TEMP/gopher"
+          mkdir -p cmd/lmoheadless
+          cp "$GITHUB_WORKSPACE/rom/fullgame/lmoheadless.go.txt" cmd/lmoheadless/main.go
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('hardware/television/television.go');s=p.read_text()
+          a='// process all pixel renderers\n'
+          assert s.count(a)==1
+          p.write_text(s.replace(a,'tv.flushAudioSignal()\n\t'+a))
+          PY
+          git diff >/tmp/media/gopher-capture.patch
+          git rev-parse HEAD >/tmp/media/gopher-source-commit.txt
+          go build -o /workspace/.g5ar-env01/bin/gopher2600 ./cmd/lmoheadless
+      - name: Five minute natural gameplay capture attempt, native TIA sound
+        run: |
+          set -euo pipefail
+          export PYTHONPATH="$PWD/rom/fullgame" LMO_FOUR=1 LMO_NPC_COUNT=4 LMO_F43=1 LMO_F46=1
+          # Driver has a single continuous execution; no splicing, no generated audio.
+          LMO_PCM_PREFIX=/tmp/media/tia python3 pachinko/f461/campaign.py /tmp/identity/candidate/let-me-out.bin /tmp/media/session --profile longplay --seed 461299 --active 18000 --video >/tmp/media/raw.log 2>&1 || { tail -50 /tmp/media/raw.log; exit 1; }
+          mv /tmp/media/session/video /tmp/media/video
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          r=Path('/tmp/media'); d=json.loads((r/'session/summary.json').read_text())
+          assert d['frames']>=18050 and not d['bad'],d
+          (r/'video.log').write_text(json.dumps(dict(d,event='video_summary'))+'\n')
+          PY
+          python3 rom/fullgame/mux_native_pcm.py /tmp/media
+          ffprobe -v error -show_streams -show_format -of json /tmp/media/gameplay-native-tia.mp4 >/tmp/media/ffprobe.json
+          python3 - <<'PY'
+          import json
+          d=json.load(open('/tmp/media/ffprobe.json'));assert float(d['format']['duration'])>=300 and {s['codec_type'] for s in d['streams']}=={'audio','video'},d
+          PY
+          gzip /tmp/media/raw.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pachinko-ii-native-av-fixed
+          path: /tmp/media/
+          retention-days: 90
+  aggregate:
+    if: always()
+    needs: [campaign,media]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: pachinko-ii-fixed-*
+          path: /tmp/artifacts
+      - name: Deduplicate and count only observed active frames
+        run: |
+          mkdir -p /tmp/report
+          python3 - <<'PY'
+          import json,csv,gzip,hashlib
+          from pathlib import Path
+          from collections import Counter
+          root=Path('/tmp/artifacts');out=Path('/tmp/report');rows=[];seen=set();unique=0;bad=0;coverage=Counter()
+          for f in sorted(root.glob('pachinko-ii-fixed-*/*/summary.json')):
+           d=json.loads(f.read_text())
+           if not isinstance(d,dict) or 'profile' not in d or 'input_sha256' not in d:continue
+           n=act=0;ih=hashlib.sha256();sh=hashlib.sha256();hist=Counter()
+           with gzip.open(f.parent/'inputs.jsonl.gz','rb') as g:
+            for l in g:ih.update(l)
+           with gzip.open(f.parent/'states.jsonl.gz','rb') as g:
+            for l in g:
+             sh.update(l);x=json.loads(l);n+=1;act+=bool(x['active']);hist[x['scanlines']]+=1
+           assert (n,act,ih.hexdigest(),sh.hexdigest(),dict(hist))==(d['frames'],d['active'],d['input_sha256'],d['state_sha256'],{int(k):v for k,v in d['hist'].items()}),f
+           if d['input_sha256'] not in seen:seen.add(d['input_sha256']);unique+=act
+           bad+=bool(d['bad']);coverage.update({d['profile']:act});rows.append(d)
+          d=dict(sessions=len(rows),actual_active=sum(x['active'] for x in rows),unique_input_hashes=len(seen),unique_trace_active=unique,failed_sessions=bad,profile_active=dict(coverage),target=1000000,profiles=len(coverage),completed_sessions=sum(x['active']>=x['target'] and not x['bad'] for x in rows))
+          (out/'TEST_RESULTS.json').write_text(json.dumps(d,indent=2));(out/'PLAYER_PROFILE_RESULTS.json').write_text(json.dumps(rows,indent=2));print(json.dumps(d))
+          with (out/'COVERAGE.csv').open('w') as f:
+           w=csv.writer(f);w.writerow(['profile','active']);w.writerows(sorted(coverage.items()))
+          assert d['actual_active']>=1000000 and d['unique_trace_active']>=1000000 and d['profiles']>=12 and not bad and len(rows)>=130,d
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pachinko-ii-aggregate-fixed
+          path: /tmp/report
+          retention-days: 90
