@@ -55,14 +55,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           for i in $(seq 1 60); do
-            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/47521653420/artifacts" --jq '.artifacts[].name' | grep -Fxq 'F462-native-1'; then exit 0; fi
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/47523508497/artifacts" --jq '.artifacts[].name' | grep -Fxq 'F462-native-1'; then exit 0; fi
             sleep 5
           done
           exit 1
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 47521653420
+          run-id: 47523508497
           name: F462-native-1
           path: /tmp/build
       - run: |
@@ -81,5 +81,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: F462-corpus-${{ matrix.name }}
+          name: F462-C-corpus-${{ matrix.name }}
           path: /tmp/result
