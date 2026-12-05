@@ -513,7 +513,11 @@ FireNewShot:
  ENDIF
  IF F44=2
  ; Check the actual muzzle point before advancing. Same wall-first rule.
+ IF F465
+ jsr F462PointFull
+ ELSE
  jsr F44CheckPoint
+ ENDIF
  ENDIF
  jmp StepShot
 Released:
@@ -531,8 +535,20 @@ NormalX:
  sta TX
  lda PY
  sta TY
+ IF F465
+ ; Border rows can be special door-passage states; keep full predicate there.
+ cmp #8
+ bcc F465PlayerXFull
+ cmp #160
+ bcs F465PlayerXFull
+ lda PX
+ and #3
+ bne F465PlayerXClear
+F465PlayerXFull:
+ ENDIF
  jsr HitBox
  bcs MoveY
+F465PlayerXClear:
  lda TX
  sta PX
  IF PLAYER_WALK
@@ -581,8 +597,16 @@ MoveOrdinaryY:
  ; After an accepted X update, the current 8x9 box was checked at
  ; this X. If the new Y stays in its eight-pixel tile row, both
  ; sampled rows and all horizontal mask bits are identical.
+ IF F465
+ lda PY
+ cmp #8
+ bcc F461YCheck
+ cmp #160
+ bcs F461YCheck
+ ELSE
  lda NY+4
  beq F461YCheck
+ ENDIF
  lda TY
  eor PY
  cmp #8
@@ -600,6 +624,15 @@ F461YAccepted:
 StepShot:
  lda Shot
  beq DoneGameplay
+ IF F465
+ lda MapSavedY
+ bne F465WallCacheReady
+ lda BX
+ sta TX
+ lda BY
+ sta TY
+F465WallCacheReady:
+ ENDIF
  IF F44
  ; A separate projectile cadence: two ordered unit substeps per update.
  ; Existing wall/target routine clears Shot on first impact; never advance
@@ -620,8 +653,10 @@ F44ShotSubstep:
 F44CheckPoint:
  IF F462
  ; Previous successful wall check in this same update, same static map.
+ IF F465=0
  lda MapSavedY
  beq F462PointFull
+ ENDIF
  lda BX
  eor TX
  cmp #4
@@ -1225,8 +1260,28 @@ NpcStrideReady:
  clc
  adc CardinalY,y
  sta TY
+ IF F465
+ lda TryDir
+ lsr
+ bcs F465NpcVertical
+ lda TX
+ eor NX,x
+ cmp #4
+ bcs F465NpcMapFull
+ lda NX,x
+ and #3
+ bne F465NpcMapClear
+ beq F465NpcMapFull
+F465NpcVertical:
+ lda TY
+ eor NY,x
+ cmp #8
+ bcc F465NpcMapClear
+F465NpcMapFull:
+ ENDIF
  jsr HitBox
  bcs TryAnother
+F465NpcMapClear:
  IF F462
  lda TX
  clc
