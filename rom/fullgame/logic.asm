@@ -1440,11 +1440,27 @@ HitPoint:
  IF F462
  lsr
  lsr
- ENDIF
+ tax
+ lda RowOffset,y
+ clc
+ adc #21
+ tay
+ lda (MapPtr),y
+ bmi Wall
+ clc
+ adc ColumnByte,x
+ tay
+ lda ColumnMask,x
+ and F462PointDict,y
+ beq IndexedOpen
+ sec
+ rts
+ ELSE
  tax
  lda ColumnByte,x
  clc
  adc RowOffset,y
+ ENDIF
  IF PROGRESSION && LOGIC_MAP
  IF F461=0
  sty MapSavedY

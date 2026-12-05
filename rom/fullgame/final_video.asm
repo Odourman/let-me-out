@@ -493,12 +493,33 @@ TailPrime0:
  ENDIF
 
 BottomBorder:
- IF F462
- ; Prefetch the exact next P0 row before WSYNC, including door passage.
- lda (P0Ptr),y
- sta P0Setup
- ENDIF
  IF F46
+ IF F462
+ ; X is dead after the last interior row; preserve Y and fetch P0 before
+ ; WSYNC. Use RoomNumber parity rather than retaining the door side in X.
+ ; New schedule PF2 c3, GRP0 c6, GRP1 c11, ENAM0 c14, PF0 c19, PF1 c24.
+ ; One NOP preserves every downstream video/mask address.
+ lda (P0Ptr),y
+ tax
+ lda RoomNumber
+ lsr
+ lda #$ff
+ bcc F46BottomReady
+ lda DoorRows-168,y
+ and DoorMask
+F46BottomReady:
+ sta WSYNC
+ sta PF2
+ stx GRP0
+ lda #0
+ sta GRP1
+ sta ENAM0
+ lda #$f0
+ sta PF0
+ lda #$ff
+ sta PF1
+ nop
+ ELSE
  ; Prepare the next PF2 byte BEFORE WSYNC. The prior kernel wrote PF2
  ; after its x48 latch, causing missing/jumping first low-nibble pixels.
  cpx #0
@@ -514,15 +535,10 @@ F46BottomReady:
  lda #0
  sta GRP1
  sta ENAM0
- IF F462
- lda P0Setup
- sta GRP0
- ENDIF
  lda #$f0
  sta PF0
  lda #$ff
  sta PF1
- IF F462=0
  lda (P0Ptr),y
  sta GRP0
  ENDIF

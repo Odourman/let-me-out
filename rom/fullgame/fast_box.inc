@@ -1,5 +1,47 @@
  IF F461
 FastBoxBody:
+ IF F462
+ ; Exact precomputed blocked-anchor mask, including illegal starts.
+ lda TX
+ cmp #153
+ bcs FastBoxWall
+ lsr
+ lsr
+ tax
+ ldy TY
+ cpy #168
+ bcs FastBoxWall
+ lda RowOffset,y
+ tay
+ lda (MapPtr),y
+ bmi F462BoxSpecial
+ clc
+ adc ColumnByte,x
+ tay
+ lda TX
+ and #3
+ beq F462BoxAligned
+ lda ColumnMask,x
+ and F462BoxThree,y
+ jmp F462BoxResult
+F462BoxAligned:
+ lda ColumnMask,x
+ and F462BoxTwo,y
+F462BoxResult:
+ bne FastBoxWall
+ clc
+ rts
+F462BoxSpecial:
+ cmp #255
+ bne FastBoxWall
+ lda TX
+ cmp #4
+ bcc FastBoxWall
+ cmp #149
+ bcs FastBoxWall
+ clc
+ rts
+ ELSE
  ; Exact two-row union, same packed columns. X/Y clobbered as before.
  ldx TX
  cpx #153
@@ -38,6 +80,7 @@ FastBoxBody:
  bcc FastBoxDone
  ; second column only if the 8px box crosses a packed-byte edge.
  jmp F461BoxCross
+ ENDIF
 FastBoxWall:
  sec
 FastBoxDone:

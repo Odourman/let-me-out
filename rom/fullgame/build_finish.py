@@ -140,9 +140,32 @@ if a.fast_box:
  start=collision.index('ColumnMask:');end=collision.index('SpawnX:',start)
  boxmask=[sum(1<<j for j in range(x//4,min(7,(x+7)//4)+1)) for x in range(32)]
  if a.f462:
-  collision=collision[:collision.index('ColumnByte:')]+emit('ColumnByte',[x//8 for x in range(40)])+collision[start:]
+  # Exact dictionary compression of immutable map rows and full box masks.
+  wall=(True,)*40; border=(True,)+(False,)*38+(True,)
+  points=[];pairs=[];codes=[]
+  for room in rows:
+   raw=[tuple(c=='#' for c in row) for row in room]
+   union=[tuple(a or b for a,b in zip(raw[y],raw[y+1])) for y in range(21)]
+   def code(row,dict_,box):
+    if row==wall:return 128
+    if box and row==border:return 255
+    if row not in dict_:dict_.append(row)
+    return dict_.index(row)*5
+   codes.append([code(row,pairs,True) for row in union]+[code(row,points,False) for row in raw])
+  assert len(points)<=13 and len(pairs)<=13
+  def packed(row,k):
+   return [sum(int(any(j>=40 or row[j] for j in range(i,i+k)))<<(i%8) for i in range(c*8,c*8+8)) for c in range(5)]
+  dicts=[('F462BoxTwo',[v for row in pairs for v in packed(row,2)]),('F462BoxThree',[v for row in pairs for v in packed(row,3)]),('F462PointDict',[v for row in points for v in packed(row,1)]),('F462MapSpare',[])]
+  p=HERE/'progression_collision.inc';source=p.read_text();ix=[0]
+  def map_repl(m):
+   i=ix[0];ix[0]+=1;label,vals=dicts[i]
+   return emit(m[1],codes[i])+emit(label,vals)+f' ds {110-len(codes[i])-len(vals)},0\n'
+  source=re.sub(r'(Collision[A-D]_[A-Z_0-9]+):\n(?: byte [^\n]+\n)+',map_repl,source)
+  assert ix[0]==4;p.write_text(source)
+  tables=emit('RowOffset',[i//8 for i in range(176)])+emit('ColumnByte',[i//8 for i in range(40)])
+  collision=collision[:collision.index('RowOffset:')]+tables+collision[start:]
   start=collision.index('ColumnMask:');end=collision.index('SpawnX:',start)
-  mask=[1<<(x%8) for x in range(40)]
+  mask=[1<<(x%8) for x in range(40)];boxmask=[]
  else: mask=[1<<(x//4) for x in range(32)]
  (HERE/'collision.inc').write_text(collision[:start]+emit('ColumnMask',mask)+emit('BoxMask',boxmask)+' include "fast_box.inc"\n'+collision[end:])
 subprocess.run([a.dasm,'game.asm','-DLOGIC_BANK2=1','-DLOGIC_MAP=1','-DMAP_COLLISION=0','-DPROGRESSION=1','-DROOM_VIDEO=0','-DLOGIC=1','-DR2_EVENT=0','-DCAP_KERNEL=0','-DUNIFIED=0','-DFIVE=0','-DGENERAL=0','-DEVENTPLAN=0','-DARCADE=1','-DFLEX=0','-DBLINK_ON=8',f'-DTOP_DOOR={int(a.edge=="top")}',*flags,f'-DF_AI={int(a.f_ai)}','-f3','-omap-service.bank','-smap-service.sym','-lmap-service.lst'],cwd=HERE,check=True)
