@@ -32,3 +32,9 @@ F463Check2:
  jmp F463TargetHit
 F463Next2:
  jmp F463ScanLast
+F463PrefixPrepare:
+ lda BX
+ clc
+ adc #3
+ sta Sound
+ jmp F463Prefix

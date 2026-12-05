@@ -1,6 +1,22 @@
  ORG $faad
 HealthHitColumn:
  IF F461
+ IF F463
+; F462 packed dictionary does not call the legacy F461 crossing routine.
+; Reject on both axes before retaining the highest possible target index.
+F463PrefixX:
+ lda Sound
+ sec
+ sbc NX,x
+ cmp #14
+ bcc F463PrefixXYFound
+ jmp F463PrefixNext
+F463PrefixXYFound:
+ inx
+ stx MapSavedY
+ jmp ShotTarget
+ ds $fac3-*,0
+ ELSE
 F461BoxCross:
  ; C=1 from CPX #25. Y indexes bottom row of first column.
  iny
@@ -18,6 +34,7 @@ F461BoxCross:
  lsr ; C = second column bit 1
 F461CrossDone:
  rts
+ ENDIF
  ELSE
  IF FAST_BOX
  ldy Tile

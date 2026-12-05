@@ -217,14 +217,13 @@ F463Prefix:
  sbc NY,x
  cmp #15
  bcc F463PrefixFound
+F463PrefixNext:
  dex
  bpl F463Prefix
  stx MapSavedY ; $ff = no target for this trajectory
  rts
 F463PrefixFound:
- inx
- stx MapSavedY ; 1..4 = highest non-rejected actor index +1
- jmp ShotTarget
+ jmp F463PrefixX
  ENDIF
  IF * > $f800
  ERR

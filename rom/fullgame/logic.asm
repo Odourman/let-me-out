@@ -865,7 +865,7 @@ F463FirstPoint:
  adc #3
  tay
  ldx #NPCCount-1
- jmp F463Prefix
+ jmp F463PrefixPrepare
 F463NoTargets:
  rts
 F463ScanLast:
@@ -1362,15 +1362,15 @@ TouchLoop:
  bpl TouchNext
  IF FAST_TOUCH
  IF F463
- lda MapSavedY
- sec
- sbc NY,x
- cmp #17
- bcs TouchNext
  lda Tile
  sec
  sbc NX,x
  cmp #15
+ bcs TouchNext
+ lda MapSavedY
+ sec
+ sbc NY,x
+ cmp #17
  bcs TouchNext
  ELSE
  ; Identical unsigned modular AABB predicate, inline to avoid JSR/RTS.
