@@ -7,11 +7,21 @@ FastBoxBody:
  ldy TY
  cpy #168
  bcs FastBoxWall
+ IF F462
+ txa
+ lsr
+ lsr
+ tax
+ ENDIF
  lda ColumnByte,x
  clc
  adc RowOffset,y
  tay
+ IF F462
+ lda TX
+ ELSE
  txa
+ ENDIF
  and #31
  tax
  ; Column index + row offset <=104, carry is clear.

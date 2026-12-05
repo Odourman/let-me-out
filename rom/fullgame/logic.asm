@@ -404,6 +404,10 @@ ReturnRoomA:
  jmp VideoBank
 
 Gameplay:
+ IF F462
+ lda #0
+ sta MapSavedY ; per-update shot envelope/cache invalid
+ ENDIF
  ; Convert active-low direction to R L D U bits.
  lda SWCHA
  eor #$ff
@@ -614,6 +618,20 @@ F44ShotSubstep:
  sta BY
  IF F44=2
 F44CheckPoint:
+ IF F462
+ ; Previous successful wall check in this same update, same static map.
+ lda MapSavedY
+ beq F462PointFull
+ lda BX
+ eor TX
+ cmp #4
+ bcs F462PointFull
+ lda BY
+ eor TY
+ cmp #8
+ bcc F462PointTarget
+F462PointFull:
+ ENDIF
  ldy BY
  ELSE
  tay
@@ -621,6 +639,13 @@ F44CheckPoint:
  lda BX
  jsr HitPoint
  bcs ShotHitWall
+ IF F462
+ lda BX
+ sta TX
+ lda BY
+ sta TY
+F462PointTarget:
+ ENDIF
  jmp ShotTarget
 ShotHitWall:
  lda #0
@@ -816,6 +841,47 @@ ScoreDone:
  ENDIF
 
 ShotTarget:
+ IF F462
+ ; First wall-clear point: prove that the entire remaining path (at
+ ; most three unit steps on either axis) cannot reach any living actor.
+ ; Unsigned modular envelope includes every exact hit even across wrap.
+ ; If any actor could be hit, retain the original descending exact scan.
+ lda MapSavedY
+ bmi F462NoTarget
+ bne F462ExactTarget
+ lda BY
+ clc
+ adc #3
+ sta Tile
+ lda BX
+ clc
+ adc #3
+ sta Sound
+ ldx #NPCCount-1
+F462EnvelopeLoop:
+ lda Tile
+ sec
+ sbc NY,x
+ cmp #15
+ bcs F462EnvelopeNext
+ lda Sound
+ sec
+ sbc NX,x
+ cmp #14
+ bcs F462EnvelopeNext
+ lda Life,x
+ bmi F462EnvelopeFound
+F462EnvelopeNext:
+ dex
+ bpl F462EnvelopeLoop
+ stx MapSavedY ; $ff: no possible target on this swept segment
+F462NoTarget:
+ rts
+F462EnvelopeFound:
+ lda #1
+ sta MapSavedY
+F462ExactTarget:
+ ENDIF
  ldx #NPCCount-1
 TargetLoop:
  IF F46
@@ -1060,6 +1126,16 @@ NpcStrideReady:
  sta TY
  jsr HitBox
  bcs TryAnother
+ IF F462
+ lda TX
+ clc
+ adc #7
+ sta Tile
+ lda TY
+ clc
+ adc #8
+ sta MapSavedY
+ ENDIF
  ldx #NPCCount-1
 NpcOverlapLoop:
  cpx Actor
@@ -1068,6 +1144,16 @@ NpcOverlapLoop:
  bpl NpcOverlapNext
  IF EVENT_PRIORITY
  ; Same modular AABB predicate, no JSR/RTS or carry normalization.
+ IF F462
+ lda Tile
+ sec
+ sbc NX,x
+ cmp #15
+ bcs NpcOverlapNext
+ lda MapSavedY
+ sec
+ sbc NY,x
+ ELSE
  lda TX
  sec
  sbc NX,x
@@ -1080,6 +1166,7 @@ NpcOverlapLoop:
  sbc NY,x
  clc
  adc #8
+ ENDIF
  cmp #17
  bcc TryAnother
  ELSE
@@ -1350,6 +1437,10 @@ HitPoint:
  bcs Wall
  cpy #176
  bcs Wall
+ IF F462
+ lsr
+ lsr
+ ENDIF
  tax
  lda ColumnByte,x
  clc
@@ -1359,7 +1450,7 @@ HitPoint:
  sty MapSavedY
  ENDIF
  tay
- IF FAST_BOX
+ IF FAST_BOX && F462=0
  txa
  and #31
  tax

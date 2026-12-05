@@ -1,3 +1,6 @@
+ IFNCONST F462
+F462=0
+ ENDIF
  IFNCONST F46
 F46=0
  ENDIF
@@ -490,6 +493,11 @@ TailPrime0:
  ENDIF
 
 BottomBorder:
+ IF F462
+ ; Prefetch the exact next P0 row before WSYNC, including door passage.
+ lda (P0Ptr),y
+ sta P0Setup
+ ENDIF
  IF F46
  ; Prepare the next PF2 byte BEFORE WSYNC. The prior kernel wrote PF2
  ; after its x48 latch, causing missing/jumping first low-nibble pixels.
@@ -506,12 +514,18 @@ F46BottomReady:
  lda #0
  sta GRP1
  sta ENAM0
+ IF F462
+ lda P0Setup
+ sta GRP0
+ ENDIF
  lda #$f0
  sta PF0
  lda #$ff
  sta PF1
+ IF F462=0
  lda (P0Ptr),y
  sta GRP0
+ ENDIF
  ELSE
  sta WSYNC
  IF F_EDGE
