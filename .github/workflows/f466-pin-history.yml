@@ -1,0 +1,85 @@
+name: F466 D — 12 exact historical streams with numeric pins
+on:
+  push:
+    branches: [rom-dev/f466-bounded-worst-path]
+    paths: ['.github/workflows/f466-pin-history.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  tool:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          mkdir -p /tmp/tool
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /tmp/tool/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /tmp/tool/gopher2600' | sha256sum -c
+      - uses: actions/upload-artifact@v4
+        with:
+          name: F463-pinned-project-Gopher0572
+          path: /tmp/tool
+  corpus:
+    needs: tool
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: aggressive777, run: 47445186633, artifact: pachinko-pilot-777, folder: aggressive, hash: 30c999094b5a8509b4a79501d6a7fbbae700aa023d120f1482c95799ab03636a}
+          - {name: panic4601, run: 47445186633, artifact: pachinko-pilot-4601, folder: panic, hash: feb296e9b2e8f6115329cd3d19298a22cfc3871391e079c0e09ffb092e5584a4}
+          - {name: panic4602, run: 47445186633, artifact: pachinko-pilot-4602, folder: panic, hash: 158dcefe7e753af7d19b9ec6d5c1a0a61eae925dbe2e9f7379b856615a9b2038}
+          - {name: blind4603, run: 47445186633, artifact: pachinko-pilot-4603, folder: blind, hash: dc4348ccbd9fb1b0e7c5f44ce3468433aae5d17b3e4eba1f17a7f12f33f796d3}
+          - {name: panic4603, run: 47445186633, artifact: pachinko-pilot-4603, folder: panic, hash: 932897ba80fe510dceca59a29dce943afd8e585c90fd77819bc9edfb7fb28a17}
+          - {name: blind4604, run: 47445186633, artifact: pachinko-pilot-4604, folder: blind, hash: 20c9218c9db8ebb7904cbed4a3e0ae97b7af815340ef25e4e767235743085d40}
+          - {name: blind4605, run: 47445186633, artifact: pachinko-pilot-4605, folder: blind, hash: 47f4f8040750ada1956418f5f74324ea5a1b2a93849bb7f5844ed6a1dc4edafb}
+          - {name: panic4606, run: 47445186633, artifact: pachinko-pilot-4606, folder: panic, hash: 9c78db15c2ca9000ca48c6024fce0053ed4779b4e25b5b8e1e4b33c0f1c1ac26}
+          - {name: blind777, run: 47445186633, artifact: pachinko-pilot-777, folder: blind, hash: 13530a21e438b46c2ba6f604c53a8f3048f26ec130b71aa3731a980c295924d6}
+          - {name: panic777, run: 47445186633, artifact: pachinko-pilot-777, folder: panic, hash: 796ac6b901812e4a7c60fcc9612037bf06144b918d96dc2fac9963b2c88c2004}
+          - {name: blind461202, run: 47495863386, artifact: pachinko-ii-fixed-blind-0, folder: blind-461202, hash: a6a135591319aadb602fccca111faf42cd3f5b242a5a6fa8466a6c24de324150}
+          - {name: diagonal461201, run: 47495863386, artifact: pachinko-ii-fixed-diagonal-0, folder: diagonal-461201, hash: ab1e08c496964dbf4312633991eb041493c2834659d51278cc7f71f54af54489}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: F463-pinned-project-Gopher0572
+          path: /tmp/tool
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ matrix.run }}
+          name: ${{ matrix.artifact }}
+          path: /tmp/original
+      - name: Require exact candidate build artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 60); do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/47639490600/artifacts" --jq '.artifacts[].name' | grep -Fxq 'F466-native-1'; then exit 0; fi
+            sleep 5
+          done
+          exit 1
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47639490600
+          name: F466-native-1
+          path: /tmp/build
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-pil libsdl2-2.0-0 libgl1
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo cp /tmp/tool/gopher2600 /workspace/.g5ar-env01/bin/gopher2600
+          sudo chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+      - name: Exact controller-only replay
+        run: |
+          mkdir -p /tmp/result
+          PYTHONPATH="$PWD/rom/fullgame" python3 tests/f466/corpus.py /tmp/build/build1/let-me-out.bin /tmp/original/${{ matrix.folder }} /tmp/result ${{ matrix.name }} ${{ matrix.hash }} >/tmp/result/raw.log 2>&1 || { tail -30 /tmp/result/raw.log; exit 1; }
+          grep '"event": "f462_replay_summary"' /tmp/result/raw.log
+          gzip /tmp/result/raw.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: F466-pin-corpus-${{ matrix.name }}
+          path: /tmp/result
