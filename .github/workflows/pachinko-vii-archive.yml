@@ -1,0 +1,73 @@
+name: Pachinko VII raw audit and archive
+on:
+  push:
+    branches: [pachinko/f466-d-stress-vii]
+    paths: ['.github/workflows/pachinko-vii-archive.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  natural:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: Odourman/let-me-out
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -euxo pipefail
+          mkdir -p raw results
+          gh api --paginate 'repos/Odourman/let-me-out/actions/runs/47655509191/artifacts?per_page=100' --jq '.artifacts[] | select(.name | startswith("PACH-VII-natural-")) | [.id,.name] | @tsv' > list.tsv
+          test "$(wc -l < list.tsv)" = 60
+          cat list.tsv | xargs -P 8 -n 2 bash -c 'gh api "repos/Odourman/let-me-out/actions/artifacts/$0/zip" > "raw/$1.zip"'
+          python3 pachinko/f466vii/aggregate.py raw results | tee results/audit.log
+          cp list.tsv results/
+          cp pachinko/f466vii/aggregate.py results/
+          sha256sum raw/*.zip > results/RAW-SHA256SUMS
+          for i in 1 2 3 4; do mkdir -p chunk-$i; done
+          for f in raw/*.zip; do i="${f%.zip}";i="${i: -1}"; cp "$f" chunk-$i/; done
+          for i in 1 2 3 4; do (cd chunk-$i; sha256sum *.zip > SHA256SUMS); done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PACH-VII-aggregate
+          path: results/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PACH-VII-raw-seed-1
+          path: chunk-1/
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PACH-VII-raw-seed-2
+          path: chunk-2/
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PACH-VII-raw-seed-3
+          path: chunk-3/
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PACH-VII-raw-seed-4
+          path: chunk-4/
+          compression-level: 0
+  bounded:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - run: |
+          set -euxo pipefail
+          mkdir evidence
+          for run in 47653107564 47654637001 47655509191; do
+            gh api --paginate "repos/Odourman/let-me-out/actions/runs/$run/artifacts?per_page=100" --jq '.artifacts[] | select(.name | startswith("PACH-VII-natural-") | not) | [.id,.name] | @tsv'
+          done > list.tsv
+          cat list.tsv | xargs -P 8 -n 2 bash -c 'gh api "repos/Odourman/let-me-out/actions/artifacts/$0/zip" > "evidence/$1.zip"; unzip -tq "evidence/$1.zip"'
+          cp list.tsv evidence/
+          (cd evidence; sha256sum *.zip > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PACH-VII-bounded-evidence
+          path: evidence/
+          compression-level: 0
