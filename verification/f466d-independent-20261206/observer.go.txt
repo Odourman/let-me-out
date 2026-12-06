@@ -1,0 +1,208 @@
+// Independent F4.6.6 D natural observer. Original emulator core, no ROM/RAM writes.
+// Modes are new seeds/control patterns; do not infer human playability from results.
+package main
+import (
+  "bufio"; "crypto/sha256"; "encoding/hex"; "encoding/json"; "fmt"; "math/rand"; "os"; "strconv"
+  "github.com/jetsetilly/gopher2600/cartridgeloader"
+  "github.com/jetsetilly/gopher2600/debugger/govern"
+  "github.com/jetsetilly/gopher2600/environment"
+  "github.com/jetsetilly/gopher2600/hardware"
+  "github.com/jetsetilly/gopher2600/hardware/riot/ports"
+  "github.com/jetsetilly/gopher2600/hardware/riot/ports/plugging"
+  "github.com/jetsetilly/gopher2600/hardware/television"
+  "github.com/jetsetilly/gopher2600/hardware/television/frameinfo"
+  "github.com/jetsetilly/gopher2600/setup"
+)
+const expected = "c0e7e27c2ed8aacceac49d2e88a695027afb6ee0483f5e64ea76f31cfdf6a3b9"
+type witness struct { f frameinfo.Current; pending bool }
+func (w *witness) NewFrame(f frameinfo.Current) error {w.f=f; w.pending=true;return nil}
+func (w *witness) NewScanline(i int)error{return nil}
+func (w *witness) Reset(){}
+func abs(i int)int {if i<0{return -i};return i}
+func max(a,b int)int{if a>b{return a};return b}
+func sign(x int)int{if x>0{return 1};if x<0{return -1};return 0}
+var vx=[9]int{0,0,0,-1,1,-1,1,-1,1}
+var vy=[9]int{0,-1,1,0,0,-1,-1,1,1}
+var stick=[9]ports.Event{ports.Centre,ports.Up,ports.Down,ports.Left,ports.Right,ports.LeftUp,ports.RightUp,ports.LeftDown,ports.RightDown}
+var hw=[9]int{0,16,32,64,128,80,144,96,160}
+type policy struct {
+ rng *rand.Rand; profile string; maps [][]string
+ hold,dir int; lastx,lasty,stuck int; targetx,targety int
+}
+func(p *policy) inMap(room,x,y int)bool{
+ if room<0||room>=len(p.maps)||x<0||x>=160||y<0||y>=176{return false}
+ return len(p.maps[room])==22&&len(p.maps[room][y/8])==40&&p.maps[room][y/8][x/4]=='.'
+}
+func(p *policy) legal(room,x,y int)bool{
+ if x<0||x>152||y<8||y>159{return false}
+ for dy:=0;dy<9;dy++{for dx:=0;dx<8;dx++{if !p.inMap(room,x+dx,y+dy){return false}}}
+ return true
+}
+func(p *policy) route(room,x,y,gx,gy int)int{
+ if !p.legal(room,x,y){return 0}
+ type node struct{x,y,d int}
+ var seen [28160]bool
+ q:=make([]node,1,5000);q[0]=node{x,y,0};seen[y*160+x]=true
+ for i:=0;i<len(q);i++{v:=q[i]
+  if max(abs(v.x-gx),abs(v.y-gy))<=4{return v.d}
+  for d:=1;d<=4;d++{
+   nx,ny:=v.x+vx[d],v.y+vy[d]
+   if !p.legal(room,nx,ny){continue}
+   ii:=ny*160+nx;if seen[ii]{continue};seen[ii]=true
+   first:=v.d;if first==0{first=d};q=append(q,node{nx,ny,first})
+  }
+ }
+ return 0
+}
+func(p *policy) choose(i int,a []int)(int,bool,bool){
+ x,y:=a[0],a[1]
+ if x==p.lastx&&y==p.lasty{p.stuck++}else{p.stuck=0}
+ p.lastx,p.lasty=x,y
+ // Deliberate user-level menu start and gameover restart. Never POKE or inject state.
+ if i<36{return 0,i==27,false}
+ if a[41]>=128||a[44]==0{return 0,i%31==0,false}
+ if p.profile=="neutralfire"{return 0,true,false}
+ if p.profile=="resetstorm"{if i%3307==3306{return 0,false,true}}
+ if p.profile=="eightway"{return 1+(i/29)%8,i%29<6,false}
+ if p.profile=="wallgrind"{return []int{3,1,4,2}[(i/149)%4],i%53<5,false}
+ if p.profile=="chaos"{if i%5==0{p.dir=1+p.rng.Intn(8)};return p.dir,p.rng.Intn(3)==0,false}
+ if p.profile=="slowreaction"{if i%17==0{p.dir=1+p.rng.Intn(8)};return p.dir,i%17<2,false}
+ if p.profile=="heldfire"{if i%55==0{p.dir=1+p.rng.Intn(8)};return p.dir,i%55<33,false}
+ if p.profile=="diagonal"{if i%13==0{p.dir=5+p.rng.Intn(4)};return p.dir,i%13<3,false}
+ room:=a[58]
+ if room<0||room>=4{return 0,false,false}
+ actors:=make([][2]int,0,4)
+ for j:=0;j<4;j++{if a[32+j]&128!=0{actors=append(actors,[2]int{a[17+j],a[22+j]})}}
+ nearest:=[2]int{75,82};dist:=1000
+ for _,n:=range actors{d:=max(abs(n[0]-x),abs(n[1]-y));if d<dist{dist=d;nearest=n}}
+ if p.profile=="evasion"||p.profile=="cautious"&&dist<22{
+  best,dir:=-10000,0
+  for d:=1;d<=8;d++{xx,yy:=x+4*vx[d],y+4*vy[d];if !p.legal(room,xx,yy){continue}
+   safety:=100;for _,z:=range actors{v:=max(abs(z[0]-xx),abs(z[1]-yy));if v<safety{safety=v}}
+   value:=safety*4+p.rng.Intn(4);if value>best{best=value;dir=d}
+  };return dir,false,false
+ }
+ key:=a[47]&127
+ if key==2{gx,gy:=74,8;if room%2==1{gy=159}
+  if x>=64&&x<=88&&abs(y-gy)<=1{if gy==8{return 1,false,false};return 2,false,false}
+  if i%7==0||p.dir==0||p.stuck>9{p.dir=p.route(room,x,y,gx,gy)}
+  return p.dir,false,false
+ }
+ if key==1{gx,gy:=a[48],a[49]
+  if i%7==0||p.dir==0||p.stuck>9{p.dir=p.route(room,x,y,gx,gy)}
+  return p.dir,false,false
+ }
+ if len(actors)==0{return 1+p.rng.Intn(8),false,false}
+ if abs(nearest[0]-x)<7&&abs(nearest[1]-y)>9{
+  if nearest[1]<y{return 1,true,false};return 2,true,false
+ }
+ if abs(nearest[1]-y)<8&&abs(nearest[0]-x)>9{
+  if nearest[0]<x{return 3,true,false};return 4,true,false
+ }
+ if p.profile=="hunter"||p.profile=="keyroute"||p.profile=="cautious"{
+  if i%9==0||p.dir==0||p.stuck>9{
+   gx,gy:=nearest[0],nearest[1]
+   p.dir=p.route(room,x,y,gx,gy)
+   if p.dir==0{
+    if abs(gx-x)>abs(gy-y){if gx>x{p.dir=4}else{p.dir=3}}else{if gy>y{p.dir=2}else{p.dir=1}}
+   }
+  }
+  return p.dir,false,false
+ }
+ return 1+p.rng.Intn(8),p.rng.Intn(5)==0,false
+}
+func assert(b bool,msg string){if !b{panic(msg)}}
+func main(){
+ assert(len(os.Args)==7,"usage: observer ROM maps.json seed profile frames output")
+ rom,mappath:=os.Args[1],os.Args[2];seed,e:=strconv.ParseInt(os.Args[3],10,64);assert(e==nil,"seed")
+ profile:=os.Args[4];limit,e:=strconv.Atoi(os.Args[5]);assert(e==nil&&limit>0,"frames");out:=os.Args[6]
+ data,e:=os.ReadFile(rom);assert(e==nil&&len(data)==16384,"ROM file")
+ hash:=sha256.Sum256(data);assert(hex.EncodeToString(hash[:])==expected,"ROM hash")
+ mapsBytes,e:=os.ReadFile(mappath);assert(e==nil,"maps file")
+ var maps [][]string;assert(json.Unmarshal(mapsBytes,&maps)==nil&&len(maps)==4,"maps syntax")
+ p:=policy{profile:profile,rng:rand.New(rand.NewSource(seed)),maps:maps}
+ tv,e:=television.NewTelevision("NTSC");assert(e==nil,"NTSC");defer tv.End();tv.SetFPSLimit(false)
+ vcs,e:=hardware.NewVCS(environment.MainEmulation,tv,nil,nil);assert(e==nil,"VCS");vcs.Env.Normalise()
+ cart,e:=cartridgeloader.NewLoaderFromFilename(rom,"F6","NTSC",nil,tv);assert(e==nil,"loader");defer cart.Close()
+ assert(setup.AttachCartridge(vcs,cart,nil)==nil&&vcs.Mem.Cart.ID()=="F6","mapper")
+ w:=&witness{f:tv.GetFrameInfo()};tv.AddFrameTrigger(w)
+ output,e:=os.Create(out);assert(e==nil,"output");defer output.Close();buf:=bufio.NewWriterSize(output,1<<20);defer buf.Flush()
+ enc:=json.NewEncoder(buf)
+ read:=func(address uint16)int{b,e:=vcs.Mem.Peek(address);assert(e==nil,"read-only peek");return int(b)}
+ state:=func()[]int{s:=make([]int,120);for i:=range s{s[i]=read(uint16(0x80+i))};return s}
+ var inputDir int;var inputFire,inputReset bool
+ press:=func(d int,fire,reset bool)[3]int{
+  _,e:=vcs.Input.HandleInputEvent(ports.InputEvent{Port:plugging.PortLeft,Ev:ports.Centre,D:nil});assert(e==nil,"centre")
+  if d!=0{_,e=vcs.Input.HandleInputEvent(ports.InputEvent{Port:plugging.PortLeft,Ev:stick[d],D:ports.DataStickSet});assert(e==nil,"stick")}
+  _,e=vcs.Input.HandleInputEvent(ports.InputEvent{Port:plugging.PortLeft,Ev:ports.Fire,D:fire});assert(e==nil,"fire")
+  _,e=vcs.Input.HandleInputEvent(ports.InputEvent{Port:plugging.PortPanel,Ev:ports.PanelReset,D:reset});assert(e==nil,"reset")
+  pin:=[3]int{read(0x280),read(0x0c),read(0x282)}
+  assert(pin[0]&240==240-hw[d]&&((pin[1]&128)!=0)!=fire&&((pin[2]&1)!=0)!=reset,"physical pins")
+  return pin
+ }
+ pins:=press(0,false,false)
+ bankHits:=[4]int{};bankSwitches:=0;lastBank:=-1
+ minSP:=255;minWait,minOver,minTail:=99999,99999,99999
+ wait,over,tail:=-1,-1,-1;frame:=0;active:=0
+ frameTypes:=map[int]int{};cacheKinds:=map[int]int{};roomCounts:=map[int]int{}
+ eventCounts:=map[string]int{};fail:="";before:=state();oldPC:=uint16(0xffff)
+ err:=vcs.Run(func()(govern.State,error){
+  if vcs.CPU.Jammed{return govern.Ending,fmt.Errorf("CPU JAM")}
+  sp:=int(vcs.CPU.SP.Value());if sp<minSP{minSP=sp}
+  pc:=vcs.CPU.PC.Address()
+  if pc!=oldPC{
+    b:=vcs.Mem.Cart.GetBank(pc).Number
+    if b<0||b>3{fail="illegal bank";return govern.Ending,nil}
+    bankHits[b]++
+    if b!=lastBank{bankSwitches++;lastBank=b}
+    c:=tv.GetCoords();beam:=228*c.Scanline+c.Clock
+    if (b==0||b==3)&&pc==0xf107&&c.Scanline<40&&wait<0{
+      timer:=read(0x284);rem:=vcs.RIOT.Timer.PeekState("ticksRemaining").(int)
+      wait=max(0,(timer-1)*64+rem)
+    }
+    if (b==0||b==3)&&pc==0xf280&&c.Scanline>=230&&over<0{over=(258*228-68-beam)/3}
+    if (b==0||b==3)&&pc==0xf02c&&c.Scanline>=230{tail=(258*228-68-beam)/3}
+    if b==2&&pc==0xf152{
+      cacheKinds[read(0x9f)>>5]++
+    }
+    oldPC=pc
+  }
+  if !w.pending{return govern.Running,nil};w.pending=false
+  frame++;post:=state();scan:=w.f.TotalScanlines;frameTypes[scan]++
+  live:=post[41]<128&&post[44]>0&&post[51]==0&&!inputReset&&scan==262
+  if live{active++;roomCounts[post[58]]++}
+  if frame>1&&scan!=262{fail="non262_regular"}
+  if post[58]>3{fail="room index out of range"}
+  if live&&post[46]>3{fail="carrier outside four actors"}
+  if live&&(post[47]&127)>2{fail="illegal key state"}
+  if live&&post[36]!=0{eventCounts["physical_slot4_nonzero"]++}
+  if inputDir==0&&inputFire&&before[4]==0&&post[4]!=0&&live{
+    fail="neutral FIRE spawned new projectile"
+  }
+  if before[51]==0&&post[51]==1{eventCounts["room_exit_commit"]++}
+  if before[44]>post[44]&&before[41]<128{eventCounts["life_lost"]++}
+  if before[4]==0&&post[4]!=0{eventCounts["shot_spawn"]++}
+  if live&&(post[47]&127)==1{eventCounts["key_on_floor"]++}
+  if live&&(post[47]&127)==2{eventCounts["key_carried"]++}
+  if wait>=0&&wait<minWait{minWait=wait}
+  if over>=0&&over<minOver{minOver=over}
+  if tail>=0&&tail<minTail{minTail=tail}
+  if minSP<0xf7{fail="RIOT stack limit SP below F7"}
+  entry:=map[string]any{"frame":frame,"scanlines":scan,"active":live,
+    "input":[]any{inputDir,inputFire,inputReset},"pins":pins,"ram":post,
+    "bank":lastBank,"sp_min_to_date":minSP,"wait":wait,"over":over,"tail":tail,"failure":fail}
+  if e=enc.Encode(entry);e!=nil{return govern.Ending,e}
+  if fail!=""||frame>=limit{return govern.Ending,nil}
+  inputDir,inputFire,inputReset=p.choose(frame,post);pins=press(inputDir,inputFire,inputReset)
+  before=post;wait,over,tail=-1,-1,-1
+  return govern.Running,nil
+ });assert(err==nil,"execution")
+ assert(buf.Flush()==nil,"flush")
+ summary:=map[string]any{"profile":profile,"seed":seed,"frames":frame,"active":active,
+  "frame_histogram":frameTypes,"rooms":roomCounts,"cache_high_bits":cacheKinds,
+  "events":eventCounts,"bank_instruction_hits":bankHits,"bank_transitions":bankSwitches,
+  "min_sp":minSP,"observed_stack_bytes":255-minSP,"wait_min":minWait,"overscan_min":minOver,"tail_min":minTail,"failure":fail,
+  "rom_sha":expected}
+ b,_:=json.Marshal(summary);fmt.Printf("INDEPENDENT_F466_SUMMARY %s\n",b)
+ if fail!=""{os.Exit(2)}
+}
