@@ -1,0 +1,47 @@
+name: F466 D — immutable CI evidence archive
+on:
+  push:
+    branches: [rom-dev/f466-bounded-worst-path]
+    paths: ['.github/workflows/f466-archive.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  archive:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {group: technical, runs: '47639490600 47639490575 47639490602 47639490588 47639490532 47639490568 47639490583 47639490789 47639490574', count: 22}
+          - {group: natural, runs: '47639490591 47640074078 47640074010', count: 65}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -euxo pipefail
+          mkdir -p /tmp/evidence
+          for run in ${{ matrix.runs }}; do
+            mkdir -p /tmp/evidence/$run
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" > /tmp/evidence/$run/run.json
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" > /tmp/evidence/$run/jobs.json
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts?per_page=100" --paginate --jq '.artifacts[] | [.id,.name,.digest] | @tsv' > /tmp/evidence/$run/artifacts.tsv
+            while IFS=$'\t' read -r id name digest; do
+              f="/tmp/evidence/$run/$name.zip"
+              gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$f"
+              echo "${digest#sha256:}  $f" | sha256sum -c
+              unzip -tq "$f"
+            done < /tmp/evidence/$run/artifacts.tsv
+          done
+          test "$(find /tmp/evidence -name '*.zip' | wc -l)" = "${{ matrix.count }}"
+          cd /tmp/evidence
+          find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: F466-CI-${{ matrix.group }}
+          path: /tmp/evidence/
+          retention-days: 90
