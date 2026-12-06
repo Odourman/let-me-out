@@ -1,0 +1,104 @@
+name: Pachinko VII — qualified full adversarial natural campaign
+on:
+  push:
+    branches: [pachinko/f466-d-stress-vii]
+    paths: ['.github/workflows/pachinko-vii-campaign.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.0'
+          cache: false
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47639490600
+          name: F466-native-1
+          path: /tmp/candidate
+      - name: Pinned ROM, stock and direct source identity
+        run: |
+          set -euxo pipefail
+          mkdir -p /tmp/e
+          echo 'c0e7e27c2ed8aacceac49d2e88a695027afb6ee0483f5e64ea76f31cfdf6a3b9  /tmp/candidate/build1/let-me-out.bin' | sha256sum -c
+          sudo apt-get update
+          sudo apt-get install -y python3-pil libsdl2-2.0-0 libgl1
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+          git clone --depth 1 --branch v0.57.2 https://github.com/JetSetIlly/Gopher2600.git /tmp/gopher
+          git -C /tmp/gopher rev-parse HEAD >/tmp/e/gopher-source.txt
+          mkdir -p /tmp/gopher/cmd/pachvii
+          cp pachinko/f466vii/runner.go.txt /tmp/gopher/cmd/pachvii/main.go
+          (cd /tmp/gopher; go build -o /tmp/e/pachvii ./cmd/pachvii)
+          sha256sum /tmp/e/pachvii > /tmp/e/observer.sha256
+          PYTHONPATH="$PWD/rom/fullgame" python3 -c 'from build import ROOT,HERE;from map_bank import load_maps;import json;print(json.dumps(list(load_maps(ROOT,HERE).values())))' >/tmp/e/maps.json
+      - name: Direct vs stock full input and public state parity
+        run: |
+          set -euxo pipefail
+          for p in diagonal pixel progression;do
+            /tmp/e/pachvii /tmp/candidate/build1/let-me-out.bin /tmp/e/maps.json 46670071 "$p" 1000 "/tmp/e/$p.jsonl" | tee "/tmp/e/$p-summary.log"
+            PYTHONPATH="$PWD/rom/fullgame" python3 pachinko/f466vii/qualify.py /tmp/candidate/build1/let-me-out.bin "/tmp/e/$p.jsonl" "/tmp/e/$p-stock.jsonl" | tee "/tmp/e/$p-parity.log"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: PACH-VII-qualified-campaign-observer
+          path: /tmp/e
+          retention-days: 90
+  natural:
+    needs: qualify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: true
+      max-parallel: 24
+      matrix:
+        profile: [rapid, panic, diagonal, aggressive, close, corner, wall, deaths, blind, survival, score, progression, pixel, cautious, keyhunt]
+        seed: [46671101,46671102,46671103,46671104]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: PACH-VII-qualified-campaign-observer
+          path: /tmp/observer
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47639490600
+          name: F466-native-1
+          path: /tmp/candidate
+      - name: Natural controller-only stream; stop on first anomaly
+        run: |
+          set -euxo pipefail
+          mkdir -p /tmp/result
+          chmod +x /tmp/observer/pachvii
+          sha256sum -c /tmp/observer/observer.sha256 --ignore-missing || true
+          expected=$(cut -d' ' -f1 /tmp/observer/observer.sha256)
+          echo "$expected  /tmp/observer/pachvii" | sha256sum -c
+          echo 'c0e7e27c2ed8aacceac49d2e88a695027afb6ee0483f5e64ea76f31cfdf6a3b9  /tmp/candidate/build1/let-me-out.bin' | sha256sum -c
+          export HOME="$RUNNER_TEMP/home" XDG_CONFIG_HOME="$RUNNER_TEMP/home" XDG_DATA_HOME="$RUNNER_TEMP/home"
+          mkdir -p "$HOME"
+          set +e
+          /tmp/observer/pachvii /tmp/candidate/build1/let-me-out.bin /tmp/observer/maps.json ${{ matrix.seed }} ${{ matrix.profile }} 26000 /tmp/result/frames.jsonl > /tmp/result/run.log 2>&1
+          code=$?
+          cat /tmp/result/run.log
+          python3 pachinko/f466vii/audit.py /tmp/result/frames.jsonl /tmp/result/summary.json ${{ matrix.seed }} ${{ matrix.profile }} | tee /tmp/result/audit.log
+          audit=${PIPESTATUS[0]}
+          gzip -1 /tmp/result/frames.jsonl
+          cp /tmp/observer/observer.sha256 /tmp/result/
+          if [ "$code" != 0 ] || [ "$audit" != 0 ];then exit 1;fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: PACH-VII-natural-${{ matrix.profile }}-${{ matrix.seed }}
+          path: /tmp/result
+          retention-days: 90
