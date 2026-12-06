@@ -1,0 +1,114 @@
+// Observation-only natural controller stress driver for Gopher v0.57.2.
+// No RAM writes, no altered emulation core, no forced game states.
+package main
+import (
+ "bufio";"encoding/json";"fmt";"os";"strconv";"math/rand";"crypto/sha256";"encoding/hex"
+ "github.com/jetsetilly/gopher2600/cartridgeloader"
+ "github.com/jetsetilly/gopher2600/debugger/govern"
+ "github.com/jetsetilly/gopher2600/environment"
+ "github.com/jetsetilly/gopher2600/hardware"
+ "github.com/jetsetilly/gopher2600/hardware/riot/ports"
+ "github.com/jetsetilly/gopher2600/hardware/riot/ports/plugging"
+ "github.com/jetsetilly/gopher2600/hardware/television"
+ "github.com/jetsetilly/gopher2600/hardware/television/frameinfo"
+ "github.com/jetsetilly/gopher2600/hardware/television/signal"
+ "github.com/jetsetilly/gopher2600/setup"
+)
+const expected="c0e7e27c2ed8aacceac49d2e88a695027afb6ee0483f5e64ea76f31cfdf6a3b9"
+type observer struct{ f frameinfo.Current; pending bool; px,py,ex,ey,yn,en int; sx,sy,tx,ty,n,m int }
+func(o *observer) NewFrame(f frameinfo.Current)error{o.f=f;o.pending=true;o.yn=o.n;o.en=o.m;if o.n>0{o.px=o.sx/o.n;o.py=o.sy/o.n};if o.m>0{o.ex=o.tx/o.m;o.ey=o.ty/o.m};o.sx=0;o.sy=0;o.tx=0;o.ty=0;o.n=0;o.m=0;return nil}
+func(o *observer) NewScanline(i int)error{return nil}
+func(o *observer) SetPixels(s []signal.SignalAttributes,last int)error{for _,p:=range s[:last]{if p.VBlank||p.Index<0{continue};x,y:=p.Index%228-68,p.Index/228;if x<0||x>=160||y<40||y>210{continue};c:=o.f.Spec.GetColor(p.Color);if c.R>180&&c.G>150&&c.B<100{o.n++;o.sx+=x;o.sy+=y};if c.R>180&&c.G>180&&c.B>180&&abs(int(c.R)-int(c.B))<25{o.m++;o.tx+=x;o.ty+=y}};return nil}
+func(o *observer) Reset(){}
+func(o *observer) EndRendering()error{return nil}
+func abs(x int)int{if x<0{return -x};return x}
+func max(a,b int)int{if a>b{return a};return b}
+func sign(x int)int{if x<0{return -1};if x>0{return 1};return 0}
+var dx=[9]int{0,0,0,-1,1,-1,1,-1,1}
+var dy=[9]int{0,-1,1,0,0,-1,-1,1,1}
+var ev=[9]ports.Event{ports.Centre,ports.Up,ports.Down,ports.Left,ports.Right,ports.LeftUp,ports.RightUp,ports.LeftDown,ports.RightDown}
+var mask=[9]int{0,16,32,64,128,80,144,96,160}
+type policy struct{ r *rand.Rand; profile string; maps [][]string; last,hold int; oldx,oldy,stuck int; dir int; targetX,targetY int }
+func(p *policy) clear(room,x,y int)bool{return room>=0&&room<len(p.maps)&&x>=0&&x<160&&y>=0&&y<176&&p.maps[room][y/8][x/4]=='.'}
+func(p *policy) legal(room,x,y int)bool{if x<0||x>152||y<8||y>159{return false};for i:=0;i<8;i++{for j:=0;j<9;j++{if !p.clear(room,x+i,y+j){return false}}};return true}
+func direction(x,y int)int{for d:=1;d<9;d++{if dx[d]==sign(x)&&dy[d]==sign(y){return d}};return 0}
+func(p *policy) ray(room,x,y,d int,actors [][2]int)int{if d<1||d>4{return -1};mx,my:=6,0;if d==2{my=8};if d==3{mx=0;my=2};if d==4{mx=7;my=2};for t:=0;t<80;t++{xx,yy:=x+mx+t*dx[d],y+my+t*dy[d];if !p.clear(room,xx,yy){break};for j,a:=range actors{if xx>=a[0]&&xx<a[0]+8&&yy>=a[1]&&yy<a[1]+9&&t>=9{return j}}};return -1}
+func(p *policy) route(room,x,y int,goal func(int,int)bool,actors [][2]int,avoid int)int{if x<0||x>=160||y<0||y>=176{return 0};var seen [28160]bool;type node struct{x,y,d int};q:=[]node{{x,y,0}};seen[y*160+x]=true
+ for i:=0;i<len(q);i++{v:=q[i];if goal(v.x,v.y){return v.d};for d:=1;d<=4;d++{xx,yy:=v.x+dx[d],v.y+dy[d];if !p.legal(room,xx,yy){continue};id:=yy*160+xx;if seen[id]{continue};ok:=true;for _,a:=range actors{if max(abs(xx-a[0]),abs(yy-a[1]))<avoid{ok=false;break}};if !ok{continue};seen[id]=true;first:=v.d;if first==0{first=d};q=append(q,node{xx,yy,first})}};return 0}
+func(p *policy) next(i int,a []int,o *observer)(int,bool,bool){
+ // Frame zero is the first completed startup raster. Explicit menu entry,
+ // later gameover restarts use controller fire, not injected state.
+ if i<32{return 0,i==25,false}
+ if p.profile=="pixel"{if i%1733==0{return 0,false,true};if o.yn==0{return 0,i%31==0,false};d:=direction(o.ex-o.px,o.ey-o.py);if o.en==0||d==0{d=1+p.r.Intn(8)};if i%11<3{return d,true,false};return d,false,false}
+ if a[41]>=128||a[44]==0{return 0,i%31==0,false}
+ x,y,room:=a[0],a[1],a[58];actors:=[][2]int{};for j:=0;j<4;j++{if a[32+j]&128!=0{actors=append(actors,[2]int{a[17+j],a[22+j]})}}
+ nearest:=[2]int{x+20,y};dist:=1000;for _,b:=range actors{v:=max(abs(b[0]-x),abs(b[1]-y));if v<dist{dist=v;nearest=b}}
+ if x==p.oldx&&y==p.oldy{p.stuck++}else{p.stuck=0};p.oldx=x;p.oldy=y
+ rnd:=func()int{return 1+p.r.Intn(8)}
+ if p.profile=="rapid"{return rnd(),p.r.Intn(3)==0,false}
+ if p.profile=="panic"{if i%3==0||dist<15{p.dir=rnd()};return p.dir,p.r.Intn(4)==0,false}
+ if p.profile=="diagonal"{if i%7==0||p.dir<5{p.dir=5+p.r.Intn(4)};return p.dir,i%7<2,false}
+ if p.profile=="aggressive"{if i%13==0||p.dir==0{p.dir=direction(nearest[0]-x,nearest[1]-y);if p.dir==0{p.dir=rnd()}};return p.dir,i%13<10,false}
+ if p.profile=="close"{d:=direction(nearest[0]-x,nearest[1]-y);if d==0{d=rnd()};return d,dist<15&&i%5==0,false}
+ if p.profile=="corner"{d:=[]int{5,6,8,7}[(i/73+p.r.Intn(2))%4];return d,i%17<3,false}
+ if p.profile=="wall"{if i%25==0||p.stuck>18||p.dir==0{p.dir=1+p.r.Intn(4)};return p.dir,i%19<2,false}
+ if p.profile=="deaths"{if i%1100==1099{return 0,false,true};return direction(nearest[0]-x,nearest[1]-y),false,false}
+ if p.profile=="blind"{if i%9==0||p.dir==0{p.dir=p.r.Intn(9)};return p.dir,p.r.Intn(9)<2,false}
+ // Four read-only map policies: cautious, key hunter, score, progression.
+ if room<0||room>=4{return rnd(),false,false}
+ key:=a[47]&127
+ if key==2||a[50]!=0{ // open aperture, top or bottom, from map door location
+  // room 0/2 top, room 1/3 bottom, same rules as native map policy
+  targetY:=8;if room%2==1{targetY=159};if x>=64&&x<=88&&abs(y-targetY)<=1{if targetY==8{return 1,false,false};return 2,false,false}
+  if i%7==0||p.dir==0||p.stuck>7{p.dir=p.route(room,x,y,func(xx,yy int)bool{return xx>=64&&xx<=88&&yy==targetY},actors,9);if p.dir==0{p.dir=p.route(room,x,y,func(xx,yy int)bool{return xx>=64&&xx<=88&&yy==targetY},actors,0)}};if p.dir!=0{return p.dir,false,false}
+ }
+ if key==1{if i%6==0||p.dir==0||p.stuck>6{kx,ky:=a[48],a[49];p.dir=p.route(room,x,y,func(xx,yy int)bool{return xx<=kx+7&&xx+7>=kx&&yy<=ky+8&&yy+8>=ky},actors,8)};if p.dir!=0{return p.dir,false,false}}
+ if p.profile=="survival"||dist<13{best:=-100;d0:=0;for d:=1;d<=8;d++{xx,yy:=x+dx[d]*4,y+dy[d]*4;if !p.legal(room,xx,yy){continue};v:=1000;for _,b:=range actors{v=min(v,max(abs(xx-b[0]),abs(yy-b[1])))};v=v*4+p.r.Intn(4);if v>best{best=v;d0=d}};if d0!=0{return d0,false,false}}
+ if p.profile!="survival"{for d:=1;d<=4;d++{if p.ray(room,x,y,d,actors)>=0&&dist>=10{return d,true,false}}}
+ if i%12==0||p.dir==0||p.stuck>12{if p.profile=="score"&&key==1{p.dir=rnd()}else{p.dir=p.route(room,x,y,func(xx,yy int)bool{for d:=1;d<=4;d++{if p.ray(room,xx,yy,d,actors)>=0{return true}};return false},actors,10)};if p.dir==0{p.dir=rnd()}}
+ return p.dir,false,false
+}
+func min(a,b int)int{if a<b{return a};return b}
+func check(e error){if e!=nil{panic(e)}}
+func main(){
+ if len(os.Args)!=7{panic("ROM maps.json seed profile steps output")}
+ rom,mappath:=os.Args[1],os.Args[2];seed,_:=strconv.ParseInt(os.Args[3],10,64);profile:=os.Args[4];n,_:=strconv.Atoi(os.Args[5]);out:=os.Args[6]
+ data,e:=os.ReadFile(rom);check(e);h:=sha256.Sum256(data);if hex.EncodeToString(h[:])!=expected||len(data)!=16384{panic("ROM identity")}
+ var maps [][]string;b,e:=os.ReadFile(mappath);check(e);check(json.Unmarshal(b,&maps))
+ p:=policy{r:rand.New(rand.NewSource(seed)),profile:profile,maps:maps,dir:1}
+ tv,e:=television.NewTelevision("NTSC");check(e);tv.SetFPSLimit(false);defer tv.End()
+ v,e:=hardware.NewVCS(environment.MainEmulation,tv,nil,nil);check(e);v.Env.Normalise()
+ l,e:=cartridgeloader.NewLoaderFromFilename(rom,"F6","NTSC",nil,tv);check(e);defer l.Close();check(setup.AttachCartridge(v,l,nil));if v.Mem.Cart.ID()!="F6"{panic(v.Mem.Cart.ID())}
+ o:=&observer{};if profile=="pixel"{tv.AddPixelRenderer(o)}else{tv.AddFrameTrigger(o)}
+ f,e:=os.Create(out);check(e);defer f.Close();w:=bufio.NewWriterSize(f,1<<20);defer w.Flush();enc:=json.NewEncoder(w)
+ peek:=func(a uint16)int{b,e:=v.Mem.Peek(a);check(e);return int(b)}
+ ram:=func()[]int{q:=make([]int,120);for j:=range q{q[j]=peek(uint16(128+j))};return q}
+ input:=func(d int,fire,reset bool)[]int{_,e:=v.Input.HandleInputEvent(ports.InputEvent{Port:plugging.PortLeft,Ev:ports.Centre,D:nil});check(e);if d!=0{_,e=v.Input.HandleInputEvent(ports.InputEvent{Port:plugging.PortLeft,Ev:ev[d],D:ports.DataStickSet});check(e)};_,e=v.Input.HandleInputEvent(ports.InputEvent{Port:plugging.PortLeft,Ev:ports.Fire,D:fire});check(e);_,e=v.Input.HandleInputEvent(ports.InputEvent{Port:plugging.PortPanel,Ev:ports.PanelReset,D:reset});check(e);q:=[]int{peek(0x280),peek(0x0c),peek(0x282)};if q[0]&240!=240-mask[d]||((q[1]&128)!=0)==fire||((q[2]&1)!=0)==reset{panic(fmt.Sprint("pin mismatch ",q,d,fire,reset))};return q}
+ idx:=0;d:=0;fire,reset:=false,false;pins:=input(d,fire,reset);stages:=map[string]int{};hist:=map[int]int{};active:=0;cache:=-1;wait,over,tail:=-999,-999,-999;minWait,minOver,minTail:=99999,99999,99999;pre:=false;sp:=255;lastpc:=uint16(0);lastbank:=-1;initial:=ram();modeactive:=false
+ err:=v.Run(func()(govern.State,error){
+  if v.CPU.Jammed{return govern.Ending,fmt.Errorf("CPU JAM")}
+  pc:=v.CPU.PC.Address();if pc!=lastpc{
+   if pc==0xf5ab||pc==0xf602||pc==0xf605||pc==0xf152||pc==0xf107||pc==0xf280||pc==0xf02c{
+    bank:=v.Mem.Cart.GetBank(pc).Number;lastbank=bank;c:=tv.GetCoords();beam:=228*c.Scanline+c.Clock
+    if bank==2&&pc==0xf5ab{pre=true;stages["pre"]++}
+    if bank==2&&pc==0xf602{stages[fmt.Sprintf("done_%d",peek(0x9f)>>5)]++}
+    if bank==2&&pc==0xf605{stages[fmt.Sprintf("use_%d",peek(0x9f)>>5)]++}
+    if bank==2&&pc==0xf152&&c.Scanline>=230{cache=peek(0x9f);modeactive=peek(0xa9)<128&&peek(0xac)>0&&peek(0xb3)==0&&peek(0xae)==0;stages[fmt.Sprintf("game_cache_%d",cache>>5)]++}
+    if (bank==0||bank==3)&&pc==0xf107&&c.Scanline<40{v0:=peek(0x284);rem:=v.RIOT.Timer.PeekState("ticksRemaining").(int);wait=max(0,(v0-1)*64+rem)}
+    if (bank==0||bank==3)&&pc==0xf280&&c.Scanline>=230{over=(258*228-68-beam)/3}
+    if (bank==0||bank==3)&&pc==0xf02c&&c.Scanline>=230{tail=159-c.Clock;tail/=3}
+   }
+   lastpc=pc
+  }
+  if idx>0{sp=min(sp,int(v.CPU.SP.Value()))}
+  if !o.pending{return govern.Running,nil};o.pending=false
+  q:=ram();r:=o.f.TotalScanlines;hist[r]++;if modeactive&&r==262&&!reset{active++}
+  if wait>=0{minWait=min(minWait,wait)};if over!=-999{minOver=min(minOver,over)};if tail!=-999{minTail=min(minTail,tail)}
+  row:=map[string]any{"index":idx+1,"raster":r,"input":[]any{d,fire,reset},"pins":pins,"before":initial,"post":q,"active":modeactive&&r==262&&!reset,"cache":cache,"pre":pre,"wait":wait,"over":over,"tail":tail,"bank":lastbank,"pixel_counts":[]int{o.yn,o.en}}
+  check(enc.Encode(row));idx++
+  if (r!=262&&!(idx==1&&r==35))||idx>=n{check(w.Flush());return govern.Ending,nil}
+  d,fire,reset=p.next(idx,q,o);pins=input(d,fire,reset);initial=q;cache=-1;wait=-999;over=-999;tail=-999;modeactive=false;pre=false
+  return govern.Running,nil
+ });check(err);check(w.Flush())
+ fmt.Printf("PACHVII_SUMMARY ");check(json.NewEncoder(os.Stdout).Encode(map[string]any{"sha":expected,"seed":seed,"profile":profile,"frames":idx,"intended":n,"active":active,"hist":hist,"stages":stages,"wait_min":minWait,"over_min":minOver,"tail_min":minTail,"stack_min":sp}))
+}
