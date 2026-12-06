@@ -1,0 +1,43 @@
+name: F466 D — natural
+on:
+  push:
+    branches: [rom-dev/f466-bounded-worst-path]
+    paths: ['.github/workflows/f466-natural.yml']
+permissions:
+  contents: read
+jobs:
+  stress:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [465101, 465102, 465103, 465104, 465105, 465106, 465107, 465108]
+        profile: [random, fire, diagonal]
+        include:
+          - seed: 465101
+            profile: baseline-fire
+          - seed: 465102
+            profile: baseline-diagonal
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -euxo pipefail
+          sudo apt-get update
+          sudo apt-get install -y dasm python3-pil python3-numpy libsdl2-2.0-0 libgl1
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+          profile="${{ matrix.profile }}"
+          flag="--f465 --f466 3";label=B
+          if [[ "$profile" == baseline-* ]]; then flag=""; label=D; profile="${profile#baseline-}"; fi
+          (cd rom/fullgame; python3 build_finish.py --polish --new-gait --aggression 5 --fast-box --animation-polish --curve-audio --music-v4 --fair-key --dual-priority --fast-touch --event-priority --d3-planner --f-edge --f-horizontal --f-ai --f-four --f-miss --f-tail --f-yellow --f43 --f43-ddr --f44 2 --f45 --f46 1 --f461 --f462 --f463 --f464 $flag --dasm /usr/bin/dasm --out "$RUNNER_TEMP/build")
+          PYTHONPATH="$PWD/rom/fullgame" python3 tests/f466/natural.py "$RUNNER_TEMP/build/let-me-out.bin" "$RUNNER_TEMP/e" ${{ matrix.seed }} "$profile" 5000 "$label"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: F466-natural-${{ matrix.seed }}-${{ matrix.profile }}
+          path: ${{ runner.temp }}/e
+          retention-days: 30
