@@ -1,0 +1,122 @@
+name: LET ME OUT F466 D - independent product verification
+on:
+  push:
+    branches: [verification/f466d-independent-20261206]
+    paths:
+      - verification/f466d-independent-20261206/**
+      - .github/workflows/f466-independent-verification.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.0'
+          cache: false
+      - name: Two native builds from isolated source trees; all bank hashes
+        shell: bash
+        run: |
+          set -euxo pipefail
+          sudo apt-get install -y --no-install-recommends dasm python3-pil libsdl2-2.0-0 libgl1
+          mkdir -p /tmp/v466-verification
+          FLAGS="--polish --new-gait --aggression 5 --fast-box --animation-polish --curve-audio --music-v4 --fair-key --dual-priority --fast-touch --event-priority --d3-planner --f-edge --f-horizontal --f-ai --f-four --f-miss --f-tail --f-yellow --f43 --f43-ddr --f44 2 --f45 --f46 1 --f461 --f462 --f463 --f464 --f465 --f466 3"
+          for n in 1 2; do
+            git worktree add --detach "/tmp/f466-verifier-source$n" HEAD
+            (cd "/tmp/f466-verifier-source$n/rom/fullgame" && python3 build_finish.py $FLAGS --dasm "$(command -v dasm)" --out "/tmp/v466-verification/native$n") >"/tmp/v466-verification/build$n.log" 2>&1 || { tail -n 120 "/tmp/v466-verification/build$n.log"; exit 1; }
+            echo "c0e7e27c2ed8aacceac49d2e88a695027afb6ee0483f5e64ea76f31cfdf6a3b9  /tmp/v466-verification/native$n/let-me-out.bin" | sha256sum -c
+          done
+          cmp /tmp/v466-verification/native1/let-me-out.bin /tmp/v466-verification/native2/let-me-out.bin
+          for bank in logic map-service video room-video; do
+            cmp "/tmp/v466-verification/native1/$bank.bank" "/tmp/v466-verification/native2/$bank.bank"
+          done
+          sha256sum /tmp/v466-verification/native1/{logic,map-service,video,room-video}.bank > /tmp/v466-verification/four-bank-sha256.txt
+          echo "TWIN_BUILDS_FOUR_BANKS_PASS" > /tmp/v466-verification/build-result.txt
+          git rev-parse HEAD > /tmp/v466-verification/verification-branch-head.txt
+          printf '8d36cd4ecfaba3066f1e1d92be0ec021758bb6ce\n' > /tmp/v466-verification/frozen-source-base.txt
+      - name: Compile independent direct observer from official Gopher 0.57.2 source
+        shell: bash
+        run: |
+          set -euxo pipefail
+          curl --fail --location --retry 3 --max-time 120 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /tmp/v466-verification/gopher-stock
+          chmod +x /tmp/v466-verification/gopher-stock
+          echo "801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /tmp/v466-verification/gopher-stock" | sha256sum -c
+          /tmp/v466-verification/gopher-stock VERSION REVISION > /tmp/v466-verification/gopher-version.txt
+          git clone --depth 1 --branch v0.57.2 https://github.com/JetSetIlly/Gopher2600.git /tmp/gopher-f466-verification
+          git -C /tmp/gopher-f466-verification rev-parse HEAD > /tmp/v466-verification/gopher-source.txt
+          mkdir -p /tmp/gopher-f466-verification/cmd/f466verifier
+          cp verification/f466d-independent-20261206/observer.go.txt /tmp/gopher-f466-verification/cmd/f466verifier/main.go
+          (cd /tmp/gopher-f466-verification && go build -o /tmp/v466-verification/verifier ./cmd/f466verifier)
+          sha256sum /tmp/v466-verification/verifier > /tmp/v466-verification/verifier.sha256
+          PYTHONPATH="$PWD/rom/fullgame" python3 -c 'from build import ROOT,HERE;from map_bank import load_maps;import json;print(json.dumps(list(load_maps(ROOT,HERE).values())))' > /tmp/v466-verification/maps.json
+      - name: Stock emulator differential qualification and deliberately corrupt ROM negative
+        shell: bash
+        run: |
+          set -euxo pipefail
+          mkdir -p /tmp/v466-verification/parity
+          for profile in eightway hunter neutralfire;do
+            /tmp/v466-verification/verifier /tmp/v466-verification/native1/let-me-out.bin /tmp/v466-verification/maps.json 99119081 "$profile" 260 "/tmp/v466-verification/parity/$profile.jsonl" > "/tmp/v466-verification/parity/$profile.log"
+            python3 verification/f466d-independent-20261206/compare_stock.py /tmp/v466-verification/native1/let-me-out.bin "/tmp/v466-verification/parity/$profile.jsonl" /tmp/v466-verification/gopher-stock "/tmp/v466-verification/parity/$profile-stock.json"
+          done
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('/tmp/v466-verification/native1/let-me-out.bin')
+          b=bytearray(p.read_bytes());b[0]^=1
+          Path('/tmp/v466-verification/negative.bin').write_bytes(b)
+          PY
+          if /tmp/v466-verification/verifier /tmp/v466-verification/negative.bin /tmp/v466-verification/maps.json 99119081 eightway 3 /tmp/v466-verification/parity/negative.jsonl > /tmp/v466-verification/parity/negative.log 2>&1;then exit 1;fi
+          rm /tmp/v466-verification/negative.bin
+          echo "POSITIVE_STOCK_PARITY_AND_NEGATIVE_IDENTITY_PASS" > /tmp/v466-verification/parity/qualification.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: F466_VERIFICATION_II_qualification
+          path: /tmp/v466-verification
+          retention-days: 90
+  natural:
+    needs: qualify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        profile: [eightway, hunter, keyroute, cautious, evasion, heldfire, wallgrind, diagonal, chaos, slowreaction, neutralfire]
+        seed: [99119081, 99119082]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: F466_VERIFICATION_II_qualification
+          path: /tmp/v466-verification
+      - name: New controller-only sessions and independent raw audit
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/v466-evidence
+          chmod +x /tmp/v466-verification/verifier
+          echo "c0e7e27c2ed8aacceac49d2e88a695027afb6ee0483f5e64ea76f31cfdf6a3b9  /tmp/v466-verification/native1/let-me-out.bin" | sha256sum -c
+          sha256sum -c /tmp/v466-verification/verifier.sha256
+          set +e
+          timeout 2100 /tmp/v466-verification/verifier /tmp/v466-verification/native1/let-me-out.bin /tmp/v466-verification/maps.json ${{ matrix.seed }} ${{ matrix.profile }} 12000 /tmp/v466-evidence/frames.jsonl > /tmp/v466-evidence/runner.log 2>&1
+          status=$?
+          set -e
+          tail -n 8 /tmp/v466-evidence/runner.log
+          if test -f /tmp/v466-evidence/frames.jsonl;then
+            python3 verification/f466d-independent-20261206/audit_stream.py /tmp/v466-evidence/frames.jsonl /tmp/v466-evidence/audit.json > /tmp/v466-evidence/audit.log 2>&1 || { cat /tmp/v466-evidence/audit.log; status=2; }
+            gzip -1 /tmp/v466-evidence/frames.jsonl
+          fi
+          printf '%s\n' "$status" > /tmp/v466-evidence/exit-status.txt
+          printf '%s %s\n' ${{ matrix.profile }} ${{ matrix.seed }} > /tmp/v466-evidence/profile-seed.txt
+          if test "$status" != 0;then exit 1;fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: F466_VERIFICATION_II_natural-${{ matrix.profile }}-${{ matrix.seed }}
+          path: /tmp/v466-evidence
+          retention-days: 90
