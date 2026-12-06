@@ -79,7 +79,7 @@ func main(){
  tv,e:=television.NewTelevision("NTSC");check(e);tv.SetFPSLimit(false);defer tv.End()
  v,e:=hardware.NewVCS(environment.MainEmulation,tv,nil,nil);check(e);v.Env.Normalise()
  l,e:=cartridgeloader.NewLoaderFromFilename(rom,"F6","NTSC",nil,tv);check(e);defer l.Close();check(setup.AttachCartridge(v,l,nil));if v.Mem.Cart.ID()!="F6"{panic(v.Mem.Cart.ID())}
- o:=&observer{};if profile=="pixel"{tv.AddPixelRenderer(o)}else{tv.AddFrameTrigger(o)}
+ o:=&observer{f:tv.GetFrameInfo()};if profile=="pixel"{tv.AddPixelRenderer(o)}else{tv.AddFrameTrigger(o)}
  f,e:=os.Create(out);check(e);defer f.Close();w:=bufio.NewWriterSize(f,1<<20);defer w.Flush();enc:=json.NewEncoder(w)
  peek:=func(a uint16)int{b,e:=v.Mem.Peek(a);check(e);return int(b)}
  ram:=func()[]int{q:=make([]int,120);for j:=range q{q[j]=peek(uint16(128+j))};return q}
@@ -93,10 +93,10 @@ func main(){
     if bank==2&&pc==0xf5ab{pre=true;stages["pre"]++}
     if bank==2&&pc==0xf602{stages[fmt.Sprintf("done_%d",peek(0x9f)>>5)]++}
     if bank==2&&pc==0xf605{stages[fmt.Sprintf("use_%d",peek(0x9f)>>5)]++}
-    if bank==2&&pc==0xf152&&c.Scanline>=230{cache=peek(0x9f);modeactive=peek(0xa9)<128&&peek(0xac)>0&&peek(0xb3)==0&&peek(0xae)==0;stages[fmt.Sprintf("game_cache_%d",cache>>5)]++}
+    if bank==2&&pc==0xf152&&c.Scanline>=230{cache=peek(0x9f);modeactive=peek(0xa9)<128&&peek(0xac)>0&&peek(0xb3)==0;stages[fmt.Sprintf("game_cache_%d",cache>>5)]++}
     if (bank==0||bank==3)&&pc==0xf107&&c.Scanline<40{v0:=peek(0x284);rem:=v.RIOT.Timer.PeekState("ticksRemaining").(int);wait=max(0,(v0-1)*64+rem)}
     if (bank==0||bank==3)&&pc==0xf280&&c.Scanline>=230{over=(258*228-68-beam)/3}
-    if (bank==0||bank==3)&&pc==0xf02c&&c.Scanline>=230{tail=159-c.Clock;tail/=3}
+    if (bank==0||bank==3)&&pc==0xf02c&&c.Scanline>=230{tail=(258*228-68-beam)/3}
    }
    lastpc=pc
   }
