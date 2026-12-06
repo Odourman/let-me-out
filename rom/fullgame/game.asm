@@ -1,3 +1,6 @@
+ IFNCONST F466
+F466=0
+ ENDIF
  IFNCONST F465
 F465=0
  ENDIF
@@ -346,6 +349,9 @@ EffectId=BridgeX
  include "room_pf_offsets.inc"
  IF UNIFIED
  include "unified_planner.inc"
+ ENDIF
+ IF F466 && LOGIC_MAP
+ include "f466_pre.inc"
  ENDIF
  IF FINAL_GAME
  IF F_AI

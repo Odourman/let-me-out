@@ -190,7 +190,11 @@ FEncode:
  ora FToken,x
  sta PlanOrigin
 FPrepDone:
+ IF F466
+ jmp F466PreShot
+ ELSE
  jmp FinalPlanReturn
+ ENDIF
 FToken:
  byte $80,$90,$a0,$b0,$c0
 FTokenLow:

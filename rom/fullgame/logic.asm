@@ -535,7 +535,7 @@ NormalX:
  sta TX
  lda PY
  sta TY
- IF F465
+ IF F465 && F466=0
  ; Border rows can be special door-passage states; keep full predicate there.
  cmp #8
  bcc F465PlayerXFull
@@ -597,7 +597,7 @@ MoveOrdinaryY:
  ; After an accepted X update, the current 8x9 box was checked at
  ; this X. If the new Y stays in its eight-pixel tile row, both
  ; sampled rows and all horizontal mask bits are identical.
- IF F465
+ IF F465 && F466=0
  lda PY
  cmp #8
  bcc F461YCheck
@@ -895,7 +895,23 @@ F464Hit:
  tax
  jmp F463TargetHit
 F464First:
+ IF F466>=2
+ jmp F466UsePath
+ ELSE
+ IF F466
+ lda NDir+4
+ bne F466CachedPath
+ jsr F464PathFirst
+ lda MapSavedY
+F466CachedPath:
+ sta MapSavedY
+ cmp #8
+ bcc F464Hit
+ rts
+ ELSE
  jmp F464PathFirst
+ ENDIF
+ ENDIF
  ELSE
  IF F463
  ; First point: exclude the descending prefix whose Y distance cannot
@@ -1260,7 +1276,7 @@ NpcStrideReady:
  clc
  adc CardinalY,y
  sta TY
- IF F465
+ IF F465 && F466=0
  lda TryDir
  lsr
  bcs F465NpcVertical
@@ -1678,12 +1694,30 @@ HitPoint:
  lsr
  lsr
  tax
+ IF F466>=3
+ tya
+ lsr
+ lsr
+ ora #1
+ tay
+F466PointRow:
+ lda (MapPtr),y
+ bmi F466PointSpecial
+ ELSE
+ IF F466>=2
+ tya
+ lsr
+ lsr
+ lsr
+ ELSE
  lda RowOffset,y
+ ENDIF
  clc
  adc #21
  tay
  lda (MapPtr),y
  bmi Wall
+ ENDIF
  clc
  adc ColumnByte,x
  tay
@@ -1692,6 +1726,17 @@ HitPoint:
  beq IndexedOpen
  sec
  rts
+ IF F466>=3
+F466PointSpecial:
+ cmp #255
+ bne Wall
+ cpx #1
+ bcc Wall
+ cpx #39
+ bcs Wall
+ clc
+ rts
+ ENDIF
  ELSE
  tax
  lda ColumnByte,x

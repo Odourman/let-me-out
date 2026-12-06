@@ -8,11 +8,25 @@ FastBoxBody:
  lsr
  lsr
  tax
+ IF F466>=2
+ lda TY
+ cmp #168
+ bcs FastBoxWall
+ lsr
+ lsr
+ IF F466>=3
+ and #$fe
+ ELSE
+ lsr
+ ENDIF
+ ELSE
  ldy TY
  cpy #168
  bcs FastBoxWall
  lda RowOffset,y
+ ENDIF
  tay
+F466BoxRow:
  lda (MapPtr),y
  bmi F462BoxSpecial
  clc
