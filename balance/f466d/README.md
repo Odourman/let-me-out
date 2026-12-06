@@ -1,0 +1,3 @@
+# BALANCE LAB I — F466 D experiment-only
+
+Exact MAIN XV work order #7460113501. This isolated branch is based on the verified PACHINKO VII test-only descendant of frozen production 80dcab4d0767a4c648dee20998db0fd9e0290d3c; native snapshot 8d36cd4ecfaba3066f1e1d92be0ec021758bb6ce. No changes to the production ROM or production sources. Build copies of native source using build_variants.py. REWARD replaces only the hundreds threshold (300+1000*n); LATE36 replaces only the upper CurveOffsets entry (shared by gameplay and FPrep); COMBINED applies both. Four 16384-byte ROMs independently rebuilt twice locally with qualified DASM. Technical and balance acceptance not implied. No merge/release/production adoption.
