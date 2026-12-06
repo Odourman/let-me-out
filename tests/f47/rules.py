@@ -51,8 +51,8 @@ def boot(s):
  for _ in range(24):s.command('STEP FRAME')
  s.command('STICK LEFT FIRE');s.command('STEP FRAME');s.command('STICK LEFT NOFIRE');s.command('STEP FRAME')
 def readscore(s):
- lo,hi,b0,b1,b2,lives,gate=peek(s,[0xaa,0xab,0xe0,0xe1,0xe2,0xac,0xe3])
- return lo+256*hi,10000*int(f'{b2:02x}')+100*int(f'{b1:02x}')+int(f'{b0:02x}'),lives,gate
+ lo,hi,b0,b1,b2,lives,gate,preview=peek(s,[0xaa,0xab,0xe0,0xe1,0xe2,0xac,0xe3,0xa4])
+ return lo+256*hi,10000*int(f'{b2:02x}')+100*int(f'{b1:02x}')+int(f'{b0:02x}')+int(f'{preview:02x}'),lives,gate
 def scorefixture(s,value):
  bcd=f'{value:06d}';gate=value//500
  poke(s,{0xaa:value&255,0xab:value>>8,0xe0:int(bcd[4:],16),0xe1:int(bcd[2:4],16),0xe2:int(bcd[:2],16),0xe3:gate,0xc8:int(bcd[4:],16),0xcf:int(bcd[2:4],16),0xd6:int(bcd[:2],16)})

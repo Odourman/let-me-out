@@ -13,7 +13,7 @@ capture.record=lambda *a,**k:None
 from capture import Session
 ROM=Path(os.environ['F47_ROM']);G=Path('/workspace/.g5ar-env01/bin/gopher2600')
 V=ROM.with_name('video.sym');L=ROM.with_name('map-service.sym')
-assert hashlib.sha256(ROM.read_bytes()).hexdigest()=='cabecd1b510bc6546d382626971eafcb17a11b34220f6bc124e6b2e8bbd70748'
+assert hashlib.sha256(ROM.read_bytes()).hexdigest()=='d9a6ca13d2490b359d54ebd983bc42d0592655fd0f305103c6b7f534c97fc1fc'
 assert hashlib.sha256(G.read_bytes()).hexdigest()=='801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da'
 def symbols(path):
  return {parts[0]:parts[1] for l in path.read_text().splitlines() if (parts:=l.split()) and len(parts)>1 and re.fullmatch('[0-9a-f]{4}',parts[1])}

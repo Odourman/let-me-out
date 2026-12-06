@@ -8,7 +8,7 @@ import re, json, collections, hashlib, sys
 R=Path(__file__).resolve().parents[1]
 base=Path(sys.argv[1])
 rom=(base/'let-me-out.bin').read_bytes()
-assert len(rom)==16384 and hashlib.sha256(rom).hexdigest()=='cabecd1b510bc6546d382626971eafcb17a11b34220f6bc124e6b2e8bbd70748'
+assert len(rom)==16384 and hashlib.sha256(rom).hexdigest()=='d9a6ca13d2490b359d54ebd983bc42d0592655fd0f305103c6b7f534c97fc1fc'
 bank_names=['video','logic','map-service','room-video']
 instr={}; symbols={}; illegal=[]; reviewed_bytes=0; calls=0
 pattern=re.compile(r'^\s*\d+\s+([0-9a-f]{4})\s+((?:[0-9a-f]{2} ?)+)\s+([a-z]{3})\b(.*)')

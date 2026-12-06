@@ -51,8 +51,8 @@ def boot(s):
  for _ in range(24):s.command('STEP FRAME')
  s.command('STICK LEFT FIRE');s.command('STEP FRAME');s.command('STICK LEFT NOFIRE');s.command('STEP FRAME')
 def readscore(s):
- lo,hi,b0,b1,b2,lives,gate=peek(s,[0xaa,0xab,0xe0,0xe1,0xe2,0xac,0xe3])
- return lo+256*hi,10000*int(f'{b2:02x}')+100*int(f'{b1:02x}')+int(f'{b0:02x}'),lives,gate
+ lo,hi,b0,b1,b2,lives,gate,preview=peek(s,[0xaa,0xab,0xe0,0xe1,0xe2,0xac,0xe3,0xa4])
+ return lo+256*hi,10000*int(f'{b2:02x}')+100*int(f'{b1:02x}')+int(f'{b0:02x}')+int(f'{preview:02x}'),lives,gate
 def scorefixture(s,value):
  bcd=f'{value:06d}';gate=value//500
  poke(s,{0xaa:value&255,0xab:value>>8,0xe0:int(bcd[4:],16),0xe1:int(bcd[2:4],16),0xe2:int(bcd[:2],16),0xe3:gate,0xc8:int(bcd[4:],16),0xcf:int(bcd[2:4],16),0xd6:int(bcd[:2],16)})
@@ -105,7 +105,7 @@ with Session([str(BIN),'HEADLESS',str(rom)],'f461-events',session_limit=300) as 
      dd={0xae:0,0xaf:2,0xb2:1,0x88:0,0xa6:4,0xa0:0}
      for i,(xx,yy) in enumerate(places):dd.update({0x91+i:xx,0x96+i:yy,0x9b+i:0,0xa0+i:0 if i==0 else (255 if i<=survivors else dying)})
      if survivors==3:
-      raw=f'{min(65535,initial+60):06d}';dd.update({0xe0:int(raw[4:],16),0xe1:int(raw[2:4],16),0xe2:int(raw[:2],16),0xa4:int(f'{initial%100:02}',16)+1})
+      dd.update({0xa4:int(f'{min(60,65535-initial):02}',16)})
      poke(s,dd);input_for(s,d);step(s,'exit-dying-survivor')
      expected=min(65535,initial+60*survivors)
      assert peek(s,[0xb3])==[1] and readscore(s)[:2]==(expected,expected),(room,survivors,dying,initial,readscore(s))

@@ -11,7 +11,7 @@ from pixels import YELLOW,expected_mask,colored
 rom,src,out=map(Path,sys.argv[1:4]);mode=sys.argv[4]
 out.mkdir(parents=True,exist_ok=True)
 sha=hashlib.sha256(rom.read_bytes()).hexdigest()
-assert sha=='cabecd1b510bc6546d382626971eafcb17a11b34220f6bc124e6b2e8bbd70748'
+assert sha=='d9a6ca13d2490b359d54ebd983bc42d0592655fd0f305103c6b7f534c97fc1fc'
 sy=symbols(rom.with_name('video.sym'));sy3=symbols(rom.with_name('room-video.sym'))
 steps=json.loads((src/'controller-frames.json').read_text())
 fixture_ram=json.loads((src/'tail-369.json').read_text())[0]['ram']

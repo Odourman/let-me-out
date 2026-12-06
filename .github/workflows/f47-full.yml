@@ -1,4 +1,4 @@
-name: F47 B — full
+name: F47 C7 — full
 on:
   push:
     branches: [rom-dev/f47-dynamic-room-scoring]
@@ -21,7 +21,7 @@ jobs:
           set -euxo pipefail
           sudo apt-get update && sudo apt-get install -y dasm
           (cd rom/fullgame; python3 build_finish.py --polish --new-gait --aggression 5 --fast-box --animation-polish --curve-audio --music-v4 --fair-key --dual-priority --fast-touch --event-priority --d3-planner --f-edge --f-horizontal --f-ai --f-four --f-miss --f-tail --f-yellow --f43 --f43-ddr --f44 2 --f45 --f46 1 --f461 --f462 --f463 --f464 --f465 --f466 3 --f47 --dasm /usr/bin/dasm --out "$RUNNER_TEMP/f/build1")
-          echo 'cabecd1b510bc6546d382626971eafcb17a11b34220f6bc124e6b2e8bbd70748  '"$RUNNER_TEMP/f/build1/let-me-out.bin" | sha256sum -c
+          echo 'd9a6ca13d2490b359d54ebd983bc42d0592655fd0f305103c6b7f534c97fc1fc  '"$RUNNER_TEMP/f/build1/let-me-out.bin" | sha256sum -c
       - name: Pinned Gopher tools
         run: |
           sudo apt-get update
@@ -42,7 +42,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: F47-qual-behavior-${{ matrix.variant }}
+          name: F47-C7-qual-behavior-${{ matrix.variant }}
           path: ${{ runner.temp }}/e
           retention-days: 30
   raster:
@@ -61,7 +61,7 @@ jobs:
           set -euxo pipefail
           sudo apt-get update && sudo apt-get install -y dasm
           (cd rom/fullgame; python3 build_finish.py --polish --new-gait --aggression 5 --fast-box --animation-polish --curve-audio --music-v4 --fair-key --dual-priority --fast-touch --event-priority --d3-planner --f-edge --f-horizontal --f-ai --f-four --f-miss --f-tail --f-yellow --f43 --f43-ddr --f44 2 --f45 --f46 1 --f461 --f462 --f463 --f464 --f465 --f466 3 --f47 --dasm /usr/bin/dasm --out "$RUNNER_TEMP/f/build1")
-          echo 'cabecd1b510bc6546d382626971eafcb17a11b34220f6bc124e6b2e8bbd70748  '"$RUNNER_TEMP/f/build1/let-me-out.bin" | sha256sum -c
+          echo 'd9a6ca13d2490b359d54ebd983bc42d0592655fd0f305103c6b7f534c97fc1fc  '"$RUNNER_TEMP/f/build1/let-me-out.bin" | sha256sum -c
       - name: Install stock pinned tools and original HEALTH probes
         run: |
           sudo apt-get update
@@ -119,7 +119,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: F47-qual-raster-${{ matrix.variant }}
+          name: F47-C7-qual-raster-${{ matrix.variant }}
           path: ${{ runner.temp }}/e/
           retention-days: 30
   stella:
@@ -138,7 +138,7 @@ jobs:
           set -euxo pipefail
           sudo apt-get update && sudo apt-get install -y dasm
           (cd rom/fullgame; python3 build_finish.py --polish --new-gait --aggression 5 --fast-box --animation-polish --curve-audio --music-v4 --fair-key --dual-priority --fast-touch --event-priority --d3-planner --f-edge --f-horizontal --f-ai --f-four --f-miss --f-tail --f-yellow --f43 --f43-ddr --f44 2 --f45 --f46 1 --f461 --f462 --f463 --f464 --f465 --f466 3 --f47 --dasm /usr/bin/dasm --out "$RUNNER_TEMP/f/build1")
-          echo 'cabecd1b510bc6546d382626971eafcb17a11b34220f6bc124e6b2e8bbd70748  '"$RUNNER_TEMP/f/build1/let-me-out.bin" | sha256sum -c
+          echo 'd9a6ca13d2490b359d54ebd983bc42d0592655fd0f305103c6b7f534c97fc1fc  '"$RUNNER_TEMP/f/build1/let-me-out.bin" | sha256sum -c
       - name: Stock Stella frontend behavioral test
         run: |
           set -euxo pipefail
@@ -160,6 +160,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: F47-qual-stella-${{ matrix.variant }}-${{ matrix.version }}-${{ matrix.mode }}
+          name: F47-C7-qual-stella-${{ matrix.variant }}-${{ matrix.version }}-${{ matrix.mode }}
           path: ${{ runner.temp }}/e
           retention-days: 30
