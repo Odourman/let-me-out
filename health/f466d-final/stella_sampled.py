@@ -11,7 +11,7 @@ def run(q):
  for k in ('Up','Down','Left','Right','Fire'):cmd+=['joy0'+k+' '+('0' if k.upper() in b else '1')]
  (settings/'autoexec.script').write_text('\n'.join(cmd)+'\n'); (d/'fixture.json').write_text(json.dumps(dict(id=name,initial=initial,buttons=b,sha256=hashlib.sha256(rom.read_bytes()).hexdigest())))
  # Commands typed into stock debugger console; autoexec results are not logged.
- commands=['print pc','print _bank','print _fCount','ram','print *$0280','print *$000c','frame #1','runToPc $f152','print pc','print _bank','print *$0280','print *$000c','frame #1','print _scanEnd','print _fCount','print _bank','ram','riot','saveSes '+str(d/'session.txt')]
+ commands=['print pc','print _bank','print _fCount','ram','print *$0280','print *$000c','frame #1','stepWhile {(pc!=$f152)||(_bank!=#2)}','print pc','print _bank','print *$0280','print *$000c','frame #1','print _scanEnd','print _fCount','print _bank','ram','riot','saveSes '+str(d/'session.txt')]
  (d/'commands.json').write_text(json.dumps(commands));
  shell='''set -eu
 export SDL_AUDIODRIVER=dummy
@@ -20,7 +20,7 @@ stella -basedir "$SETTINGS" -debug -type F6 -format NTSC -lc Joystick -rc Joysti
 trap 'kill $p 2>/dev/null || true' EXIT
 for i in $(seq 1 50); do if xdotool search --onlyvisible --name 'Debugger mode' >/dev/null 2>&1; then break; fi; sleep .1; done
 sleep .5
-while IFS= read -r cmd; do xdotool type --delay 1 "$cmd"; xdotool key Return; sleep .10; done < "$OUT/commands.txt"
+while IFS= read -r cmd; do xdotool type --delay 1 "$cmd"; xdotool key Return; sleep .30; done < "$OUT/commands.txt"
 sleep .3
 import -window root "$OUT/debug.png"
 '''
