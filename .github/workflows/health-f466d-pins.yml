@@ -1,0 +1,44 @@
+name: HEALTH closure sampled pins
+on:
+  push:
+    branches: [health/f466d-final-closure]
+    paths: ['.github/workflows/health-f466d-pins.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  sampled:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        version: ['7.0','6.7.1']
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y stella xvfb xauth xdotool imagemagick
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47683391000
+          name: HEALTH-F466D-Stella70
+          path: /tmp/reuse
+      - name: Reuse executable and sample physical pins
+        run: |
+          set -euxo pipefail
+          mkdir -p /tmp/stella-source
+          if [ '${{ matrix.version }}' = '7.0' ]; then
+            chmod +x /tmp/reuse/stella-evidence/stella70
+            ln -s /tmp/reuse/stella-evidence/stella70 /tmp/stella-source/stella
+          else
+            ln -s /usr/bin/stella /tmp/stella-source/stella
+          fi
+          sha256sum /tmp/stella-source/stella > /tmp/reuse/binary-sha.txt
+          cp health/f466d-final/stella_sampled.py /tmp/reuse/health-e/sampled.py
+          DROM=/tmp/reuse/health-e/build/let-me-out.bin python3 /tmp/reuse/health-e/sampled.py natural-wait natural-over natural-tail
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: HEALTH-sampled-${{ matrix.version }}
+          path: |
+            /tmp/reuse/health-e/stella-sampled
+            /tmp/reuse/binary-sha.txt
+          retention-days: 90
