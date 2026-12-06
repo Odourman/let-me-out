@@ -1,0 +1,95 @@
+name: F466 D — exact-hash five-minute progression and native TIA audio
+on:
+  push:
+    branches: [rom-dev/f466-bounded-worst-path]
+    paths: ['.github/workflows/f466-longplay.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  media:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [1]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Reproduce frozen candidate with native DASM
+        run: |
+          set -euxo pipefail
+          sudo apt-get update && sudo apt-get install -y dasm
+          (cd rom/fullgame; python3 build_finish.py --polish --new-gait --aggression 5 --fast-box --animation-polish --curve-audio --music-v4 --fair-key --dual-priority --fast-touch --event-priority --d3-planner --f-edge --f-horizontal --f-ai --f-four --f-miss --f-tail --f-yellow --f43 --f43-ddr --f44 2 --f45 --f46 1 --f461 --f462 --f463 --f464 --f465 --f466 3 --dasm /usr/bin/dasm --out "$RUNNER_TEMP/f/build1")
+          echo 'c0e7e27c2ed8aacceac49d2e88a695027afb6ee0483f5e64ea76f31cfdf6a3b9  '"$RUNNER_TEMP/f/build1/let-me-out.bin" | sha256sum -c
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47325595337
+          name: F43-native-gameplay-211
+          path: ${{ runner.temp }}/oldtrace
+      - name: Install stock pinned tools and original HEALTH probes
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dasm python3-pil python3-numpy libsdl2-2.0-0 libgl1 ffmpeg
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+          git fetch origin 867a5b2467562c82e981798b05dc5ef88504100b
+          git archive FETCH_HEAD health-d3/tools health-d3/evidence/fixture-legality.json | tar -x
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path('health-d3/evidence/fixture-legality.json')
+          (p.parent/'prior-budget-fixtures.jsonl').write_text(json.dumps(dict(event='budget_fixture',expired=True,initial=json.loads(p.read_text())['initial_ram_80_bf']))+'\n')
+          PY
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.0'
+          cache: false
+      - name: Build original Gopher observer with same-execution PCM
+        run: |
+          git clone --depth 1 --branch v0.57.2 https://github.com/JetSetIlly/Gopher2600.git "$RUNNER_TEMP/gopher"
+          cd "$RUNNER_TEMP/gopher"
+          mkdir -p cmd/lmoheadless
+          cp "$GITHUB_WORKSPACE/rom/fullgame/lmoheadless.go.txt" cmd/lmoheadless/main.go
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('hardware/television/television.go');s=p.read_text()
+          a='// process all pixel renderers\n'
+          assert s.count(a)==1
+          p.write_text(s.replace(a,'tv.flushAudioSignal()\n\t'+a))
+          PY
+          git diff >"$RUNNER_TEMP/gopher-capture.patch"
+          go build -o /workspace/.g5ar-env01/bin/gopher2600 ./cmd/lmoheadless
+      - name: Natural key-blind controller-only session with same-execution audio
+        run: |
+          set -euxo pipefail
+          export LMO_NPC_COUNT=4
+          r="$RUNNER_TEMP/e";mkdir -p "$r";rom="$RUNNER_TEMP/f/build1/let-me-out.bin"
+          cp "$RUNNER_TEMP/gopher-capture.patch" "$r/"
+          git -C "$RUNNER_TEMP/gopher" rev-parse HEAD >"$r/gopher-source-commit.txt"
+          export LMO_F43=1 LMO_F46=1
+          cd rom/fullgame
+          export LMO_ANIMATION_POLISH=1 LMO_CURVE_AUDIO=1
+          LMO_PCM_PREFIX="$r/tia" python3 play_f465_policy.py "$rom" "$r/video" --menu-wait 97 --exits 100000 --limit 18040 --seed 1 --video --longplay >"$r/natural.log" 2>&1 || { tail -40 "$r/natural.log";exit 1; }
+          grep -E '"event": "(finish|exit_room|death)"' "$r/natural.log"
+          python3 - "$r" <<'PY'
+          import json,sys
+          from pathlib import Path
+          r=Path(sys.argv[1]); d=next(json.loads(l) for l in (r/'natural.log').open() if l.startswith('{') and json.loads(l).get('event')=='finish')
+          (r/'video.log').write_text(json.dumps(dict(d,event='video_summary'))+'\n')
+          PY
+          python3 mux_native_pcm.py "$r"
+          ffprobe -v error -show_streams -show_format -of json "$r/gameplay-native-tia.mp4" >"$r/ffprobe.json"
+          python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));assert float(d["format"]["duration"])>=300 and {s["codec_type"] for s in d["streams"]}=={"video","audio"},d' "$r/ffprobe.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: F466-longplay-${{ matrix.variant }}
+          path: ${{ runner.temp }}/e/
+          retention-days: 30
