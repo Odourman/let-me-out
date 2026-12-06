@@ -110,6 +110,39 @@ F466StorePath:
  jmp F464Hit
 F466NoHit:
  rts
+ IF F47
+; Only capped previews require saved original low BCD. Points remains S.
+F47Preview:
+ lda PointsHi
+ cmp #$ff
+ bne F47PreviewNormal
+ lda Points
+ cmp #196
+ bcs F47VisibleCapJump
+F47PreviewNormal:
+ ldx #0
+ lda #$60
+ jmp F47BCDAdd
+F47VisibleCapJump:
+ jmp F47VisibleCap
+F47Restore:
+ ldx PointsHi
+ cpx #$ff
+ bne F47RestoreNormal
+ ldx Points
+ cpx #196
+ bcc F47RestoreNormal
+ sec
+ sbc #1
+ sta ScoreBCD0
+ cpx #220
+ lda #$54
+ adc #0
+ sta ScoreBCD1
+ rts
+F47RestoreNormal:
+ jmp F47Subtract60
+ ENDIF
  IF * > $f690
  ERR
  ENDIF

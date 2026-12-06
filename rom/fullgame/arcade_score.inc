@@ -1,4 +1,7 @@
  ORG $f96e
+ IF F47
+ include "f47_score.inc"
+ ELSE
 ArcadeBCDAdd:
  ldy #0
  cmp #100
@@ -64,6 +67,10 @@ ArcadeLifeAward:
 ArcadeLifeDone:
  rts
 
+ ENDIF ; F47
+ IF * > $f9c5
+ ERR
+ ENDIF
  IF HEALTH_FAST_COLLISION
  include "health_collision.inc"
  ENDIF

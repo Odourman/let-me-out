@@ -2,6 +2,9 @@
  IF F464
  include "f464_path_tables.inc"
  include "f464_peer_low.inc"
+ IF F47
+ include "f47_gate.inc"
+ ENDIF
  IF * > $fe52
  ERR
  ENDIF

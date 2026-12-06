@@ -17,6 +17,16 @@ F463PrefixXYFound:
  stx MapSavedY
  jmp ShotTarget
  ENDIF
+ IF F47
+F47DropPreview:
+ lda Life+4
+ beq F47DropDone
+ ldx #0
+ stx Life+4
+ jmp F47Restore
+F47DropDone:
+ rts
+ ENDIF
  ds $fac3-*,0
  ELSE
 F461BoxCross:
@@ -78,6 +88,17 @@ HealthColumnOpen:
  ENDIF
  IF CURVE_AUDIO
  ORG $fae9
+ IF F47
+F47Pickup:
+ jsr F47CountAlive
+ cpy #3
+ bne F47DropDone
+ lda ScoreBCD0
+ clc
+ adc #1
+ sta Life+4
+ jmp F47Preview
+ ELSE
 AudioEnvelope:
  lda EffectId
  cmp #2
@@ -92,6 +113,7 @@ EnvelopeFreq:
  sta AUDF0
 EnvelopeDone:
  rts
+ ENDIF ; F47
  ENDIF
  IF * > $fb00
  ERR

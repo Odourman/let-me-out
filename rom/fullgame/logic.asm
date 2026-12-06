@@ -780,6 +780,12 @@ CommitExit:
  lda #4
  jsr ArcadeSound
  ENDIF
+ IF F47
+ jsr F47CountAlive
+ jsr F47Commit
+ jsr PolishBest
+ jsr ArcadeLifeCheck
+ ELSE
  IF F46=0
  lda #100
  jsr AddScore
@@ -800,6 +806,7 @@ NextSurvivor:
  IF POLISH
  jsr PolishBest
  ENDIF
+ ENDIF ; F47
  IF EVENT_PRIORITY
  jmp SkipUpdate
  ENDIF
@@ -832,6 +839,9 @@ KeyPickup:
  IF ARCADE
  lda #2
  jsr ArcadeSound
+ IF F47
+ jmp F47Pickup
+ ENDIF
  IF F46=0
  lda #50
  jsr AddScore
@@ -853,6 +863,28 @@ KeyPickup:
 NoPickup:
  rts
 
+ IF F47
+; Count actual surviving actors. Death animation already counts as killed.
+F47CountAlive:
+ ldy #0
+ lda Life
+ bpl F47Count1
+ iny
+F47Count1:
+ lda Life+1
+ bpl F47Count2
+ iny
+F47Count2:
+ lda Life+2
+ bpl F47Count3
+ iny
+F47Count3:
+ lda Life+3
+ bpl F47CountDone
+ iny
+F47CountDone:
+ rts
+ ELSE
 AddScore:
  IF ARCADE
  pha
@@ -874,6 +906,7 @@ ScoreDone:
  ELSE
  rts
  ENDIF
+ ENDIF ; F47
 
 ShotTarget:
  IF F464
@@ -1060,7 +1093,11 @@ F463TargetHit:
  jsr ArcadeSound
  ENDIF
  IF F46
+ IF F47
+ jmp F47DropPreview
+ ELSE
  rts ; score changes only at committed exit
+ ENDIF
 ; Reclaimed penalty code: extra ordered substep, only while active.
 F46ExtraStep:
  jsr F44ShotSubstep
@@ -1547,6 +1584,9 @@ TouchLoop:
  sta AUDV0
  lda #1
  sta Pressed
+ IF F47
+ jsr F47DropPreview
+ ENDIF
  jmp F45StartDeath
  ELSE
  IF ARCADE

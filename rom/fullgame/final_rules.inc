@@ -60,13 +60,20 @@ FinalScoreCap:
  lda #255
  sta Points
  sta PointsHi
+ IF F47
+F47VisibleCap:
+ ENDIF
  lda #$35
  sta ScoreBCD0
  lda #$55
  sta ScoreBCD1
  lda #6
  sta ScoreBCD2
+ IF F47
+ rts
+ ELSE
  jmp ArcadeLifeCheck
+ ENDIF
  IF CURVE_AUDIO
  ORG $fbed
 CardinalX:
