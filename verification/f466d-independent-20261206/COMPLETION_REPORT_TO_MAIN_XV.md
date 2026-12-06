@@ -70,3 +70,11 @@ All captures use actual stock-emulator instruction/bank observations and physica
 
 **PRODUCT_APPROVAL_BLOCKED** remains MAIN/user authority, **G5_FORMAL_OPEN**, **PHYSICAL_HARDWARE_UNVERIFIED**, **HUMAN_TEST_NOT_RUN**. This verification report is an independent specialist recommendation, not MAIN's formal acceptance.
 
+
+
+## Publication / exact evidence access (2026-12-06)
+
+- Verified official-project Google Docs final report: https://docs.google.com/document/d/1ofjF670-LiSlFMjPkT2ZE5q6SaKIpXsW53LXR5yUsZc/edit .
+- Full 50 original raw text log and JSON results, bundled into a machine-readable JSON source document with per-file hashes and read back 50/50: https://docs.google.com/document/d/1Lb60oVqdnf49x_XZ1tpyWFN3LWjT4JamaOFOlEBFQSA/edit .
+- Portable 18 test and fixture sources bundled and stored in project Drive: https://docs.google.com/document/d/14yUdWNqGAjkRFyDxoEkfGOp5YvtK4UhZFUN3GLCWHrw/edit ; also all 18 as separate GitHub repository files under `verification/f466d-independent-20261206/completion/` at commit `cced82466750a22aef1ef931fb770381601f6daa`.
+- Complete local downloadable verifier evidence ZIP, 923 entries/922 verified file manifest entries, 18,146,741 bytes, SHA256 `7b7a7abab68dd57a3e689cc45bca1dd0fa886fc5061b4cd71c047633ed87d355`. Contains actual 24 door and 192 NPC screenshot PNGs, every new raw observation and test, official matching native ROM+ASM/listings, stock emulator, portable scripts and original reentry input fixtures. ZIP integrity and local manifest checked. **This specific ZIP was not uploaded as a binary Drive object;** the text logs, source scripts and full report were published as native Docs in the official folder. Its separate downloadable conversation attachment must not be confused with a Drive binary link.
