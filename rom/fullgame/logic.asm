@@ -837,10 +837,11 @@ KeyPickup:
  bcs NoPickup
  inc KeyState
  IF ARCADE
+ IF F47
+ jmp F47PickupSound
+ ELSE
  lda #2
  jsr ArcadeSound
- IF F47
- jmp F47Pickup
  ENDIF
  IF F46=0
  lda #50

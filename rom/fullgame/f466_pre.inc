@@ -111,37 +111,42 @@ F466StorePath:
 F466NoHit:
  rts
  IF F47
-; Only capped previews require saved original low BCD. Points remains S.
-F47Preview:
+F47Pickup:
+ ; Actual key pickup implies carrier dead. 3 live = one full pair and
+ ; the other pair contains one live. All mandatory checks still occur.
+ lda Life
+ and Life+1
+ bmi F47Pair01
+ lda Life+2
+ and Life+3
+ bpl F47NoPreview
+ lda Life
+ ora Life+1
+ bpl F47NoPreview
+ bmi F47MarkPreview
+F47Pair01:
+ lda Life+2
+ ora Life+3
+ bpl F47NoPreview
+F47MarkPreview:
  lda PointsHi
  cmp #$ff
  bne F47PreviewNormal
  lda Points
  cmp #196
- bcs F47VisibleCapJump
-F47PreviewNormal:
- ldx #0
- lda #$60
- jmp F47BCDAdd
-F47VisibleCapJump:
- jmp F47VisibleCap
-F47Restore:
- ldx PointsHi
- cpx #$ff
- bne F47RestoreNormal
- ldx Points
- cpx #196
- bcc F47RestoreNormal
+ bcc F47PreviewNormal
+ sed
  sec
- sbc #1
- sta ScoreBCD0
- cpx #220
- lda #$54
- adc #0
- sta ScoreBCD1
+ lda #$35
+ sbc ScoreBCD0
+ cld
+ jmp F47SetPreview
+F47PreviewNormal:
+ lda #$60
+F47SetPreview:
+ sta Life+4
+F47NoPreview:
  rts
-F47RestoreNormal:
- jmp F47Subtract60
  ENDIF
  IF * > $f690
  ERR

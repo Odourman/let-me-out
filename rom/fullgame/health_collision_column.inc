@@ -19,11 +19,9 @@ F463PrefixXYFound:
  ENDIF
  IF F47
 F47DropPreview:
- lda Life+4
- beq F47DropDone
- ldx #0
- stx Life+4
- jmp F47Restore
+ lda #0
+ sta Life+4
+ rts
 F47DropDone:
  rts
  ENDIF
@@ -89,15 +87,19 @@ HealthColumnOpen:
  IF CURVE_AUDIO
  ORG $fae9
  IF F47
-F47Pickup:
- jsr F47CountAlive
- cpy #3
- bne F47DropDone
- lda ScoreBCD0
- clc
- adc #1
- sta Life+4
- jmp F47Preview
+F47PickupSound:
+ ; Same event2 values and order as V4, no bank bridge.
+ lda #$2c
+ sta AudioTicks
+ lda #12
+ sta AUDC0
+ lda #14
+ sta AUDF0
+ lda #6
+ sta AUDV0
+ jmp F47Pickup
+F47BCDLo:
+ byte $60,$20,$80
  ELSE
 AudioEnvelope:
  lda EffectId

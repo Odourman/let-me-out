@@ -3,7 +3,7 @@
 F47Commit:
  lda #0
  sta Life+4
- cpy #0
+ tya
  beq F47CommitDone
  lda F47Gain,y
  clc
@@ -16,11 +16,11 @@ F47Commit:
  jmp FinalScoreCap
 F47NoCap:
  ldx #0
- lda #$60
- cpy #1
- beq F47BCDAdd
- ldx #1
- lda #$20
+ cpy #2
+ bcc F47BCDLoReady
+ inx
+F47BCDLoReady:
+ lda F47BCDLo-1,y
 F47BCDAdd:
  sed
  clc

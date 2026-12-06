@@ -18,6 +18,34 @@ HudStart:
  sta NUSIZ0
  sta NUSIZ1
  sta CTRLPF
+ IF F47
+ ; Life+4 is the exact decimal preview increment, zero to $60.
+ lda Life+4
+ sed
+ clc
+ adc ScoreBCD0
+ tax
+ sta WSYNC
+ lda ScoreBCD1
+ adc #0
+ tay
+ lda ScoreBCD2
+ adc #0
+ sta HudD0
+ cld
+ tya
+ and #15
+ sta HudD2
+ tya
+ lsr
+ lsr
+ lsr
+ lsr
+ sta HudD1
+ lda #$9a
+ sta COLUPF
+ jmp F47HudLow
+ ELSE
  lda #$9a
  sta COLUPF
  sta WSYNC
@@ -42,6 +70,7 @@ HudStart:
  lsr
  sta HudD3
  jmp HudLives
+ ENDIF
  IF * > $f100
  ERR
  ENDIF

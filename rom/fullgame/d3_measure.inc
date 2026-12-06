@@ -148,3 +148,21 @@ D3PlanRefineDone:
  IF * > $f25b
  ERR
  ENDIF
+
+ IF F47
+ ORG $f249
+F47HudLow:
+ txa
+ and #15
+ sta HudD4
+ txa
+ lsr
+ lsr
+ lsr
+ lsr
+ sta HudD3
+ jmp HudLives
+ IF * > $f25b
+ ERR
+ ENDIF
+ ENDIF

@@ -191,7 +191,7 @@ if a.d3_planner:
  (HERE/'d3_position_data.inc').write_text(' ORG $f300\n'+emit('D3PositionTable',[position_byte(x) for x in range(160)]))
  d3_names=('PlayerMaskAddress','PriorityTable','ShapeLo','ShapeHi','ShapeEnd','ActorBits')
  (HERE/'d3_plan_data.inc').write_text((('D3PlayerRun0Address = $%04x\nD3PlayerRun1Address = $%04x\n'%(v0['PlayerRun0'],v0['PlayerRun1'])) if a.f43 else '')+re.sub(r'\b('+ '|'.join(d3_names)+r')\b',lambda m:'D3'+m[0],plan_data))
- subprocess.run(boot_args+['-DD3_PLANNER=1',f'-DF45={int(a.f45)}',f'-DF43={int(a.f43)}',f'-DF43_DDR={int(a.f43_ddr)}',f'-DF_FAIR={int(a.f_fair)}',f'-DF_HORIZONTAL={int(a.f_horizontal)}',f'-DF_AI={int(a.f_ai)}',f'-DF_FOUR={int(a.f_four)}',f'-DF_TAIL={int(a.f_tail)}',f'-DF_THROUGHPUT={int(bool(a.f_throughput))}',f'-DF_MISS={int(a.f_miss)}'],cwd=HERE,check=True)
+ subprocess.run(boot_args+['-DD3_PLANNER=1',f'-DF47={int(a.f47)}',f'-DF45={int(a.f45)}',f'-DF43={int(a.f43)}',f'-DF43_DDR={int(a.f43_ddr)}',f'-DF_FAIR={int(a.f_fair)}',f'-DF_HORIZONTAL={int(a.f_horizontal)}',f'-DF_AI={int(a.f_ai)}',f'-DF_FOUR={int(a.f_four)}',f'-DF_TAIL={int(a.f_tail)}',f'-DF_THROUGHPUT={int(bool(a.f_throughput))}',f'-DF_MISS={int(a.f_miss)}'],cwd=HERE,check=True)
 banks=[(HERE/f'{name}.bank').read_bytes() for name in ['video','logic','map-service','room-video']]
 assert all(len(b)==4096 and b[0xffa:]==bytes.fromhex('80ff80ff80ff') for b in banks)
 rom=b''.join(banks);(a.out/'let-me-out.bin').write_bytes(rom)
