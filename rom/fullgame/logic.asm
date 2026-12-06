@@ -821,6 +821,23 @@ KeyPickup:
  lda KeyState
  cmp #1
  bne NoPickup
+ IF F47
+ ; CMP #1 equality supplies C=1. Prebias before subtracting key X.
+ ; Successful CMP #15 supplies C=0 for prebiased Y. Modular predicate
+ ; identical for every byte coordinate; SEC discards add carry.
+ lda PX
+ adc #6
+ sec
+ sbc KeyX
+ cmp #15
+ bcs NoPickup
+ lda PY
+ adc #8
+ sec
+ sbc KeyY
+ cmp #17
+ bcs NoPickup
+ ELSE
  lda PX
  sec
  sbc KeyX
@@ -835,6 +852,7 @@ KeyPickup:
  adc #8
  cmp #17
  bcs NoPickup
+ ENDIF
  inc KeyState
  IF ARCADE
  IF F47

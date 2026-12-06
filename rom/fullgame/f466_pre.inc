@@ -111,20 +111,21 @@ F466StorePath:
 F466NoHit:
  rts
  IF F47
+F47PickupSound:
+ ; Same event2 values and order as V4, no bank bridge.
+ lda #$2c
+ sta AudioTicks
+ lda #12
+ sta AUDC0
+ lda #14
+ sta AUDF0
+ lda #6
+ sta AUDV0
 F47Pickup:
- ; Actual key pickup implies carrier dead. 3 live = one full pair and
- ; the other pair contains one live. All mandatory checks still occur.
+ ; Actual key pickup implies carrier dead. One full pair and one live in the other.
  lda Life
  and Life+1
- bmi F47Pair01
- lda Life+2
- and Life+3
- bpl F47NoPreview
- lda Life
- ora Life+1
- bpl F47NoPreview
- bmi F47MarkPreview
-F47Pair01:
+ bpl F47Pair23
  lda Life+2
  ora Life+3
  bpl F47NoPreview
@@ -135,17 +136,19 @@ F47MarkPreview:
  lda Points
  cmp #196
  bcc F47PreviewNormal
- sed
- sec
- lda #$35
- sbc ScoreBCD0
- cld
- jmp F47SetPreview
+ jmp F47CapDelta ; carry is already set from CMP
 F47PreviewNormal:
  lda #$60
-F47SetPreview:
  sta Life+4
 F47NoPreview:
+ rts
+F47Pair23:
+ lda Life+2
+ and Life+3
+ bpl F47NoPreview
+ lda Life
+ ora Life+1
+ bmi F47MarkPreview
  rts
  ENDIF
  IF * > $f690
