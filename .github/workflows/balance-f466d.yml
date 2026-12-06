@@ -1,0 +1,143 @@
+name: Balance Lab I — human-limited paired gameplay and authentic AV
+on:
+  push:
+    branches: [experiment/balance-lab-i-f466-d-20261206]
+    paths: ['.github/workflows/balance-f466d.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.0'
+          cache: false
+      - name: Native variants and pinned observation-only Gopher
+        run: |
+          set -euxo pipefail
+          sudo apt-get update
+          sudo apt-get install -y dasm python3-pil libsdl2-2.0-0 libgl1
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+          mkdir -p /tmp/balance
+          python3 balance/f466d/build_variants.py /usr/bin/dasm /tmp/builds
+          for v in baseline reward late36 combined; do cp /tmp/builds/$v/build1/let-me-out.bin /tmp/balance/$v.bin; done
+          git clone --depth 1 --branch v0.57.2 https://github.com/JetSetIlly/Gopher2600.git /tmp/gopher
+          git -C /tmp/gopher rev-parse HEAD >/tmp/balance/gopher-source.txt
+          mkdir -p /tmp/gopher/cmd/balancelab
+          cp balance/f466d/runner.go.txt /tmp/gopher/cmd/balancelab/main.go
+          cd /tmp/gopher
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('hardware/television/television.go');s=p.read_text();a='// process all pixel renderers\n'
+          assert s.count(a)==1
+          p.write_text(s.replace(a,'tv.flushAudioSignal()\n\t'+a))
+          PY
+          git diff >/tmp/balance/gopher-capture.patch
+          go build -o /tmp/balance/balancelab ./cmd/balancelab
+          cd "$GITHUB_WORKSPACE"
+          PYTHONPATH="$PWD/rom/fullgame" python3 -c 'from build import ROOT,HERE;from map_bank import load_maps;import json;print(json.dumps(list(load_maps(ROOT,HERE).values())))' >/tmp/balance/maps.json
+          (cd /tmp/balance; sha256sum *.bin balancelab >SHA256SUMS)
+      - name: Each source variant actual stock debugger parity
+        run: |
+          set -euxo pipefail
+          export PYTHONPATH="$PWD/rom/fullgame"
+          for v in baseline reward late36 combined; do
+            /tmp/balance/balancelab /tmp/balance/$v.bin /tmp/balance/maps.json 46681301 beginner_h 320 /tmp/balance/$v-direct.jsonl > /tmp/balance/$v-direct.log
+            python3 pachinko/f466vii/qualify.py /tmp/balance/$v.bin /tmp/balance/$v-direct.jsonl /tmp/balance/$v-stock.jsonl > /tmp/balance/$v-parity.log &
+          done
+          # Each job must produce the positive no-divergence result.
+          wait
+          for v in baseline reward late36 combined; do grep '"divergence_count": 0' /tmp/balance/$v-parity.log; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: balance-f466d-observer
+          path: /tmp/balance
+          retention-days: 30
+  gameplay:
+    needs: qualify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        variant: [baseline,reward,late36,combined]
+        profile: [beginner_h,panic_h,aggressive_h,cautious_h,score_h]
+        seed: [46681301,46681302]
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: balance-f466d-observer
+          path: /tmp/b
+      - name: Actual controller-only delayed perception
+        run: |
+          set -euxo pipefail
+          cd /tmp/b
+          chmod +x balancelab
+          sha256sum -c SHA256SUMS
+          mkdir -p /tmp/result
+          ./balancelab ${{ matrix.variant }}.bin maps.json ${{ matrix.seed }} ${{ matrix.profile }} 7000 /tmp/result/frames.jsonl > /tmp/result/run.log 2>&1
+          cat /tmp/result/run.log
+          gzip -1 /tmp/result/frames.jsonl
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: balance-f466d-${{ matrix.variant }}-${{ matrix.profile }}-${{ matrix.seed }}
+          path: /tmp/result
+          retention-days: 30
+  media:
+    needs: qualify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [baseline,reward]
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: balance-f466d-observer
+          path: /tmp/b
+      - name: Native RGB and TIA samples from same execution
+        run: |
+          set -euxo pipefail
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          cd /tmp/b
+          chmod +x balancelab
+          sha256sum -c SHA256SUMS
+          mkdir -p /tmp/result
+          BALANCE_AV=/tmp/result/tia ./balancelab ${{ matrix.variant }}.bin maps.json 46681201 keyhunt 18040 /tmp/result/frames.jsonl >/tmp/result/run.log 2>&1
+          python3 - <<'PY'
+          from pathlib import Path
+          import csv,json,hashlib
+          r=Path('/tmp/result');a=list(csv.DictReader((r/'tia.frames.csv').open()))
+          regular=[x for x in a if int(x['scanlines'])==262]
+          assert len(a)==18040 and len(regular)==18039 and int(a[0]['scanlines'])==35
+          start=int(a[0]['samples']);end=int(a[-1]['samples'])
+          pcm=(r/'tia.s16le').read_bytes()[2*start:2*end]
+          assert len(pcm)==18039*524*2,(start,end,len(pcm))
+          assert (r/'tia.rgb').stat().st_size==18039*160*214*3
+          (r/'trim.s16le').write_bytes(pcm)
+          (r/'identity.json').write_text(json.dumps(dict(frames=len(regular),startup_samples=start,samples=len(pcm)//2,rate=31469,pcm_sha256=hashlib.sha256(pcm).hexdigest(),capture='same execution native TIA mixer and RGB renderer')))
+          PY
+          ffmpeg -v error -y -f rawvideo -pix_fmt rgb24 -video_size 160x214 -framerate 31469/524 -i /tmp/result/tia.rgb -f s16le -ar 31469 -ac 1 -i /tmp/result/trim.s16le -vf 'scale=640:480:flags=neighbor,setsar=1' -c:v libx264 -preset veryfast -crf 17 -pix_fmt yuv420p -c:a aac -b:a 128k /tmp/result/gameplay-native-tia.mp4
+          ffmpeg -v error -xerror -i /tmp/result/gameplay-native-tia.mp4 -f null -
+          ffprobe -v error -show_streams -show_format -of json /tmp/result/gameplay-native-tia.mp4 >/tmp/result/ffprobe.json
+          python3 -c 'import json;d=json.load(open("/tmp/result/ffprobe.json"));assert float(d["format"]["duration"])>=300 and {s["codec_type"] for s in d["streams"]}=={"video","audio"}'
+          gzip -1 /tmp/result/frames.jsonl
+          rm /tmp/result/tia.rgb
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: balance-f466d-av-${{ matrix.variant }}
+          path: /tmp/result
+          retention-days: 30

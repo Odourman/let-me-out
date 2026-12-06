@@ -1,0 +1,200 @@
+// Observation-only natural controller stress driver for Gopher v0.57.2.
+// No RAM writes, no altered emulation core, no forced game states.
+package main
+import (
+ "bufio";"encoding/binary";"encoding/json";"fmt";"os";"strconv";"math/rand";"crypto/sha256";"encoding/hex"
+ "github.com/jetsetilly/gopher2600/cartridgeloader"
+ "github.com/jetsetilly/gopher2600/debugger/govern"
+ "github.com/jetsetilly/gopher2600/environment"
+ "github.com/jetsetilly/gopher2600/hardware"
+ "github.com/jetsetilly/gopher2600/hardware/riot/ports"
+ "github.com/jetsetilly/gopher2600/hardware/riot/ports/plugging"
+ "github.com/jetsetilly/gopher2600/hardware/television"
+ "github.com/jetsetilly/gopher2600/hardware/television/frameinfo"
+ "github.com/jetsetilly/gopher2600/hardware/television/signal"
+ "github.com/jetsetilly/gopher2600/setup"
+ "github.com/jetsetilly/gopher2600/hardware/tia/audio/mix"
+)
+var expected string
+var allowed=map[string]bool{"c0e7e27c2ed8aacceac49d2e88a695027afb6ee0483f5e64ea76f31cfdf6a3b9":true,"de983294ddb6f79481d48fdc65328d0991f56e95cb44862dd6fff02a30e4ca25":true,"40a309d95c817f1a66715261a39524e094a809cc0df3fb259e640a0c8a243d9d":true,"cfa61953730424efdd9e94871e8c47270284fbbc777104e046aed669457bf299":true}
+type observer struct{ f frameinfo.Current; pending bool; px,py,ex,ey,yn,en int; sx,sy,tx,ty,n,m int; rgb []byte; video,pcm,channels,frames *os.File; samples uint64 }
+func(o *observer) SetAudio(s []signal.AudioSignalAttributes) error {
+ pcm:=make([]byte,len(s)*2); raw:=make([]byte,len(s)*2)
+ for i,a:=range s{binary.LittleEndian.PutUint16(pcm[2*i:],uint16(mix.Mono(a.AudioChannel0,a.AudioChannel1)));raw[2*i]=a.AudioChannel0;raw[2*i+1]=a.AudioChannel1}
+ if _,e:=o.pcm.Write(pcm);e!=nil{return e};if _,e:=o.channels.Write(raw);e!=nil{return e};o.samples+=uint64(len(s));return nil
+}
+func(o *observer) EndMixing()error{return o.pcm.Sync()}
+func(o *observer) NewFrame(f frameinfo.Current)error{
+ if o.video!=nil{if f.TotalScanlines==262{if _,e:=o.video.Write(o.rgb);e!=nil{return e}};if _,e:=fmt.Fprintf(o.frames,"%d,%d,%d\n",f.FrameNum,o.samples,f.TotalScanlines);e!=nil{return e};clear(o.rgb)}
+ o.f=f;o.pending=true;o.yn=o.n;o.en=o.m;if o.n>0{o.px=o.sx/o.n;o.py=o.sy/o.n};if o.m>0{o.ex=o.tx/o.m;o.ey=o.ty/o.m};o.sx=0;o.sy=0;o.tx=0;o.ty=0;o.n=0;o.m=0;return nil}
+func(o *observer) NewScanline(i int)error{return nil}
+func(o *observer) SetPixels(s []signal.SignalAttributes,last int)error{for _,p:=range s[:last]{if p.VBlank||p.Index<0{continue};x,y:=p.Index%228-68,p.Index/228;if o.video!=nil&&x>=0&&x<160&&y>=29&&y<243{c:=o.f.Spec.GetColor(p.Color);i:=((y-29)*160+x)*3;o.rgb[i]=c.R;o.rgb[i+1]=c.G;o.rgb[i+2]=c.B};if x<0||x>=160||y<40||y>210{continue};c:=o.f.Spec.GetColor(p.Color);if c.R>180&&c.G>150&&c.B<100{o.n++;o.sx+=x;o.sy+=y};if c.R>180&&c.G>180&&c.B>180&&abs(int(c.R)-int(c.B))<25{o.m++;o.tx+=x;o.ty+=y}};return nil}
+func(o *observer) Reset(){}
+func(o *observer) EndRendering()error{return nil}
+func abs(x int)int{if x<0{return -x};return x}
+func max(a,b int)int{if a>b{return a};return b}
+func sign(x int)int{if x<0{return -1};if x>0{return 1};return 0}
+var dx=[9]int{0,0,0,-1,1,-1,1,-1,1}
+var dy=[9]int{0,-1,1,0,0,-1,-1,1,1}
+var ev=[9]ports.Event{ports.Centre,ports.Up,ports.Down,ports.Left,ports.Right,ports.LeftUp,ports.RightUp,ports.LeftDown,ports.RightDown}
+var mask=[9]int{0,16,32,64,128,80,144,96,160}
+type policy struct{ r *rand.Rand; profile string; maps [][]string; last,hold int; oldx,oldy,stuck int; dir int; targetX,targetY int; menuWait int; walk [4][28160]bool }
+func(p *policy) clear(room,x,y int)bool{return room>=0&&room<len(p.maps)&&x>=0&&x<160&&y>=0&&y<176&&p.maps[room][y/8][x/4]=='.'}
+func(p *policy) legal(room,x,y int)bool{return room>=0&&room<4&&x>=0&&x<=152&&y>=8&&y<=159&&p.walk[room][y*160+x]}
+func direction(x,y int)int{for d:=1;d<9;d++{if dx[d]==sign(x)&&dy[d]==sign(y){return d}};return 0}
+func(p *policy) ray(room,x,y,d int,actors [][2]int)int{if d<1||d>4{return -1};mx,my:=6,0;if d==2{my=8};if d==3{mx=0;my=2};if d==4{mx=7;my=2};for t:=0;t<80;t++{xx,yy:=x+mx+t*dx[d],y+my+t*dy[d];if !p.clear(room,xx,yy){break};for j,a:=range actors{if xx>=a[0]&&xx<a[0]+8&&yy>=a[1]&&yy<a[1]+9&&t>=9{return j}}};return -1}
+func(p *policy) route(room,x,y int,goal func(int,int)bool,actors [][2]int,avoid int)int{if x<0||x>=160||y<0||y>=176{return 0};var seen [28160]bool;type node struct{x,y,d int};q:=[]node{{x,y,0}};seen[y*160+x]=true
+ for i:=0;i<len(q);i++{v:=q[i];if goal(v.x,v.y){return v.d};for d:=1;d<=4;d++{xx,yy:=v.x+dx[d],v.y+dy[d];if !p.legal(room,xx,yy){continue};id:=yy*160+xx;if seen[id]{continue};ok:=true;for _,a:=range actors{if max(abs(xx-a[0]),abs(yy-a[1]))<avoid{ok=false;break}};if !ok{continue};seen[id]=true;first:=v.d;if first==0{first=d};q=append(q,node{xx,yy,first})}};return 0}
+func(p *policy) next(i int,a []int,o *observer)(int,bool,bool){
+ // Frame zero is the first completed startup raster. Explicit menu entry,
+ // later gameover restarts use controller fire, not injected state.
+ if i<p.menuWait+3{return 0,i==p.menuWait,false}
+ if p.profile=="pixel"{if i%1733==0{return 0,false,true};if o.yn==0{return 0,i%31==0,false};d:=direction(o.ex-o.px,o.ey-o.py);if o.en==0||d==0{d=1+p.r.Intn(8)};if i%11<3{return d,true,false};return d,false,false}
+ if a[41]>=128||a[44]==0{return 0,i%31==0,false}
+ x,y,room:=a[0],a[1],a[58];actors:=[][2]int{};for j:=0;j<4;j++{if a[32+j]&128!=0{actors=append(actors,[2]int{a[17+j],a[22+j]})}}
+ nearest:=[2]int{x+20,y};dist:=1000;for _,b:=range actors{v:=max(abs(b[0]-x),abs(b[1]-y));if v<dist{dist=v;nearest=b}}
+ if x==p.oldx&&y==p.oldy{p.stuck++}else{p.stuck=0};p.oldx=x;p.oldy=y
+ rnd:=func()int{return 1+p.r.Intn(8)}
+ if p.profile=="rapid"{return rnd(),p.r.Intn(3)==0,false}
+ if p.profile=="panic"{if i%3==0||dist<15{p.dir=rnd()};return p.dir,p.r.Intn(4)==0,false}
+ if p.profile=="diagonal"{if i%7==0||p.dir<5{p.dir=5+p.r.Intn(4)};return p.dir,i%7<2,false}
+ if p.profile=="aggressive"{if i%13==0||p.dir==0{p.dir=direction(nearest[0]-x,nearest[1]-y);if p.dir==0{p.dir=rnd()}};return p.dir,i%13<10,false}
+ if p.profile=="close"{d:=direction(nearest[0]-x,nearest[1]-y);if d==0{d=rnd()};return d,dist<15&&i%5==0,false}
+ if p.profile=="corner"{d:=[]int{5,6,8,7}[(i/73+p.r.Intn(2))%4];return d,i%17<3,false}
+ if p.profile=="wall"{if i%25==0||p.stuck>18||p.dir==0{p.dir=1+p.r.Intn(4)};return p.dir,i%19<2,false}
+ if p.profile=="deaths"{if i%1100==1099{return 0,false,true};return direction(nearest[0]-x,nearest[1]-y),false,false}
+ if p.profile=="blind"{if i%9==0||p.dir==0{p.dir=p.r.Intn(9)};return p.dir,p.r.Intn(9)<2,false}
+ // Four read-only map policies: cautious, key hunter, score, progression.
+ if room<0||room>=4{return rnd(),false,false}
+ key:=a[47]&127
+ if key==2||a[50]!=0{ // open aperture, top or bottom, from map door location
+  // room 0/2 top, room 1/3 bottom, same rules as native map policy
+  targetY:=8;if room%2==1{targetY=159};if x>=64&&x<=88&&abs(y-targetY)<=1{if targetY==8{return 1,false,false};return 2,false,false}
+  if i%7==0||p.dir==0||p.stuck>7{p.dir=p.route(room,x,y,func(xx,yy int)bool{return xx>=64&&xx<=88&&yy==targetY},actors,9);if p.dir==0{p.dir=p.route(room,x,y,func(xx,yy int)bool{return xx>=64&&xx<=88&&yy==targetY},actors,0)}};if p.dir!=0{return p.dir,false,false}
+ }
+ if key==1{if i%6==0||p.dir==0||p.stuck>6{kx,ky:=a[48],a[49];p.dir=p.route(room,x,y,func(xx,yy int)bool{return xx<=kx+7&&xx+7>=kx&&yy<=ky+8&&yy+8>=ky},actors,func()int{if p.profile=="keyhunt"{return 0};return 8}())};if p.dir!=0{return p.dir,false,false}}
+ if p.profile=="survival"||dist<13||(p.profile=="cautious"&&dist<24)||(p.profile=="score"&&key!=0){best:=-100;d0:=0;for d:=1;d<=8;d++{xx,yy:=x+dx[d]*4,y+dy[d]*4;if !p.legal(room,xx,yy){continue};v:=1000;for _,b:=range actors{v=min(v,max(abs(xx-b[0]),abs(yy-b[1])))};v=v*4+p.r.Intn(4);if v>best{best=v;d0=d}};if d0!=0{return d0,false,false}}
+ if p.profile!="survival"&&!(p.profile=="score"&&key!=0)&&!(p.profile=="cautious"&&i%19>2){for d:=1;d<=4;d++{if p.ray(room,x,y,d,actors)>=0&&dist>=10{return d,true,false}}}
+ if i%12==0||p.dir==0||p.stuck>12{
+  if (p.profile=="score"&&key!=0)||p.profile=="survival"{p.dir=rnd()}else{
+   // Reverse exact cardinal wall rays from visible nearest NPC. Precompute firing goals for this route.
+   var goals [28160]bool;cx,cy:=nearest[0],nearest[1]
+   for d:=1;d<=4;d++{mx,my:=6,0;if d==2{my=8};if d==3{mx=0;my=2};if d==4{mx=7;my=2}
+    for k:=0;k<9;k++{if d<=2&&k>=8{continue};tx,ty:=cx,cy;if d==1{tx+=k;ty+=8};if d==2{tx+=k};if d==3{tx+=7;ty+=k};if d==4{ty+=k}
+     for t:=1;t<75;t++{bx,by:=tx-t*dx[d],ty-t*dy[d];if !p.clear(room,bx,by){break};gx,gy:=bx-mx,by-my;if t>=11&&p.legal(room,gx,gy){goals[gy*160+gx]=true}}
+    }
+   }
+   p.dir=p.route(room,x,y,func(xx,yy int)bool{return goals[yy*160+xx]},actors,10)
+  };if p.dir==0{p.dir=rnd()}
+ }
+ return p.dir,false,false
+}
+func min(a,b int)int{if a<b{return a};return b}
+func cacheOracle(a []int,c int)bool{
+ if c==0{return true};if a[4]==0||c>>5>3{return false}
+ d:=a[7];vx,vy:=0,0
+ switch d{case 1:vy=-1;case 2:vy=1;case 4:vx=-1;case 5:vx=-1;vy=-1;case 6:vx=-1;vy=1;case 8:vx=1;case 9:vx=1;vy=-1;case 10:vx=1;vy=1;default:return false}
+ best:=31;for k:=1;k<=4;k++{x:=(a[5]+k*vx)&255;y:=(a[6]+k*vy)&255;for j:=3;j>=c>>5;j--{if a[32+j]&128!=0&&(x-a[17+j])&255<8&&(y-a[22+j])&255<9{best=min(best,4*k+3-j)}}};return best==c&31
+}
+// Independent raw point/actor predicate after actual Gameplay JSR and before NPC movement.
+func(p *policy) shotOracle(a,b []int,d int,fire bool,steps int)(string,bool){
+ if a[4]==0&&(!fire||d==0){return "inactive",b[4]==0&&steps==0}
+ dir:=a[7];x,y:=a[5],a[6];first:=1
+ if a[4]==0{dir=mask[d]>>4;mx:=[16]int{3,6,6,3,0,0,0,0,7,7,7,7,3,6,6,3};my:=[16]int{4,0,8,2,2,0,8,2,2,0,8,2,4,0,8,2};x=(a[0]+mx[dir])&255;y=(a[1]+my[dir])&255;first=0}
+ vx,vy:=0,0;switch dir{case 1:vy=-1;case 2:vy=1;case 4:vx=-1;case 5:vx=-1;vy=-1;case 6:vx=-1;vy=1;case 8:vx=1;case 9:vx=1;vy=-1;case 10:vx=1;vy=1;default:return "bad_direction",false}
+ if steps<0||steps>3||steps==3&&a[16]&1==0{return "bad_steps",false}
+ life:=[4]int{a[32],a[33],a[34],a[35]};active:=1;kind:="clear"
+ for k:=first;k<=steps;k++{if k>0{x=(x+vx)&255;y=(y+vy)&255};if !p.clear(a[58],x,y){active=0;kind="wall";if k!=steps{return "advanced_after_wall",false};break}
+  for j:=3;j>=0;j--{if life[j]&128!=0&&(x-a[17+j])&255<8&&(y-a[22+j])&255<9{life[j]=24;active=0;kind="hit";break}}
+  if active==0{if k!=steps{return "advanced_after_hit",false};break}
+ }
+ if active!=0&&steps<2{return "missing_mandatory_step",false}
+ ok:=b[4]==active&&b[5]==x&&b[6]==y;for j:=0;j<4;j++{ok=ok&&life[j]==b[32+j]};return kind,ok
+}
+func check(e error){if e!=nil{panic(e)}}
+func main(){
+ if len(os.Args)!=7{panic("ROM maps.json seed profile steps output")}
+ rom,mappath:=os.Args[1],os.Args[2];seed,_:=strconv.ParseInt(os.Args[3],10,64);profile:=os.Args[4];n,_:=strconv.Atoi(os.Args[5]);out:=os.Args[6]
+ data,e:=os.ReadFile(rom);check(e);h:=sha256.Sum256(data);expected=hex.EncodeToString(h[:]);if !allowed[expected]||len(data)!=16384{panic("ROM identity")}
+ var maps [][]string;b,e:=os.ReadFile(mappath);check(e);check(json.Unmarshal(b,&maps))
+ p:=policy{r:rand.New(rand.NewSource(seed)),profile:profile,maps:maps,dir:1,menuWait:24+int(seed%53)}
+ // Human-relevant input filter; only public-equivalent logical positions,
+ // stale snapshots, held directions, independent stochastic aiming errors.
+ // No hidden carrier/RNG or RAM writes. These are models, not people.
+ type setting struct{base string;delay,cadence,miss,jitter int}
+ modes:=map[string]setting{"beginner_h":{"keyhunt",18,11,25,10},"panic_h":{"keyhunt",10,5,30,20},"aggressive_h":{"progression",8,7,12,5},"cautious_h":{"cautious",12,8,10,3},"score_h":{"keyhunt",6,4,5,2}}
+ cfg,human:=modes[profile];if human{p.profile=cfg.base}
+ hr:=rand.New(rand.NewSource(seed+909177));var history [][]int;held:=0;nextDecision:=0
+ humanNext:=func(i int,a []int,o *observer)(int,bool,bool){
+  if !human{return p.next(i,a,o)}
+  history=append(history,a);if len(history)>cfg.delay+1{history=history[1:]}
+  if i<p.menuWait+3||a[41]>=128||a[44]==0{held=0;nextDecision=i+1;return p.next(i,a,o)}
+  if a[51]!=0{held=0;nextDecision=i+1;return 0,false,false}
+  delayed:=append([]int(nil),history[0]...)
+  if delayed[41]>=128||delayed[44]==0{return 0,false,false}
+  near:=1000;alive:=0;for j:=0;j<4;j++{if delayed[32+j]&128!=0{alive++;near=min(near,max(abs(delayed[0]-delayed[17+j]),abs(delayed[1]-delayed[22+j])))}}
+  // Aggressive exterminator intentionally postpones key retrieval until all four die.
+  if profile=="aggressive_h"&&alive>0{delayed[47]=0;delayed[50]=0}
+  proposed,fire,_:=p.next(i,delayed,o)
+  if i<nextDecision{return held,false,false}
+  nextDecision=i+cfg.cadence
+  if profile=="panic_h"&&near<18&&hr.Intn(100)<40{proposed=1+hr.Intn(8);fire=hr.Intn(3)==0}
+  if profile=="score_h"&&delayed[47]&127!=0&&near>=12{fire=false}
+  if fire&&hr.Intn(100)<cfg.miss{proposed=1+hr.Intn(4)}else if !fire&&hr.Intn(100)<cfg.jitter{proposed=1+hr.Intn(8)}
+  held=proposed;return held,fire,false
+ }
+ for room:=0;room<4;room++{for y:=8;y<=159;y++{for x:=0;x<=152;x++{ok:=true;for i:=0;i<8;i++{for j:=0;j<9;j++{if !p.clear(room,x+i,y+j){ok=false}}};p.walk[room][y*160+x]=ok}}}
+ tv,e:=television.NewTelevision("NTSC");check(e);tv.SetFPSLimit(false);defer tv.End()
+ v,e:=hardware.NewVCS(environment.MainEmulation,tv,nil,nil);check(e);v.Env.Normalise()
+ l,e:=cartridgeloader.NewLoaderFromFilename(rom,"F6","NTSC",nil,tv);check(e);defer l.Close();check(setup.AttachCartridge(v,l,nil));if v.Mem.Cart.ID()!="F6"{panic(v.Mem.Cart.ID())}
+ o:=&observer{f:tv.GetFrameInfo()}
+ if prefix:=os.Getenv("BALANCE_AV");prefix!=""{
+  file:=func(s string)*os.File{f,e:=os.Create(prefix+s);check(e);return f}
+  o.rgb=make([]byte,160*214*3);o.video=file(".rgb");o.pcm=file(".s16le");o.channels=file(".channels.u8");o.frames=file(".frames.csv")
+  defer o.video.Close();defer o.pcm.Close();defer o.channels.Close();defer o.frames.Close()
+  fmt.Fprintln(o.frames,"frame,samples,scanlines");tv.AddAudioMixer(o);tv.AddPixelRenderer(o)
+ }else if profile=="pixel"{tv.AddPixelRenderer(o)}else{tv.AddFrameTrigger(o)}
+ f,e:=os.Create(out);check(e);defer f.Close();w:=bufio.NewWriterSize(f,1<<20);defer w.Flush();enc:=json.NewEncoder(w)
+ peek:=func(a uint16)int{b,e:=v.Mem.Peek(a);check(e);return int(b)}
+ ram:=func()[]int{q:=make([]int,120);for j:=range q{q[j]=peek(uint16(128+j))};return q}
+ input:=func(d int,fire,reset bool)[]int{_,e:=v.Input.HandleInputEvent(ports.InputEvent{Port:plugging.PortLeft,Ev:ports.Centre,D:nil});check(e);if d!=0{_,e=v.Input.HandleInputEvent(ports.InputEvent{Port:plugging.PortLeft,Ev:ev[d],D:ports.DataStickSet});check(e)};_,e=v.Input.HandleInputEvent(ports.InputEvent{Port:plugging.PortLeft,Ev:ports.Fire,D:fire});check(e);_,e=v.Input.HandleInputEvent(ports.InputEvent{Port:plugging.PortPanel,Ev:ports.PanelReset,D:reset});check(e);q:=[]int{peek(0x280),peek(0x0c),peek(0x282)};if q[0]&240!=240-mask[d]||((q[1]&128)!=0)==fire||((q[2]&1)!=0)==reset{panic(fmt.Sprint("pin mismatch ",q,d,fire,reset))};return q}
+ idx:=0;d:=0;fire,reset:=false,false;pins:=input(d,fire,reset);stages:=map[string]int{};hist:=map[int]int{};active:=0;cache:=-1;wait,over,tail:=-999,-999,-999;minWait,minOver,minTail:=99999,99999,99999;pre:=false;sp:=255;lastpc:=uint16(0);lastbank:=-1;initial:=ram();modeactive:=false;gpins:=[]int{};guards:=[][]int{};bad:="";faultState:=[]int{};stageKind:="not_gameplay";timerStatus:=[]int{};exitCount,deathCount,launches:=0,0,0;gstate:=[]int{};steps:=0;shotCheck:="not_gameplay";shotAfter:=[]int{};shotStats:=map[string]int{}
+ err:=v.Run(func()(govern.State,error){
+  if v.CPU.Jammed{return govern.Ending,fmt.Errorf("CPU JAM")}
+  pc:=v.CPU.PC.Address();if pc!=lastpc{
+   if pc==0xf5ab||pc==0xf602||pc==0xf605||pc==0xf152||pc==0xf107||pc==0xf280||pc==0xf02c||pc==0xf5cd||pc==0xfdf6||pc==0xf224||pc==0xf12f{
+    bank:=v.Mem.Cart.GetBank(pc).Number;lastbank=bank;c:=tv.GetCoords();beam:=228*c.Scanline+c.Clock
+    if bank==2&&pc==0xf5ab{pre=true;stages["pre"]++}
+    if bank==2&&(pc==0xf5cd||pc==0xfdf6){guards=append(guards,[]int{int(pc),int(v.CPU.A.Value()),v.RIOT.Timer.PeekState("ticksRemaining").(int),beam})}
+    if bank==2&&pc==0xf602{stages[fmt.Sprintf("done_%d",peek(0x9f)>>5)]++}
+    if bank==2&&pc==0xf605{stages[fmt.Sprintf("use_%d",peek(0x9f)>>5)]++}
+    if bank==2&&pc==0xf152&&c.Scanline>=230&&cache<0{
+     a:=ram();gstate=a;cache=a[31];modeactive=a[41]<128&&a[44]>0&&a[51]==0
+     gpins=[]int{peek(0x280),peek(0x0c),peek(0x282)}
+     if gpins[0]&240!=pins[0]&240||gpins[1]&128!=pins[1]&128||gpins[2]&1!=pins[2]&1{bad="gameplay pin mismatch";faultState=a}
+     if !cacheOracle(a,cache)||(!pre&&cache!=0){bad="cache oracle mismatch";faultState=a}
+     stageKind="inactive";if a[4]!=0{stageKind="cold";if cache!=0{stageKind=fmt.Sprintf("remaining%d",cache>>5)}}
+     stages["game_"+stageKind]++
+    }
+    if bank==2&&pc==0xf224&&len(gstate)>0{steps++}
+    if bank==2&&pc==0xf12f&&len(gstate)>0&&shotCheck=="not_gameplay"{b:=ram();k,ok:=p.shotOracle(gstate,b,d,fire,steps);shotCheck=k;shotStats[fmt.Sprintf("%s_%d",k,steps)]++;shotAfter=[]int{b[4],b[5],b[6],b[32],b[33],b[34],b[35]}
+     if !ok{bad="shot oracle mismatch";faultState=gstate}
+    }
+    if (bank==0||bank==3)&&pc==0xf107&&c.Scanline<40&&wait==-999{v0:=peek(0x284);rem:=v.RIOT.Timer.PeekState("ticksRemaining").(int);wait=max(0,(v0-1)*64+rem);timerStatus=append(timerStatus,v0,rem,peek(0x285))}
+    if (bank==0||bank==3)&&pc==0xf280&&c.Scanline>=230&&over==-999{over=(258*228-68-beam)/3;timerStatus=append(timerStatus,peek(0x284),v.RIOT.Timer.PeekState("ticksRemaining").(int),peek(0x285))}
+    if (bank==0||bank==3)&&pc==0xf02c&&c.Scanline>=230{tail=(258*228-68-beam)/3}
+   }
+   lastpc=pc
+  }
+  if idx>0{sp=min(sp,int(v.CPU.SP.Value()))}
+  if !o.pending{return govern.Running,nil};o.pending=false
+  q:=ram();r:=o.f.TotalScanlines;hist[r]++;if modeactive&&r==262&&!reset{active++};if initial[58]!=q[58]&&initial[51]==1{exitCount++};if initial[44]>q[44]&&initial[41]<128{deathCount++};if initial[4]==0&&q[4]!=0{launches++};if (r!=262&&!(idx==0&&r==35))&&bad==""{bad="raster"}
+  if wait>=0{minWait=min(minWait,wait)};if over!=-999{minOver=min(minOver,over)};if tail!=-999{minTail=min(minTail,tail)}
+  row:=map[string]any{"index":idx+1,"raster":r,"input":[]any{d,fire,reset},"pins":pins,"before":initial,"post":q,"active":modeactive&&r==262&&!reset,"cache":cache,"pre":pre,"wait":wait,"over":over,"tail":tail,"bank":lastbank,"pixel_counts":[]int{o.yn,o.en},"gpins":gpins,"stage_kind":stageKind,"guard":guards,"timer":timerStatus,"bad":bad,"fault_state":faultState,"steps":steps,"shot_check":shotCheck,"shot_after":shotAfter}
+  check(enc.Encode(row));idx++
+  if bad!=""||idx>=n{check(w.Flush());return govern.Ending,nil}
+  d,fire,reset=humanNext(idx,q,o);pins=input(d,fire,reset);initial=q;cache=-1;wait=-999;over=-999;tail=-999;modeactive=false;pre=false;gpins=[]int{};guards=[][]int{};stageKind="not_gameplay";timerStatus=[]int{};gstate=[]int{};steps=0;shotCheck="not_gameplay";shotAfter=[]int{}
+  return govern.Running,nil
+ });check(err);check(w.Flush())
+ fmt.Printf("PACHVII_SUMMARY ");check(json.NewEncoder(os.Stdout).Encode(map[string]any{"sha":expected,"seed":seed,"profile":profile,"frames":idx,"intended":n,"active":active,"hist":hist,"stages":stages,"wait_min":minWait,"over_min":minOver,"tail_min":minTail,"stack_min":sp,"bad":bad,"exits":exitCount,"deaths":deathCount,"launches":launches,"shot_stats":shotStats}));if bad!=""{os.Exit(2)}
+}
