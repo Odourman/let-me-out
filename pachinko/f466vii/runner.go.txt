@@ -86,6 +86,21 @@ func cacheOracle(a []int,c int)bool{
  switch d{case 1:vy=-1;case 2:vy=1;case 4:vx=-1;case 5:vx=-1;vy=-1;case 6:vx=-1;vy=1;case 8:vx=1;case 9:vx=1;vy=-1;case 10:vx=1;vy=1;default:return false}
  best:=31;for k:=1;k<=4;k++{x:=(a[5]+k*vx)&255;y:=(a[6]+k*vy)&255;for j:=3;j>=c>>5;j--{if a[32+j]&128!=0&&(x-a[17+j])&255<8&&(y-a[22+j])&255<9{best=min(best,4*k+3-j)}}};return best==c&31
 }
+// Independent raw point/actor predicate after actual Gameplay JSR and before NPC movement.
+func(p *policy) shotOracle(a,b []int,d int,fire bool,steps int)(string,bool){
+ if a[4]==0&&(!fire||d==0){return "inactive",b[4]==0&&steps==0}
+ dir:=a[7];x,y:=a[5],a[6];first:=1
+ if a[4]==0{dir=mask[d]>>4;mx:=[16]int{3,6,6,3,0,0,0,0,7,7,7,7,3,6,6,3};my:=[16]int{4,0,8,2,2,0,8,2,2,0,8,2,4,0,8,2};x=(a[0]+mx[dir])&255;y=(a[1]+my[dir])&255;first=0}
+ vx,vy:=0,0;switch dir{case 1:vy=-1;case 2:vy=1;case 4:vx=-1;case 5:vx=-1;vy=-1;case 6:vx=-1;vy=1;case 8:vx=1;case 9:vx=1;vy=-1;case 10:vx=1;vy=1;default:return "bad_direction",false}
+ if steps<0||steps>3||steps==3&&a[16]&1==0{return "bad_steps",false}
+ life:=[4]int{a[32],a[33],a[34],a[35]};active:=1;kind:="clear"
+ for k:=first;k<=steps;k++{if k>0{x=(x+vx)&255;y=(y+vy)&255};if !p.clear(a[58],x,y){active=0;kind="wall";if k!=steps{return "advanced_after_wall",false};break}
+  for j:=3;j>=0;j--{if life[j]&128!=0&&(x-a[17+j])&255<8&&(y-a[22+j])&255<9{life[j]=24;active=0;kind="hit";break}}
+  if active==0{if k!=steps{return "advanced_after_hit",false};break}
+ }
+ if active!=0&&steps<2{return "missing_mandatory_step",false}
+ ok:=b[4]==active&&b[5]==x&&b[6]==y;for j:=0;j<4;j++{ok=ok&&life[j]==b[32+j]};return kind,ok
+}
 func check(e error){if e!=nil{panic(e)}}
 func main(){
  if len(os.Args)!=7{panic("ROM maps.json seed profile steps output")}
@@ -102,23 +117,27 @@ func main(){
  peek:=func(a uint16)int{b,e:=v.Mem.Peek(a);check(e);return int(b)}
  ram:=func()[]int{q:=make([]int,120);for j:=range q{q[j]=peek(uint16(128+j))};return q}
  input:=func(d int,fire,reset bool)[]int{_,e:=v.Input.HandleInputEvent(ports.InputEvent{Port:plugging.PortLeft,Ev:ports.Centre,D:nil});check(e);if d!=0{_,e=v.Input.HandleInputEvent(ports.InputEvent{Port:plugging.PortLeft,Ev:ev[d],D:ports.DataStickSet});check(e)};_,e=v.Input.HandleInputEvent(ports.InputEvent{Port:plugging.PortLeft,Ev:ports.Fire,D:fire});check(e);_,e=v.Input.HandleInputEvent(ports.InputEvent{Port:plugging.PortPanel,Ev:ports.PanelReset,D:reset});check(e);q:=[]int{peek(0x280),peek(0x0c),peek(0x282)};if q[0]&240!=240-mask[d]||((q[1]&128)!=0)==fire||((q[2]&1)!=0)==reset{panic(fmt.Sprint("pin mismatch ",q,d,fire,reset))};return q}
- idx:=0;d:=0;fire,reset:=false,false;pins:=input(d,fire,reset);stages:=map[string]int{};hist:=map[int]int{};active:=0;cache:=-1;wait,over,tail:=-999,-999,-999;minWait,minOver,minTail:=99999,99999,99999;pre:=false;sp:=255;lastpc:=uint16(0);lastbank:=-1;initial:=ram();modeactive:=false;gpins:=[]int{};guards:=[][]int{};bad:="";faultState:=[]int{};stageKind:="not_gameplay";timerStatus:=[]int{};exitCount,deathCount,launches:=0,0,0
+ idx:=0;d:=0;fire,reset:=false,false;pins:=input(d,fire,reset);stages:=map[string]int{};hist:=map[int]int{};active:=0;cache:=-1;wait,over,tail:=-999,-999,-999;minWait,minOver,minTail:=99999,99999,99999;pre:=false;sp:=255;lastpc:=uint16(0);lastbank:=-1;initial:=ram();modeactive:=false;gpins:=[]int{};guards:=[][]int{};bad:="";faultState:=[]int{};stageKind:="not_gameplay";timerStatus:=[]int{};exitCount,deathCount,launches:=0,0,0;gstate:=[]int{};steps:=0;shotCheck:="not_gameplay";shotAfter:=[]int{};shotStats:=map[string]int{}
  err:=v.Run(func()(govern.State,error){
   if v.CPU.Jammed{return govern.Ending,fmt.Errorf("CPU JAM")}
   pc:=v.CPU.PC.Address();if pc!=lastpc{
-   if pc==0xf5ab||pc==0xf602||pc==0xf605||pc==0xf152||pc==0xf107||pc==0xf280||pc==0xf02c||pc==0xf5cd||pc==0xfdf6{
+   if pc==0xf5ab||pc==0xf602||pc==0xf605||pc==0xf152||pc==0xf107||pc==0xf280||pc==0xf02c||pc==0xf5cd||pc==0xfdf6||pc==0xf224||pc==0xf12f{
     bank:=v.Mem.Cart.GetBank(pc).Number;lastbank=bank;c:=tv.GetCoords();beam:=228*c.Scanline+c.Clock
     if bank==2&&pc==0xf5ab{pre=true;stages["pre"]++}
     if bank==2&&(pc==0xf5cd||pc==0xfdf6){guards=append(guards,[]int{int(pc),int(v.CPU.A.Value()),v.RIOT.Timer.PeekState("ticksRemaining").(int),beam})}
     if bank==2&&pc==0xf602{stages[fmt.Sprintf("done_%d",peek(0x9f)>>5)]++}
     if bank==2&&pc==0xf605{stages[fmt.Sprintf("use_%d",peek(0x9f)>>5)]++}
     if bank==2&&pc==0xf152&&c.Scanline>=230&&cache<0{
-     a:=ram();cache=a[31];modeactive=a[41]<128&&a[44]>0&&a[51]==0
+     a:=ram();gstate=a;cache=a[31];modeactive=a[41]<128&&a[44]>0&&a[51]==0
      gpins=[]int{peek(0x280),peek(0x0c),peek(0x282)}
      if gpins[0]&240!=pins[0]&240||gpins[1]&128!=pins[1]&128||gpins[2]&1!=pins[2]&1{bad="gameplay pin mismatch";faultState=a}
      if !cacheOracle(a,cache)||(!pre&&cache!=0){bad="cache oracle mismatch";faultState=a}
      stageKind="inactive";if a[4]!=0{stageKind="cold";if cache!=0{stageKind=fmt.Sprintf("remaining%d",cache>>5)}}
      stages["game_"+stageKind]++
+    }
+    if bank==2&&pc==0xf224&&len(gstate)>0{steps++}
+    if bank==2&&pc==0xf12f&&len(gstate)>0&&shotCheck=="not_gameplay"{b:=ram();k,ok:=p.shotOracle(gstate,b,d,fire,steps);shotCheck=k;shotStats[fmt.Sprintf("%s_%d",k,steps)]++;shotAfter=[]int{b[4],b[5],b[6],b[32],b[33],b[34],b[35]}
+     if !ok{bad="shot oracle mismatch";faultState=gstate}
     }
     if (bank==0||bank==3)&&pc==0xf107&&c.Scanline<40&&wait==-999{v0:=peek(0x284);rem:=v.RIOT.Timer.PeekState("ticksRemaining").(int);wait=max(0,(v0-1)*64+rem);timerStatus=append(timerStatus,v0,rem,peek(0x285))}
     if (bank==0||bank==3)&&pc==0xf280&&c.Scanline>=230&&over==-999{over=(258*228-68-beam)/3;timerStatus=append(timerStatus,peek(0x284),v.RIOT.Timer.PeekState("ticksRemaining").(int),peek(0x285))}
@@ -130,11 +149,11 @@ func main(){
   if !o.pending{return govern.Running,nil};o.pending=false
   q:=ram();r:=o.f.TotalScanlines;hist[r]++;if modeactive&&r==262&&!reset{active++};if initial[58]!=q[58]&&initial[51]==1{exitCount++};if initial[44]>q[44]&&initial[41]<128{deathCount++};if initial[4]==0&&q[4]!=0{launches++};if (r!=262&&!(idx==0&&r==35))&&bad==""{bad="raster"}
   if wait>=0{minWait=min(minWait,wait)};if over!=-999{minOver=min(minOver,over)};if tail!=-999{minTail=min(minTail,tail)}
-  row:=map[string]any{"index":idx+1,"raster":r,"input":[]any{d,fire,reset},"pins":pins,"before":initial,"post":q,"active":modeactive&&r==262&&!reset,"cache":cache,"pre":pre,"wait":wait,"over":over,"tail":tail,"bank":lastbank,"pixel_counts":[]int{o.yn,o.en},"gpins":gpins,"stage_kind":stageKind,"guard":guards,"timer":timerStatus,"bad":bad,"fault_state":faultState}
+  row:=map[string]any{"index":idx+1,"raster":r,"input":[]any{d,fire,reset},"pins":pins,"before":initial,"post":q,"active":modeactive&&r==262&&!reset,"cache":cache,"pre":pre,"wait":wait,"over":over,"tail":tail,"bank":lastbank,"pixel_counts":[]int{o.yn,o.en},"gpins":gpins,"stage_kind":stageKind,"guard":guards,"timer":timerStatus,"bad":bad,"fault_state":faultState,"steps":steps,"shot_check":shotCheck,"shot_after":shotAfter}
   check(enc.Encode(row));idx++
   if bad!=""||idx>=n{check(w.Flush());return govern.Ending,nil}
-  d,fire,reset=p.next(idx,q,o);pins=input(d,fire,reset);initial=q;cache=-1;wait=-999;over=-999;tail=-999;modeactive=false;pre=false;gpins=[]int{};guards=[][]int{};stageKind="not_gameplay";timerStatus=[]int{}
+  d,fire,reset=p.next(idx,q,o);pins=input(d,fire,reset);initial=q;cache=-1;wait=-999;over=-999;tail=-999;modeactive=false;pre=false;gpins=[]int{};guards=[][]int{};stageKind="not_gameplay";timerStatus=[]int{};gstate=[]int{};steps=0;shotCheck="not_gameplay";shotAfter=[]int{}
   return govern.Running,nil
  });check(err);check(w.Flush())
- fmt.Printf("PACHVII_SUMMARY ");check(json.NewEncoder(os.Stdout).Encode(map[string]any{"sha":expected,"seed":seed,"profile":profile,"frames":idx,"intended":n,"active":active,"hist":hist,"stages":stages,"wait_min":minWait,"over_min":minOver,"tail_min":minTail,"stack_min":sp,"bad":bad,"exits":exitCount,"deaths":deathCount,"launches":launches}));if bad!=""{os.Exit(2)}
+ fmt.Printf("PACHVII_SUMMARY ");check(json.NewEncoder(os.Stdout).Encode(map[string]any{"sha":expected,"seed":seed,"profile":profile,"frames":idx,"intended":n,"active":active,"hist":hist,"stages":stages,"wait_min":minWait,"over_min":minOver,"tail_min":minTail,"stack_min":sp,"bad":bad,"exits":exitCount,"deaths":deathCount,"launches":launches,"shot_stats":shotStats}));if bad!=""{os.Exit(2)}
 }
