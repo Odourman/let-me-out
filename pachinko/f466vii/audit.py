@@ -13,7 +13,7 @@ for l in path.open():
  if r['active']:
   assert r['raster']==262 and not z and r['stage_kind']!='not_gameplay' and r['shot_check']!='not_gameplay'
   assert r['gpins'][0]&240==exp and bool(r['gpins'][1]&128)==(not f)
-  active+=1;activehash.update(v);rooms[a[58]]+=1;tier[a[39]]+=1;stages[r['stage_kind']]+=1;shot[f"{r['shot_check']}_{r['steps']}"]+=1
+  active+=1;activehash.update(v);rooms[a[58]]+=1;tier[a[41]]+=1;stages[r['stage_kind']]+=1;shot[f"{r['shot_check']}_{r['steps']}"]+=1
   for k in mins:
    if r[k]<mins[k]:mins[k]=r[k];worst[k]=dict(index=n,value=r[k],before=a,after=b,input=r['input'],cache=r['cache'],timer=r['timer'])
   for g in r['guard']:guards[str(g[0])+':'+str(g[1])]+=1
