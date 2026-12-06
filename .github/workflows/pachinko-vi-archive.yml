@@ -1,0 +1,36 @@
+name: Pachinko VI — archive existing bounded evidence only
+on:
+  push:
+    branches: [pachinko/f465-b-stress-vi]
+    paths: ['.github/workflows/pachinko-vi-archive.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  archive:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -euxo pipefail
+          mkdir -p /tmp/evidence
+          for run in 47631905852 47632409807; do
+            mkdir -p /tmp/evidence/$run
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts?per_page=100" --paginate --jq '.artifacts[] | [.id,.name] | @tsv' > /tmp/evidence/$run/artifacts.tsv
+            while IFS=$'\t' read -r id name; do
+              gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "/tmp/evidence/$run/$name.zip"
+              unzip -tq "/tmp/evidence/$run/$name.zip"
+            done < /tmp/evidence/$run/artifacts.tsv
+          done
+          test "$(find /tmp/evidence -name '*.zip' | wc -l)" = 37
+          cd /tmp/evidence
+          find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PACH-VI-CI-EVIDENCE
+          path: /tmp/evidence/
+          retention-days: 90
