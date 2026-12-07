@@ -116,7 +116,11 @@ D3PlanPosition:
  bpl D3PlanPosition
 D3PlanDone:
  IF F_AI
+ IF F_AI_DEPTH
+ jmp FPrepGuard
+ ELSE
  jmp FPrepBridge
+ ENDIF
  ELSE
  jmp D3FinalPlanReturn
  ENDIF

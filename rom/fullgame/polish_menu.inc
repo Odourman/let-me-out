@@ -259,6 +259,9 @@ MenuDigitLine:
  include "f_rank.inc"
  ENDIF
  IF D3_PLANNER
+ IF F_AI_DEPTH
+ include "f_ai_guard_math.inc"
+ ENDIF
  include "d3_assist.inc"
  ENDIF
  include "arcade_hud_font3.inc"

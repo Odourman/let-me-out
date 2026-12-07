@@ -1,3 +1,6 @@
+ IFNCONST F_AI_DEPTH
+F_AI_DEPTH=0
+ ENDIF
  IFNCONST F47
 F47=0
  ENDIF
@@ -358,7 +361,11 @@ EffectId=BridgeX
  ENDIF
  IF FINAL_GAME
  IF F_AI
+ IF F_AI_DEPTH
+ include "f_ai_depth.inc"
+ ELSE
  include "f_ai.inc"
+ ENDIF
  ELSE
  include "final_plan.inc"
  ENDIF

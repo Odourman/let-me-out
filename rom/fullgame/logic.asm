@@ -251,6 +251,9 @@ LogicUpdate = $f07c
  IF F_FAIR
  include "f_fair.inc"
  ENDIF
+ IF F_AI_DEPTH
+ include "f_ai_guard.inc"
+ ENDIF
  include "arcade_hud_rows34.inc"
  IF D3_PLANNER
  include "d3_sort.inc"
