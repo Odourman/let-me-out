@@ -1,0 +1,25 @@
+name: Packed3 pinned Gopher recovery
+on:
+  push:
+    branches: [experiment/c9-packed3-visibility-20261207]
+    paths: ['.github/workflows/packed3-pinned-emulator.yml']
+permissions:
+  contents: read
+jobs:
+  recover:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Fetch and authenticate stock project pin
+        run: |
+          set -euxo pipefail
+          mkdir -p "$RUNNER_TEMP/pinned"
+          cd "$RUNNER_TEMP/pinned"
+          curl -fL --retry 2 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  gopher2600' | tee SHA256SUMS | sha256sum -c
+          chmod +x gopher2600
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packed3-pinned-gopher-0572
+          path: ${{ runner.temp }}/pinned
+          retention-days: 7
