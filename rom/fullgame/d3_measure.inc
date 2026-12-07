@@ -6,8 +6,17 @@
 LastDrawn=NX+4
  ORG $f0d9
 F41MissPriority:
+ IF F48=2
+ ; Resume after last single scheduled actor, including dying; otherwise old clock phase.
+ ldy LastDrawn
+ lda F48Next,y
+ bpl F48HaveStart
+ ENDIF
  lda D3PriorityTable,x
  and #3
+ IF F48=2
+F48HaveStart:
+ ENDIF
  tax
  ldy #4
 F41MissScan:

@@ -88,8 +88,17 @@ F4TailTest:
  ENDIF
 D3PlanSentinel:
  IF F_MISS
+ IF F48=2
+ ; Keep last nonempty NPC service across a key-only frame (includes dying actors).
+ lda ChosenMask
+ and #15
+ beq F48KeepLast
+ sta LastDrawn
+F48KeepLast:
+ ELSE
  lda ChosenMask
  sta LastDrawn
+ ENDIF
  ENDIF
  ldy PlanCount
  lda #255
@@ -147,6 +156,10 @@ F45DeathShape:
  sbc #0
  sta P0Ptr+1
  jmp F45PlayerReady
+ ENDIF
+ IF F48=2
+F48Next:
+ byte 255,1,2,255,3,255,255,255,0,255,255,255,255,255,255,255
  ENDIF
  IF * > $f700
  ERR
