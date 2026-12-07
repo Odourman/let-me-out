@@ -109,7 +109,11 @@ FourCarrierValid:
  lda RNGHi
  and #3
  sta Carrier
+ IF F47 && LOGIC_MAP
+ jmp F47InitPreview
+ ELSE
  rts
+ ENDIF
  ELSE
  jsr Random
  IF ARCADE
@@ -1113,7 +1117,7 @@ F463TargetHit:
  ENDIF
  IF F46
  IF F47
- jmp F47DropPreview
+ jmp F47KillPreview
  ELSE
  rts ; score changes only at committed exit
  ENDIF
@@ -1593,6 +1597,10 @@ TouchLoop:
  sta AlarmTicks
  sta AUDV1
  sta AudioTicks
+ IF F47
+F47DeathRollback:
+ sta Life+4
+ ENDIF
  lda #$5c
  sta AudioTicks
  lda #12
@@ -1603,9 +1611,6 @@ TouchLoop:
  sta AUDV0
  lda #1
  sta Pressed
- IF F47
- jsr F47DropPreview
- ENDIF
  jmp F45StartDeath
  ELSE
  IF ARCADE

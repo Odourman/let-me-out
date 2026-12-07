@@ -121,34 +121,28 @@ F47PickupSound:
  sta AUDF0
  lda #6
  sta AUDV0
-F47Pickup:
- ; Actual key pickup implies carrier dead. One full pair and one live in the other.
- lda Life
- and Life+1
- bpl F47Pair23
- lda Life+2
- ora Life+3
- bpl F47NoPreview
-F47MarkPreview:
+ ; All actual pickups follow a carrier kill, so bit7 was cleared.
+ lda BridgeX
+ sta Life+4
+ rts
+F47InitPreview:
+ ; Potential is pending until first accepted android kill. No HUD change.
  lda PointsHi
  cmp #$ff
  bne F47PreviewNormal
  lda Points
  cmp #196
  bcc F47PreviewNormal
- jmp F47CapDelta ; carry is already set from CMP
+ sed
+ lda #$35
+ sbc ScoreBCD0
+ cld
+ jmp F47PreviewMark
 F47PreviewNormal:
  lda #$60
- sta Life+4
-F47NoPreview:
- rts
-F47Pair23:
- lda Life+2
- and Life+3
- bpl F47NoPreview
- lda Life
- ora Life+1
- bmi F47MarkPreview
+F47PreviewMark:
+ ora #$80
+ sta BridgeX
  rts
  ENDIF
  IF * > $f690

@@ -18,18 +18,16 @@ F463PrefixXYFound:
  jmp ShotTarget
  ENDIF
  IF F47
-F47DropPreview:
+F47KillPreview:
+ lda BridgeX ; inactive EffectId under MUSIC_V4, room potential
+ bmi F47FirstKill
  lda #0
+ sta BridgeX
  sta Life+4
  rts
-F47DropDone:
- rts
-F47CapDelta:
- sed
- lda #$35
- sbc ScoreBCD0
- cld
- sta Life+4
+F47FirstKill:
+ and #$7f
+ sta BridgeX
  rts
  ENDIF
  ds $fac3-*,0
