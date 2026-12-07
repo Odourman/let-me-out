@@ -1,4 +1,4 @@
-name: F47 C7 — build
+name: F47 C9 — build
 on:
   push:
     branches: [rom-dev/f47-dynamic-room-scoring]
@@ -29,12 +29,12 @@ jobs:
           test "$(stat -c %s "$r/build1/let-me-out.bin")" -eq 16384
           sha256sum "$r/build1/let-me-out.bin" | tee "$r/SHA256SUMS"
           if test "${{ matrix.variant }}" = 0; then echo "c0e7e27c2ed8aacceac49d2e88a695027afb6ee0483f5e64ea76f31cfdf6a3b9  $r/build1/let-me-out.bin" | sha256sum -c; fi
-          if test "${{ matrix.variant }}" = 1; then echo "d9a6ca13d2490b359d54ebd983bc42d0592655fd0f305103c6b7f534c97fc1fc  $r/build1/let-me-out.bin" | sha256sum -c; fi
+          if test "${{ matrix.variant }}" = 1; then echo "e9cfc8f6951a71997d87efdeefa4156044d6494c53d53105ca3c0f20b14899c2  $r/build1/let-me-out.bin" | sha256sum -c; fi
           git rev-parse HEAD >"$r/SOURCE_COMMIT"
           dpkg-query -W dasm >"$r/dasm-version.txt"
           git archive --format=zip --output="$r/source.zip" HEAD rom/fullgame design .github/workflows/f47-build.yml
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: F47-C7-native-${{ matrix.variant }}
+          name: F47-C9-native-${{ matrix.variant }}
           path: ${{ runner.temp }}/f44/

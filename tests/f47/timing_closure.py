@@ -13,7 +13,7 @@ capture.record=lambda *a,**k:None
 from capture import Session
 ROM=Path(os.environ['F47_ROM']);G=Path('/workspace/.g5ar-env01/bin/gopher2600')
 V=ROM.with_name('video.sym');L=ROM.with_name('map-service.sym')
-assert hashlib.sha256(ROM.read_bytes()).hexdigest()=='d9a6ca13d2490b359d54ebd983bc42d0592655fd0f305103c6b7f534c97fc1fc'
+assert hashlib.sha256(ROM.read_bytes()).hexdigest()=='e9cfc8f6951a71997d87efdeefa4156044d6494c53d53105ca3c0f20b14899c2'
 assert hashlib.sha256(G.read_bytes()).hexdigest()=='801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da'
 def symbols(path):
  return {parts[0]:parts[1] for l in path.read_text().splitlines() if (parts:=l.split()) and len(parts)>1 and re.fullmatch('[0-9a-f]{4}',parts[1])}
@@ -68,7 +68,7 @@ def run(cases,out):
   for k,c in enumerate(cases):
    test={'id':c['id'],'classification':c.get('classification','unclassified'),'source':c.get('source'),'input_states':[],'observed':[]}
    try:
-    stop(s,'Frame',VS,[0,3]);inject(s,c['initial'])
+    stop(s,'Frame',VS,[0,3]);initial=list(c['initial']);S=initial[42]+256*initial[43];D=sum(x<128 for x in initial[32:36]);initial[119]=(int(f'{min(60,65535-S):02}',16)|(128 if D==0 else 0)) if D<=1 else 0;inject(s,initial)
     controls=c.get('inputs') or [c['buttons']] if 'buttons' in c else c.get('inputs')
     assert controls
     for step,buttons in enumerate(controls):

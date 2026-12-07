@@ -35,7 +35,7 @@ def step(s,label):
  return new
 def fixture(s,room,x,y):
  input_for(s)
- poke(s,{0xa9:0,0xba:room,0x80:x,0x81:y,0x84:0,0x88:0,0x83:0,0xaf:0,0xb2:0,0xb3:0,0xac:3,0xa0:0,0xa1:0,0xa2:0,0xa3:0,0xa4:0,0xaa:100,0xab:0})
+ poke(s,{0xa9:0,0xba:room,0x80:x,0x81:y,0x84:0,0x88:0,0x83:0,0xaf:0,0xb2:0,0xb3:0,0xac:3,0xa0:0,0xa1:0,0xa2:0,0xa3:0,0xa4:0,0xf7:0,0xaa:100,0xab:0})
  # Install map pointer via one real update before directed inputs.
  step(s,'fixture')
 
@@ -105,7 +105,7 @@ with Session([str(BIN),'HEADLESS',str(rom)],'f461-events',session_limit=300) as 
      dd={0xae:0,0xaf:2,0xb2:1,0x88:0,0xa6:4,0xa0:0}
      for i,(xx,yy) in enumerate(places):dd.update({0x91+i:xx,0x96+i:yy,0x9b+i:0,0xa0+i:0 if i==0 else (255 if i<=survivors else dying)})
      if survivors==3:
-      dd.update({0xa4:int(f'{min(60,65535-initial):02}',16)})
+      dd.update({0xa4:int(f'{min(60,65535-initial):02}',16),0xf7:int(f'{min(60,65535-initial):02}',16)})
      poke(s,dd);input_for(s,d);step(s,'exit-dying-survivor')
      expected=min(65535,initial+60*survivors)
      assert peek(s,[0xb3])==[1] and readscore(s)[:2]==(expected,expected),(room,survivors,dying,initial,readscore(s))

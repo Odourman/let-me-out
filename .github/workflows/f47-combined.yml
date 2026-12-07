@@ -1,4 +1,4 @@
-name: F47 C7 — combined
+name: F47 C9 — combined
 on:
   push:
     branches: [rom-dev/f47-dynamic-room-scoring]
@@ -22,7 +22,7 @@ jobs:
           set -euxo pipefail
           sudo apt-get update && sudo apt-get install -y dasm
           (cd rom/fullgame; python3 build_finish.py --polish --new-gait --aggression 5 --fast-box --animation-polish --curve-audio --music-v4 --fair-key --dual-priority --fast-touch --event-priority --d3-planner --f-edge --f-horizontal --f-ai --f-four --f-miss --f-tail --f-yellow --f43 --f43-ddr --f44 2 --f45 --f46 1 --f461 --f462 --f463 --f464 --f465 --f466 3 --f47 --dasm /usr/bin/dasm --out "$RUNNER_TEMP/f/build1")
-          echo 'd9a6ca13d2490b359d54ebd983bc42d0592655fd0f305103c6b7f534c97fc1fc  '"$RUNNER_TEMP/f/build1/let-me-out.bin" | sha256sum -c
+          echo 'e9cfc8f6951a71997d87efdeefa4156044d6494c53d53105ca3c0f20b14899c2  '"$RUNNER_TEMP/f/build1/let-me-out.bin" | sha256sum -c
       - run: |
           sudo apt-get update
           sudo apt-get install -y python3-pil python3-numpy libsdl2-2.0-0 libgl1 stella xvfb ffmpeg

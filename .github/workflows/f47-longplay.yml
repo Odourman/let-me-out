@@ -1,4 +1,4 @@
-name: F47 C7 — longplay
+name: F47 C9 — longplay
 on:
   push:
     branches: [rom-dev/f47-dynamic-room-scoring]
@@ -23,7 +23,7 @@ jobs:
           set -euxo pipefail
           sudo apt-get update && sudo apt-get install -y dasm
           (cd rom/fullgame; python3 build_finish.py --polish --new-gait --aggression 5 --fast-box --animation-polish --curve-audio --music-v4 --fair-key --dual-priority --fast-touch --event-priority --d3-planner --f-edge --f-horizontal --f-ai --f-four --f-miss --f-tail --f-yellow --f43 --f43-ddr --f44 2 --f45 --f46 1 --f461 --f462 --f463 --f464 --f465 --f466 3 --f47 --dasm /usr/bin/dasm --out "$RUNNER_TEMP/f/build1")
-          echo 'd9a6ca13d2490b359d54ebd983bc42d0592655fd0f305103c6b7f534c97fc1fc  '"$RUNNER_TEMP/f/build1/let-me-out.bin" | sha256sum -c
+          echo 'e9cfc8f6951a71997d87efdeefa4156044d6494c53d53105ca3c0f20b14899c2  '"$RUNNER_TEMP/f/build1/let-me-out.bin" | sha256sum -c
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
@@ -76,7 +76,7 @@ jobs:
           export LMO_F43=1 LMO_F46=1
           cd rom/fullgame
           export LMO_ANIMATION_POLISH=1 LMO_CURVE_AUDIO=1
-          LMO_PCM_PREFIX="$r/tia" python3 play_f47c7_policy.py "$rom" "$r/video" --menu-wait 97 --exits 100000 --limit 18040 --seed 1 --video --longplay >"$r/natural.log" 2>&1 || { tail -40 "$r/natural.log";exit 1; }
+          LMO_PCM_PREFIX="$r/tia" python3 play_f47c9_policy.py "$rom" "$r/video" --menu-wait 97 --exits 100000 --limit 18040 --seed 1 --video --longplay >"$r/natural.log" 2>&1 || { tail -40 "$r/natural.log";exit 1; }
           grep -E '"event": "(finish|exit_room|death)"' "$r/natural.log"
           python3 - "$r" <<'PY'
           import json,sys
@@ -90,6 +90,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: F47-C7-longplay-${{ matrix.variant }}
+          name: F47-C9-longplay-${{ matrix.variant }}
           path: ${{ runner.temp }}/e/
           retention-days: 30
