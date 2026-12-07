@@ -243,11 +243,17 @@ LogicUpdate = $f07c
  include "arcade_hud_rows012.inc"
  IF D3_PLANNER
  include "d3_position_data.inc"
+ IF PACKED3=4
+ include "packed3_start.inc"
+ ENDIF
  ENDIF
  IF F_FAIR
  include "f_fair_phase.inc"
  ENDIF
  include "arcade_hud_lives.inc"
+ IF PACKED3
+ include "packed3.inc"
+ ENDIF
  IF F_FAIR
  include "f_fair.inc"
  ENDIF
@@ -265,6 +271,9 @@ LogicUpdate = $f07c
  include "boot_spawns.inc"
  IF D3_PLANNER
  include "d3_finish.inc"
+ IF PACKED3
+ include "packed3_install.inc"
+ ENDIF
  IF F_FAIR
  include "f_select_0_3.inc"
  ENDIF

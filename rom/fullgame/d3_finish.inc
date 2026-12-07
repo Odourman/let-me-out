@@ -90,6 +90,9 @@ D3PlanSentinel:
  IF F_MISS
  lda ChosenMask
  sta LastDrawn
+ IF PACKED3
+ jsr Packed3Adjust
+ ENDIF
  ENDIF
  ldy PlanCount
  lda #255

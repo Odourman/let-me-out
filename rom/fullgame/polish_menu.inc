@@ -254,11 +254,17 @@ MenuDigitLine:
  IF F_FAIR
  include "f_third.inc"
  ENDIF
+ IF PACKED3
+ include "packed3_update.inc"
+ ENDIF
  include "polish_menu_data.inc"
  IF F_FAIR
  include "f_rank.inc"
  ENDIF
  IF D3_PLANNER
+ IF PACKED3
+ include "packed3_pick.inc"
+ ENDIF
  include "d3_assist.inc"
  ENDIF
  include "arcade_hud_font3.inc"

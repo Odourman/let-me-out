@@ -1,3 +1,6 @@
+ IFNCONST PACKED3
+PACKED3=0
+ ENDIF
  IFNCONST F47
 F47=0
  ENDIF
@@ -1401,7 +1404,11 @@ StartBank:
  ; Same final-plan call/return addresses as the original bank-2 path.
  ORG $ffa1
  sta $fff7
+ IF PACKED3
+ jmp P3Start
+ ELSE
  jmp D3Plan
+ ENDIF
 D3FinalPlanReturn:
  IF F43
  lda Pressed
