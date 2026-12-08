@@ -164,7 +164,13 @@ MenuPrepareDigits:
  IF F_FAIR
  include "f_select_4.inc"
  ENDIF
+ IF IRP>=4
+ include "irp_weight.inc"
+ ENDIF
  include "arcade_hud_font1.inc"
+ IF IRP=6
+ include "irp_geometry.inc"
+ ENDIF
  include "arcade_hud_font2.inc"
  ORG $fa00
 MenuBlankLines:
@@ -254,12 +260,21 @@ MenuDigitLine:
  IF F_FAIR
  include "f_third.inc"
  ENDIF
+ IF IRP>=3
+ include "irp_phase.inc"
+ ENDIF
  include "polish_menu_data.inc"
  IF F_FAIR
  include "f_rank.inc"
  ENDIF
  IF D3_PLANNER
+ IF IRP>=3
+ include "irp_rank.inc"
+ ENDIF
  include "d3_assist.inc"
  ENDIF
  include "arcade_hud_font3.inc"
+ IF IRP=6
+ include "irp_shapes.inc"
+ ENDIF
 

@@ -55,6 +55,40 @@ D3PlanMeasureNext:
  ; Initialize it before sorting; a real second object may overwrite it.
  sta QueueY+1
  ldx FrameClock
+ IF IRP
+ ; The key override is decided BEFORE running live priority. Never call it twice.
+ IF IRP>=5
+ ; Exact no-key path cycle count: fall through directly after JSR/STA.
+ lda KeyState
+ cmp #1
+ bne IRPStandard
+ lda D3PriorityTable,x
+ bmi IRPKey
+ jmp IRPKeyOff
+IRPKey:
+ jmp IRPKeyReserve
+ ORG $f1e4
+IRPStandard:
+ jsr F41MissPriority
+ sta Priority
+ ELSE
+ lda KeyState
+ cmp #1
+ bne IRPStandard
+ lda D3PriorityTable,x
+ bmi IRPKey
+ IF IRP>=2
+ jmp IRPKeyOff
+ ENDIF
+IRPStandard:
+ jsr F41MissPriority
+ sta Priority
+ bpl D3ReservePriority
+IRPKey:
+ jmp IRPKeyReserve
+ ORG $f1e9
+ ENDIF
+ ELSE
  IF F_FAIR
  jsr FFairPriority
  lda PlanMin
@@ -77,6 +111,7 @@ D3PlanMeasureNext:
  sta Candidates+5
  lda #5
  sta Priority
+ ENDIF
 D3ReservePriority:
  ldx Priority
  lda Candidates,x
@@ -125,6 +160,10 @@ D3StartSort:
  lda Priority
  cmp #5
  bne D3PlanRefineDone
+ IF IRP
+ jmp IRPPostKey
+ ORG $f23e
+ ELSE
  IF F_FAIR
  lda PlanMin
  ELSE
@@ -138,12 +177,18 @@ D3StartSort:
  ENDIF
  sta Priority
  jmp D3ReservePriority
+ ENDIF
 D3PlanRefineDone:
+ IF IRP=2
+ jmp IRPInitSort
+ ORG $f249
+ ELSE
  lda #0
  sta PlanCount
  sta PlanEnd
  sta ChosenMask
  jmp D3SortNext
+ ENDIF
 
  IF * > $f25b
  ERR

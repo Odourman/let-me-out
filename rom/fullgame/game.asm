@@ -1,3 +1,6 @@
+ IFNCONST IRP
+IRP=0
+ ENDIF
  IFNCONST F47
 F47=0
  ENDIF
@@ -423,6 +426,9 @@ CardinalY:
  ORG $ff26
 FPrepBridge:
  sta $fff8
+ IF IRP>=3
+ include "irp_phase3.inc"
+ ENDIF
  ENDIF
  IF FINAL_ARCADE
  IF F_AI
