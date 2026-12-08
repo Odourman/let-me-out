@@ -4,9 +4,11 @@
 FRetry:
  lda Hunt
  beq F46Rotate
+ IF BZ=0
  lda PlanOrigin
  cmp #1
  beq F46Back
+ ENDIF
  ldx Actor
  lda NDir,x
  bmi F46Rotate
@@ -37,8 +39,12 @@ F46Rotate:
  adc #1
 F46Side:
  and #3
+ IF BZ
+ jmp BZRetryCheck
+ ELSE
  sta TryDir
  jmp FRetryContinue
+ ENDIF
 ; A successful fallback retains direction for one further opportunity.
  ELSE
 FRetry:

@@ -5,6 +5,213 @@
  ORG $f690
 Plan:
  jmp FinalPlanReturn
+ IF BZ
+FPrep:
+ ; Only direction choice is changed. The actual legal move, stride,
+ ; wall/contact checks, and death/key ownership remain original.
+ lda #0
+ sta PlanOrigin
+ IF BZ>=4
+ jmp F466PreShot
+BZAfterCache:
+ ENDIF
+ ldx Quota
+ cpx #NPCCount
+ bcs BZPrepDone
+ lda Life,x
+ bpl BZPrepDone
+ bit $0285
+ bmi BZPrepDone
+ lda INTIM
+ IF BZ>=4
+ ldy Shot
+ beq BZNoShotBudget
+ cmp #22
+ bcc BZPrepDone
+ bcs BZGo
+BZNoShotBudget:
+ cmp #19
+ ELSE
+ cmp #24
+ ENDIF
+ bcc BZPrepDone
+BZGo:
+ jmp BZCalc
+BZPrepDone:
+ IF BZ>=4
+ jmp FinalPlanReturn
+ ELSE
+ jmp F466PreShot
+ ENDIF
+BZCalc:
+ lda NY,x
+ sta Tmp ; original Y, used for peer side
+ ; exact forthcoming movement stride (Hunt=0: 1), including frame wrap.
+ IF BZ=5
+ ldy #4
+ lda Hunt
+ bne BZStride
+ ldy #1
+ ELSE
+ ldy #1
+ lda Hunt
+ beq BZStride
+ lda CapStart
+ cmp #4
+ bcc BZOuter
+ cmp #8
+ bcs BZOuter
+ ldy #2
+ lda FrameClock
+ lsr
+ bcs BZStride
+ iny
+ bne BZStride
+BZOuter:
+ ldx FrameClock
+ inx
+ lda FinalModLow,x
+ cmp #$40
+ lda #0
+ rol
+ tax
+ lda CapStart
+ cmp #8
+ txa
+ rol
+ tax
+ ldy BZStrides,x
+ ENDIF
+BZStride:
+ sty Tile
+ lda Tmp
+ clc
+ adc Tile
+ adc #9 ; carry clear for legitimate Y<=159+4
+ sta TX ; downward candidate end
+ lda Tmp
+ sec
+ sbc Tile
+ tay
+ lda SetupTable,y
+ sta TY ; upward candidate setup
+ lda Tmp
+ clc
+ adc #9
+ sta $de ; original end
+ ldy Tmp
+ lda SetupTable,y
+ sta $ed ; original setup
+ ldx #NPCCount-1
+BZPeer:
+ cpx Quota
+ beq BZNext
+ lda Life,x
+ cmp #2 ; living and dying, excluding Life1 expiring before movement
+ bcc BZNext
+ lda NY,x
+ cmp Tmp
+ beq BZSame
+ bcc BZAbove
+ tay
+ lda SetupTable,y
+ cmp TX
+ bcs BZNext
+ lda PlanOrigin
+ ora #1 ; down increases an overlap or creates a new interval conflict
+ sta PlanOrigin
+ lda SetupTable,y
+ cmp $de
+ bcs BZNext
+ lda PlanOrigin
+ ora #4 ; currently conflicts with a peer below: may escape upward
+ bne BZSet
+BZAbove:
+ clc
+ adc #9
+ cmp TY
+ bcc BZNext
+ beq BZNext
+ tay
+ lda PlanOrigin
+ ora #2
+ sta PlanOrigin
+ cpy $ed
+ bcc BZNext
+ beq BZNext
+ lda PlanOrigin
+ ora #8 ; currently conflicts with a peer above: may escape downward
+ bne BZSet
+BZSame:
+ ; Equal-Y injected/unexpected histories must not freeze. Stable ID
+ ; breaks symmetry. Move the higher identity downward, lower upward.
+ cpx Quota ; C=1 if peer has higher index
+ bcc BZSameAbove
+ lda PlanOrigin
+ ora #5
+ bne BZSet
+BZSameAbove:
+ lda PlanOrigin
+ ora #10
+BZSet:
+ sta PlanOrigin
+BZNext:
+ dex
+ bpl BZPeer
+ jmp BZPrepDone
+BZStrides:
+ byte 1,4,2,3
+BZDirMask:
+ byte 0,1,0,2
+BZChoose:
+ IF BZ!=2
+ ; Strict recovery: when already intersecting and only one outward
+ ; vertical direction is free, resolve even if greedy was horizontal.
+ lda PlanOrigin
+ and #15
+ cmp #5
+ bne BZChooseAbove
+ lda #3
+ bne BZChooseStore
+BZChooseAbove:
+ cmp #10
+ bne BZChooseTest
+ lda #1
+ bne BZChooseStore
+ ENDIF
+BZChooseTest:
+ ldx TryDir
+ lda BZDirMask,x
+ bit PlanOrigin
+ beq BZChooseEnd
+ ldx Actor
+ lda PX
+ cmp NX,x
+ lda #0
+ bcs BZChooseStore
+ lda #2
+BZChooseStore:
+ sta TryDir
+BZChooseEnd:
+ jmp F465PrepareStride
+BZRetryCheck:
+ IF BZ!=2
+ ; A forbidden second vertical move becomes the other horizontal
+ ; direction. There is still exactly the original two-attempt budget.
+ tay
+ tax
+ lda BZDirMask,x
+ bit PlanOrigin
+ beq BZRetryAccept
+ lda TryDir
+ eor #2
+ tay
+BZRetryAccept:
+ tya
+ ENDIF
+ sta TryDir
+ jmp FRetryContinue
+ ELSE
 FPrep:
  lda #0
  sta PlanOrigin
@@ -195,6 +402,7 @@ FPrepDone:
  ELSE
  jmp FinalPlanReturn
  ENDIF
+ ENDIF
 FToken:
  byte $80,$90,$a0,$b0,$c0
 FTokenLow:
@@ -237,6 +445,9 @@ F463PrefixFound:
 FChoose:
  lda #2
  sta Retry
+ IF BZ
+ jmp BZChoose
+ ELSE
  lda PlanOrigin
  bpl FChooseDone
  and #$70
@@ -255,6 +466,7 @@ FChoose:
  sta TryDir
  lda #1
  sta PlanOrigin
+ ENDIF
 FChooseDone:
  IF F465
  jmp F465PrepareStride

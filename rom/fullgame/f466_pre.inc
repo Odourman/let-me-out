@@ -52,7 +52,11 @@ F466PreShot:
  ora MapSavedY
  sta NDir+4
 F466PreDone:
+ IF BZ>=4
+ jmp BZAfterCache
+ ELSE
  jmp FinalPlanReturn
+ ENDIF
 F466UsePath:
  lda NDir+4
  beq F466ColdPath
@@ -178,7 +182,11 @@ F466PreShot:
  lda MapSavedY
  sta NDir+4
 F466PreDone:
+ IF BZ>=4
+ jmp BZAfterCache
+ ELSE
  jmp FinalPlanReturn
+ ENDIF
  IF * > $f690
  ERR
  ENDIF
