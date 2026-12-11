@@ -46,7 +46,11 @@ CurveOuter:
  rol
  tax
  lda CapStart
+ IF XV>=3
+ cmp #5
+ ELSE
  cmp #8
+ ENDIF
  txa
  rol
  tax
@@ -56,7 +60,11 @@ CurveOuter:
  ldx Actor
  rts
 CurveOffsets:
+ IF XV>=3
+ byte 4,12,8,12 ; early 2/3; late 4/4
+ ELSE
  byte 0,12,4,8
+ ENDIF
 TickAlarm:
  lda AlarmTicks
  beq TickAlarmDone

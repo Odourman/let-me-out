@@ -23,15 +23,24 @@ video=None
 if a.video:video=subprocess.Popen(['ffmpeg','-hide_banner','-loglevel','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s','160x214','-r','60000/1001','-i','-','-vf','scale=640:480:flags=neighbor,setsar=1','-c:v','libx264','-preset','veryfast','-crf','16','-pix_fmt','yuv420p',str(out/'gameplay-silent.mp4')],stdin=subprocess.PIPE)
 # Read-only score and public-event observations, never used for controller decisions.
 FONT=[x.split() for x in ['111 101 101 101 111','010 110 010 010 111','111 001 111 100 111','111 001 111 001 111','101 101 111 001 001','111 100 111 001 111','111 100 111 101 111','111 001 010 010 010','111 101 111 101 111','111 101 111 001 111']]
+import os
+XV=int(os.environ.get("LMO_XV","0"))
 def decimal(q):
  assert all((x&15)<10 and x>>4<10 for x in q),q
  return sum(((x>>4)*10+(x&15))*100**i for i,x in enumerate(q))
 def score_state(s):
- q=peek(s,[0xaa,0xab,0xe0,0xe1,0xe2,0xe3,0xac,0xc8,0xcf,0xd6,0xaf,0xb3,*range(0xa0,0xa5),0xa9])
- return dict(S=q[0]+256*q[1],P=decimal(q[2:5])+decimal([q[16]]),G=q[5],lives=q[6],best=decimal(q[7:10]),key=q[10],done=q[11],life=q[12:16],preview=q[16],mode=q[17])
+ q=peek(s,[0xaa,0xab,0xe0,0xe1,0xe2,0xe3,0xac,0xc8,0xcf,0xd6,0xaf,0xb3,*range(0xa0,0xa5),0xa9,0xf7,0xc7])
+ if not XV: visible=decimal(q[2:5])+decimal([q[16]])
+ elif q[17]>=128 or not q[6] or q[11]!=0: visible=decimal(q[2:5])
+ else:
+  offset=decimal([q[16],q[18],q[19]])
+  if q[19]>=128:offset-=1000000
+  visible=decimal(q[2:5])+offset
+ return dict(S=q[0]+256*q[1],P=visible,G=q[5],lives=q[6],best=decimal(q[7:10]),key=q[10],done=q[11],life=q[12:16],preview=q[16],mode=q[17])
 def verify_score(q):
  if q['mode']<128 and q['lives']>0 and q['done']==0:
-  expect=min(65535,q['S']+max(0,120*int(q['key']==2)-60*sum(x<128 for x in q['life'])))
+  R=120*int(q['key']==2)-60*sum(x<128 for x in q['life'])
+  expect=max(0,min(65535,q['S']+R)) if XV else min(65535,q['S']+max(0,R))
   assert q['P']==expect,q
  elif q['mode']<128:assert q['P']==q['S'],q
  assert q['G']==q['S']//500,q

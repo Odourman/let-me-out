@@ -27,10 +27,18 @@ HudStart:
  tax
  sta WSYNC
  lda ScoreBCD1
+ IF XV
+ adc BridgeX
+ ELSE
  adc #0
+ ENDIF
  tay
  lda ScoreBCD2
+ IF XV
+ adc XVSign
+ ELSE
  adc #0
+ ENDIF
  sta HudD0
  cld
  tya

@@ -1,5 +1,16 @@
  ORG $fb6e
  IF F47
+ IF XV
+XVPreview:
+ jsr F47CountAlive
+ lda KeyState
+ cmp #2
+ bne XVIndex
+ iny
+ iny
+XVIndex:
+ jmp XVCompute
+ ELSE
 F47Subtract60:
  sed
  sec
@@ -14,6 +25,7 @@ F47Subtract60:
  sta ScoreBCD2
  cld
  rts
+ ENDIF ; XV
  ELSE
 ArcadeBCDSubtract:
  sed

@@ -19,6 +19,9 @@ F463PrefixXYFound:
  ENDIF
  IF F47
 F47KillPreview:
+ IF XV
+ jmp XVPreview
+ ELSE
  lda BridgeX ; inactive EffectId under MUSIC_V4, room potential
  bmi F47FirstKill
  lda #0
@@ -29,6 +32,19 @@ F47FirstKill:
  and #$7f
  sta BridgeX
  rts
+ ENDIF ; XV
+ ENDIF
+ IF XV
+XVFloor:
+ sed
+ sec
+ lda #0
+ sbc ScoreBCD0
+ sta Life+4
+ lda #0
+ sbc ScoreBCD1
+ cld
+ jmp XVStoreHigh
  ENDIF
  ds $fac3-*,0
  ELSE
@@ -94,6 +110,19 @@ HealthColumnOpen:
  IF F47
 F47BCDLo:
  byte $60,$20,$80
+ IF XV
+XVLookupFar:
+ lda XVDeltaLo,y
+ sta Life+4
+ lda XVDeltaHi,y
+XVStoreHigh:
+ sta BridgeX
+ bpl XVSetSign
+ lda #$99
+XVSetSign:
+ sta XVSign
+ rts
+ ENDIF
  ELSE
 AudioEnvelope:
  lda EffectId

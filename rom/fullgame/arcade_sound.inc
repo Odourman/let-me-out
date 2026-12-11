@@ -36,8 +36,15 @@ F46RememberSide:
  beq F46StoreSide
  ldy Retry
  cpy #2
+ IF XV>=2
+ bne XVSideFallback
+ jmp XVPersist
+XVSideFallback:
+ ora #$a0 ; one extra continued opportunity after first success
+ ELSE
  beq F46StoreSide
  ora #$80
+ ENDIF
 F46StoreSide:
  sta NDir,x
  rts

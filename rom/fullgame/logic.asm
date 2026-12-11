@@ -1135,7 +1135,7 @@ F46ExtraStep:
  jsr F44ShotSubstep
  lda Shot
  beq F46StepDone
- IF F46=1
+ IF F46=1 && XV!=6
  lda FrameClock
  and #1
  beq F46StepDone
@@ -1609,6 +1609,10 @@ TouchLoop:
  IF F47
 F47DeathRollback:
  sta Life+4
+ IF XV
+ sta BridgeX
+ sta XVSign
+ ENDIF
  ENDIF
  lda #$5c
  sta AudioTicks

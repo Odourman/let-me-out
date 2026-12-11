@@ -53,15 +53,29 @@ BZCalc:
  bne BZStride
  ldy #1
  ELSE
+ IF XV>=5
+ ldy #2
+ ELSE
  ldy #1
+ ENDIF
  lda Hunt
  beq BZStride
  lda CapStart
+ IF XV>=3
+ cmp #2
+ bcc BZOuter
+ cmp #5
+ ELSE
  cmp #4
  bcc BZOuter
  cmp #8
+ ENDIF
  bcs BZOuter
+ IF XV>=3
+ ldy #3
+ ELSE
  ldy #2
+ ENDIF
  lda FrameClock
  lsr
  bcs BZStride
@@ -76,7 +90,11 @@ BZOuter:
  rol
  tax
  lda CapStart
+ IF XV>=3
+ cmp #5
+ ELSE
  cmp #8
+ ENDIF
  txa
  rol
  tax
@@ -160,7 +178,11 @@ BZNext:
  bpl BZPeer
  jmp BZPrepDone
 BZStrides:
+ IF XV>=3
+ byte 2,4,3,4
+ ELSE
  byte 1,4,2,3
+ ENDIF
 BZDirMask:
  byte 0,1,0,2
 BZChoose:
@@ -208,6 +230,10 @@ BZRetryCheck:
  tay
 BZRetryAccept:
  tya
+ ENDIF
+ IF XV>=4
+ ldx #0
+ stx Sound ; unit fallback, preserve direction in A
  ENDIF
  sta TryDir
  jmp FRetryContinue
@@ -503,6 +529,30 @@ F45Hold:
  lsr KeyState ; normalize freshly dropped key, never pick up while dying
 F45HoldReady:
  jmp F45AfterHold
+ ENDIF
+ IF XV
+ ORG $f8dc
+XVCompute:
+ cpy #5
+ bcs XVNonNegative
+ jmp XVNegative
+XVNonNegative:
+ lda PointsHi
+ cmp #$ff
+ bne XVLookup
+ lda Points
+ cmp #196
+ bcc XVLookup
+XVCap:
+ sed
+ lda #$35
+ sbc ScoreBCD0
+ sta Life+4
+ cld
+ lda #0
+ jmp XVStoreHigh
+XVLookup:
+ jmp XVLookupFar
  ENDIF
  IF * > $f900
  ERR

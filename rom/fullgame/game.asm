@@ -1,3 +1,6 @@
+ IFNCONST XV
+XV=0
+ ENDIF
  IFNCONST BZ
 BZ=0
  ENDIF
@@ -242,6 +245,7 @@ RoomNumber=$ba           ; reserved slot after the five live objects and key
 QueueY=$b4              ; seven entries, including sentinel
 QueueX=$bb
 QueueLo=$c2
+XVSign=QueueLo+5 ; 4 NPC + one key maximum, sentinel has no pointer
 QueueHi=$c9
 QueueColor=$d0
 P1Ptr=$d7
@@ -1586,20 +1590,38 @@ HudEnter:
  ORG $ffd6
 AggressiveStride:
  lda Hunt
+ IF XV>=5
+ beq XVPatrol
+ ELSE
  beq CurveDone
+ ENDIF
  lda CapStart
+ IF XV>=3
+ cmp #2
+ bcc CurveOuterJump
+ cmp #5
+ ELSE
  cmp #4
  bcc CurveOuterJump
  cmp #8
+ ENDIF
  bcs CurveOuterJump
  lda FrameClock
  lsr
  tya
  bcc CurveDouble
+ IF XV>=3
+ ora #12
+ ELSE
  ora #8
+ ENDIF
  bne CurveSet
 CurveDouble:
+ IF XV>=3
+ ora #8
+ ELSE
  ora #4
+ ENDIF
 CurveSet:
  tay
 CurveDone:

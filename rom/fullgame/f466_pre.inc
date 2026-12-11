@@ -126,10 +126,34 @@ F47PickupSound:
  lda #6
  sta AUDV0
  ; All actual pickups follow a carrier kill, so bit7 was cleared.
+ IF XV
+ jmp XVPreview
+ ELSE
  lda BridgeX
  sta Life+4
  rts
+ ENDIF
 F47InitPreview:
+ IF XV
+ lda #0
+ sta Life+4
+ jmp XVStoreHigh
+XVMagnitude:
+ byte 240,180,120,60,0
+XVDeltaLo:
+ byte $60,$20,$80,$40,0,$60
+XVDeltaHi:
+ byte $97,$98,$98,$99,0,0
+XVNegative:
+ lda PointsHi
+ bne XVNegLookup
+ lda Points
+ cmp XVMagnitude,y
+ bcs XVNegLookup
+ jmp XVFloor
+XVNegLookup:
+ jmp XVLookupFar
+ ELSE
  ; Potential is pending until first accepted android kill. No HUD change.
  lda PointsHi
  cmp #$ff
@@ -148,6 +172,7 @@ F47PreviewMark:
  ora #$80
  sta BridgeX
  rts
+ ENDIF ; XV
  ENDIF
  IF * > $f690
  ERR

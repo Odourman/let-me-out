@@ -46,6 +46,23 @@ F46Side:
  jmp FRetryContinue
  ENDIF
 ; A successful fallback retains direction for one further opportunity.
+ IF XV>=2
+XVPersist:
+ sta Tmp
+ lda NDir,x
+ and #$20
+ asl
+ asl
+ ora Tmp
+ jmp F46StoreSide
+ IF XV>=5
+XVPatrol:
+ tya
+ ora #4
+ tay
+ rts
+ ENDIF
+ ENDIF
  ELSE
 FRetry:
  lda PlanOrigin

@@ -1,8 +1,12 @@
 ; Points is permanent binary S; ScoreBCD is visible P. Preview backup
 ; is the idle fifth Life byte (never a live actor in F_FOUR).
 F47Commit:
+ IF XV
+ jsr F47InitPreview
+ ELSE
  lda #0
  sta Life+4
+ ENDIF
  tya
  beq F47CommitDone
  lda F47Gain,y
