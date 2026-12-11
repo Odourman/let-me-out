@@ -180,7 +180,7 @@ BZSet:
 BZNext:
  dex
  bpl BZPeer
- IF NAV=2
+ IF NAV>=2
  jmp NavEnter ; require completed BZ conflict scan
  ELSE
  jmp BZPrepDone

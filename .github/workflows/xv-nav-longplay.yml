@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [0, 2]
+        variant: [3]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -23,7 +23,7 @@ jobs:
           set -euxo pipefail
           sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- update && sudo apt-get install -y dasm
           (cd rom/fullgame; python3 build_finish.py --polish --new-gait --aggression 5 --fast-box --animation-polish --curve-audio --music-v4 --fair-key --dual-priority --fast-touch --event-priority --d3-planner --f-edge --f-horizontal --f-ai --f-four --f-miss --f-tail --f-yellow --f43 --f43-ddr --f44 2 --f45 --f46 1 --f461 --f462 --f463 --f464 --f465 --f466 3 --f47 --irp 6 --bz 4 --xv 5 --nav ${{ matrix.variant }} --dasm /usr/bin/dasm --out "$RUNNER_TEMP/f/build1")
-          case '${{ matrix.variant }}' in 0) expected=15c8f9e2c067e5d91ab6286e0219a3f1964163cbf2d038713e535a1792f21191;; 2) expected=77b08569a860d3793c05fc0aa5a2426f9dac8288447e7c4412b786284cf7f3e6;; esac
+          case '${{ matrix.variant }}' in 0) expected=15c8f9e2c067e5d91ab6286e0219a3f1964163cbf2d038713e535a1792f21191;; 3) expected=923fa9af3a1f3fcc9cf20f8f6e98a939a558ca3da220a04620dab640d15edde0;; esac
           echo "$expected  ""$RUNNER_TEMP/f/build1/let-me-out.bin" | sha256sum -c
       - name: Install stock pinned tools and original HEALTH probes
         run: |

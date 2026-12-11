@@ -28,11 +28,13 @@ F46Vertical:
  bcs F46Side
  lda #2
  bne F46Side
+ IF NAV!=3
 F46Back:
  lda TryDir
  clc
  adc #3
  bne F46Side
+ ENDIF
 F46Rotate:
  lda TryDir
  clc
@@ -49,10 +51,19 @@ F46Side:
  IF XV>=2
 XVPersist:
  sta Tmp
+ IF NAV=3
+ lda PlanOrigin
+ asl
+ lda #$40
+ bcs NavPersistStore
+ ENDIF
  lda NDir,x
  and #$20
  asl
  asl
+ IF NAV=3
+NavPersistStore:
+ ENDIF
  ora Tmp
  jmp F46StoreSide
  IF XV>=5

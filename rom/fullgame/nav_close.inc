@@ -3,7 +3,7 @@
 ; Called only after cache and BZ precomputation, no persistent bytes.
  ORG $ff09
 NavMain:
- IF NAV=2
+ IF NAV>=2
  ; Hybrid: direct horizontal chase within the same full-box row.
  lda TX
  cmp TY
@@ -22,8 +22,12 @@ NavSame:
  eor NY,x
  and #$f8
  bne NavPlayerY
+ IF NAV=3
+ jmp NavReturn ; same connected row: release sticky detour, direct pursuit
+ ELSE
  lda PX
  bne NavTargetX
+ ENDIF
 NavPlayerY:
  lda PY
  ELSE
