@@ -1,5 +1,7 @@
 """Pack the four frozen maps into independent page-addressed collision data."""
 import json
+import os
+from hashlib import sha256
 from hashlib import sha1
 from pathlib import Path
 
@@ -11,6 +13,10 @@ def load_maps(root: Path, here: Path):
     raw = (here/"evidence/B_OPEN_02.json").read_bytes()
     assert sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest() == "c32fc656fb5c60d16a5b73e4cea75f86df3e9621"
     by_id["B_OPEN_02"] = json.loads(raw)["grid"]
+    if os.environ.get("LMO_B_GEOMETRY", "0") == "1":
+        revised = (here/"evidence/B_OPEN_02_XV_B_ONLY.json").read_bytes()
+        assert sha256(revised).hexdigest() == "dae366c0e297e9ae048ddbf54c6b04c4c109f538b4d2fb195fea387cbb710ba4"
+        by_id["B_OPEN_02"] = json.loads(revised)["grid"]
     return {name: [row.replace('D', '#') for row in by_id[name]] for name in MAPS}
 
 def write_maps(root: Path, here: Path):
