@@ -1,0 +1,36 @@
+name: XV5 independent official smoke and Stella
+on:
+  push:
+    branches: [verification/xv5-b-only-independent-20261211]
+    paths: ['.github/workflows/verify-xv5.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          cd verification/xv5/ci
+          cat part* > kit.tar.gz
+          echo "$(cut -d' ' -f1 tool/*.sha256)  kit.tar.gz" | sha256sum -c
+          tar xf kit.tar.gz
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb xauth imagemagick libsdl2-2.0-0
+          if ! command -v magick; then
+            printf '%s\n' '#!/bin/bash' 'if [ "\$1" = import ]; then shift; exec /usr/bin/import "\$@"; fi' 'exec /usr/bin/convert "\$@"' > magick
+            chmod +x magick
+            export PATH="\$PWD:\$PATH"
+          fi
+          bash sh kit smoke
+          mkdir results rom fixtures
+          cp let-me-out.bin rom/
+          cp corpus*.json fixtures/
+          python3 test.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: XV5-smoke
+          path: |
+            verification/xv5/ci/results
+            verification/xv5/ci/smoke
