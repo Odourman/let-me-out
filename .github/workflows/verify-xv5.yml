@@ -13,7 +13,7 @@ jobs:
       - run: |
           cd verification/xv5/ci
           cat part* > kit.tar.gz
-          echo "$(cut -d' ' -f1 tool/*.sha256)  kit.tar.gz" | sha256sum -c
+          echo "ae8b407a53457589d302ed493bcbf1e5bcadb5631d758c9396be9ca2331561c3  kit.tar.gz" | sha256sum -c
           tar xf kit.tar.gz
           sudo apt-get update -qq
           sudo apt-get install -y xvfb xauth imagemagick libsdl2-2.0-0
