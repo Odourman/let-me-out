@@ -38,10 +38,14 @@ BZNoShotBudget:
 BZGo:
  jmp BZCalc
 BZPrepDone:
+ IF NAV=1
+ jmp NavEnter
+ ELSE
  IF BZ>=4
  jmp FinalPlanReturn
  ELSE
  jmp F466PreShot
+ ENDIF
  ENDIF
 BZCalc:
  lda NY,x
@@ -176,7 +180,11 @@ BZSet:
 BZNext:
  dex
  bpl BZPeer
+ IF NAV=2
+ jmp NavEnter ; require completed BZ conflict scan
+ ELSE
  jmp BZPrepDone
+ ENDIF
 BZStrides:
  IF XV>=3
  byte 2,4,3,4
@@ -202,6 +210,17 @@ BZChooseAbove:
  bne BZChooseStore
  ENDIF
 BZChooseTest:
+ IF NAV
+ lda PlanOrigin
+ bpl NavNoChoice
+ lsr
+ lsr
+ lsr
+ lsr
+ and #3
+ sta TryDir
+NavNoChoice:
+ ENDIF
  ldx TryDir
  lda BZDirMask,x
  bit PlanOrigin
@@ -429,10 +448,12 @@ FPrepDone:
  jmp FinalPlanReturn
  ENDIF
  ENDIF
+ IF NAV=0
 FToken:
  byte $80,$90,$a0,$b0,$c0
 FTokenLow:
  byte $00,$10,$20,$30,$40
+ ENDIF
  IF F43
 FireX:
  byte 3,6,6,3,0,0,0,0,7,7,7,7,3,6,6,3

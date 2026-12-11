@@ -1,3 +1,6 @@
+ IFNCONST NAV
+NAV=0
+ ENDIF
  IFNCONST F462
 F462=0
  ENDIF
@@ -719,10 +722,20 @@ F45VideoPlay:
  IF * > $ff76
  ERR
  ENDIF
+ IF NAV
+ include "nav_close.inc"
+ ENDIF
  ORG $ff76
 RoomVideoBank:
  sta $fff9
  jmp Overscan
+ IF NAV
+ ORG $ff7c
+NavL:
+ lda NavSpine,y
+NavLaneDone:
+ rts
+ ENDIF
  ORG $ff80
 Reset:
  sta $fff6
@@ -746,13 +759,32 @@ FinalPlanCall:
  ELSE
  sta $fff8
  ENDIF
+ IF NAV
+ ORG $ffa4
+NavReturn:
+ sta $fff8
+NavR:
+ lda #152
+ sec
+ sbc NavSpine,y
+ rts
+ ENDIF
  ORG $ffb0
  rts
+ IF NAV
+ ORG $ffb1
+NavC:
+ lda #76
+ rts
+ ENDIF
  ORG $ffb4
  rts
  IF POLISH
  ORG $ffb5
  sta $fff7
+ ENDIF
+ IF NAV
+ include "nav_close_tail.inc"
  ENDIF
  ORG $fffa
  word Reset,Reset,Reset

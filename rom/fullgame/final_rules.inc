@@ -1,4 +1,13 @@
 ; Shared packed mod-7/mod-5/mod-3 lookup. 256 exact byte inputs.
+ IF NAV
+ ORG $fb7c
+NavStride:
+ bit PlanOrigin
+ bvc NavFullStride
+ rts
+NavFullStride:
+ jmp AggressiveStride
+ ENDIF
  ORG $fb84
 FinalMod:
  tax

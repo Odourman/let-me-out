@@ -1,3 +1,6 @@
+ IFNCONST NAV
+NAV=0
+ ENDIF
  IFNCONST XV
 XV=0
  ENDIF
@@ -1537,6 +1540,11 @@ AggressiveStrideDone:
  IF CURVE_AUDIO && LOGIC_MAP && FINAL_GAME
  ORG $ffb5
 StartHuntAudio:
+ IF NAV
+NavEnter:
+ sta $fff6
+ ds 2,0
+ ELSE
  IF MUSIC_V4
  lda #1
  sta Hunt
@@ -1556,6 +1564,7 @@ StartHuntAudio:
 AlarmStartDone:
  rts
  ENDIF
+ ENDIF ; NAV
  IF EVENT_PRIORITY
 CommitPending:
  lsr

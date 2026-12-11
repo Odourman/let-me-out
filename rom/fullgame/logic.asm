@@ -1322,7 +1322,11 @@ F465PrepareStride:
  ; contained in their union, and cannot tunnel through an 8x9 actor.
  ; Quota(5) and the phase period(4 or 2) are coprime.
  IF AGGRESSION
+ IF NAV
+ jsr NavStride
+ ELSE
  jsr AggressiveStride
+ ENDIF
  IF F465
  tya
  and #12
