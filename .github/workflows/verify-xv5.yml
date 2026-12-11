@@ -15,12 +15,12 @@ jobs:
           cat part* > kit.tar.gz
           echo "ae8b407a53457589d302ed493bcbf1e5bcadb5631d758c9396be9ca2331561c3  kit.tar.gz" | sha256sum -c
           tar xf kit.tar.gz
-          sudo apt-get update -qq
+          sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- update -qq
           sudo apt-get install -y xvfb xauth imagemagick libsdl2-2.0-0
           if ! command -v magick; then
-            printf '%s\n' '#!/bin/bash' 'if [ "\$1" = import ]; then shift; exec /usr/bin/import "\$@"; fi' 'exec /usr/bin/convert "\$@"' > magick
+            printf '%s\n' '#!/bin/bash' 'if [ "$1" = import ]; then shift; exec /usr/bin/import "$@"; fi' 'exec /usr/bin/convert "$@"' > magick
             chmod +x magick
-            export PATH="\$PWD:\$PATH"
+            export PATH="$PWD:$PATH"
           fi
           bash sh kit smoke
           mkdir results rom fixtures
