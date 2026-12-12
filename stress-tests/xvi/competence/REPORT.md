@@ -1,0 +1,33 @@
+# XVI — competence supplement, 2026-12-12
+
+Disposition: COMPETENCE_PROGRESS_PASS_BOUNDED / FULL_CAMPAIGN_IN_PROGRESS / NO_PROMOTION. Not the final MAIN XVIII report. Authority: issue #31 comment 7655825942. Original run 48997940208 preserved without cancellation or duplication. At last read: qualification success, 6 campaign jobs running, 30 queued, no complete campaign jobs. Target remains 144 sessions, 36 20-minute longplays, >=1M actual regular frames per ROM; do not count targets as measured coverage.
+
+## Identity and reproduction
+Frozen ROM source b706c9bc28843dd4cf65f2ee73831c07b9f1c3c4; original campaign source 0331ffe43368739ed75044d6cf6b1a40f4e0cc82. External competence code commit 232af5e755794ad564c1865edffa0332d3a7cfd3. Runtime archive verified SHA e33b5517a7c6009191b4405eb11a926ae5b0c1ed50739e74db9c4f8bd36e4276; observer SHA 9f61c0e53ddbea8e0707a24f652274c5e9dc2460f343f06157bc4af42fbbdc5a. Original common toolchain SMOKE_PASS retained; no toolchain modifications. Source evidence archive fd28a6a601734242060025b0ea455661425bfd4c625774b4aad5e1c857eeca39. No game code, ROM, game AI, maps or rules changed. Agent decisions only RGB and static visible map/art templates; diagnostic RAM read after decision. No hidden carrier/RNG input. Cold start values are menu-wait timings, not internal RNG writes.
+
+## Positive control and progression
+Replay previous successful controller input in HUD: 4204 actual frames, 4203 regular, 12 pickups, 9 unlocks, 9 exits, 7 deaths, zero observed state divergence against previous trace. All four maps. Replay is not adaptive competence.
+Three initial revised agents at cold seed 97 (1800 frames each) achieved pickups/unlocks but zero exits. Door-crossing navigation fixed externally; both generations preserved. Strong v3 core: seeds 37,61,97, 1500/1500/1200 frames per style. All 9 sessions produced >=1 exit. Targeted C starts 21 and 29 added separately for speedrunner and score hunter. Results:
+| Agent | core regular | core active | core pickup/unlock/exit | core deaths | core max scores per seed | total exits A/B/C/D incl targeted |
+|---|---:|---:|---|---:|---|---|
+| expert | 4197 | 3901 | 9/8/8 | 4 | 180/0/60 | 2/1/2/3 |
+| speedrunner | 4197 | 3624 | 13/4/4 | 13 | 0/0/120 | 1/2/1/5 |
+| score-hunter | 4197 | 3822 | 10/6/6 | 7 | 0/0/60 | 1/2/1/4 |
+Target C adds speedrunner 5 exits, score-hunter 2 exits. Score-hunter seed29 picked up key but zero exits; preserve this negative. All 3 demonstrated physical progression on all 4 backgrounds, not perfect competence. Core exit rates per active minute ~7.39/3.98/5.65; expert currently outperforms intended speedrunner. Score hunter not proven score-optimal. Novice comparator seed97: 1199 regular,1079 active, 5 shots,1 death,123 blocked/still,0 pickups/exits, max score0. Three strong agents seed97: each 2 exits; max scores60/120/60; blocked/still 5/4/5. No claim of long-term balance or extra life performance.
+
+## Native AV and visibility
+19 completed new supplementary runs: 27600 actual frames, 27581 regular,25020 active, 19 startup35 lines, 19/19 sync + decoded exact PCM and video frame count, 14452444 regular audio samples, zero clipping. 373 shot starts; normal attack (frame-boundary TIA tuple) not observed on 190 (50.94%). This is not a proven per-shot suppression rate: overlap, priority, sampling granularity matter. Exact matched expert97 1200 frames B/HUD/DEATH: zero observed state/input divergence, B/HUD PCM identical. HUD/DEATH differ in 56218 PCM samples from 9.3908926 to 19.1634625 s; raw channel0 differs same number, channel1 zero. Eight AUDF0 frame-boundary register differences 19->8 at CSV zero-based 564–567,736–739, other logged registers equal. Later waveform difference consistent with phase continuation, not a new game logic divergence or proven audible defect.
+14 adaptive v3 native RGB audits: 44193 eligible actor-frames; 42187 match a known complete template, 1970 zero white without colored overlap, 27 zero white with colored overlap, 9 other white-present. Maximum consecutive zero-white observed 3 frames. These are visibility witnesses, not distinct proven defects: unknown exact owner/mask in overlapping scene, multiplexing and template matching limitations. No universal rendering PASS. Before/during/after evidence included. Score-hunter seed29 1062 zero-white of3947 eligible actor-frames, needs further review. No new ROM defects established from stalled external agent.
+Seven partial native AV highlight clips, all verified exact decoded concatenated PCM and frame counts: three strong styles, matched B/HUD/DEATH, death sound, HUD/menu/gameover/restart, agent-door negative control, expert score180, high-risk speedrunner. These do not replace required full montage of 12 or the 36 longplays.
+
+## Permanent evidence (Drive)
+All five uploaded, downloaded again, exact archive SHA verified. Four new bundles have per-entry size/SHA JSON and locally verified CRC and every manifest entry.
+- [v2 and positive control](https://drive.google.com/file/d/1zN8RGwQCi-p2W9kT7BW95M_9yinPJVhR/view) 8954215 bytes, 292 entries, da1f3016cda98c64172e64530bbfa656727709d65c80ac362252b85d85f328f8
+- [core and beginner](https://drive.google.com/file/d/1lPCgvjTFp3o7eFCpbuWjM6V6DXMZZYP5/view) 42706961 bytes,1564 entries, ddaaa22b120cf5f96fd13d361f2b6d04103f6b61d598f7d33329f445608eacda
+- [target C and matched](https://drive.google.com/file/d/1sS3lmlhYhCBhkupYdKjvmOaf9VgmLKU4/view) 26818395 bytes,941 entries, cb8a57b9bd48e8fad41086ca8fd9cb1d18f9cce894fd889b86c5b734467ce7ab
+- [analysis and seven clips](https://drive.google.com/file/d/1aqFmtWo7n6sjXYtpziWwgdlv4EG0HHv0/view) 17260715 bytes,196 entries,25ad8c90145880a0471e807bdb7b1497bbf7714912dafea0917707774d2807be
+- [qualified runtime](https://drive.google.com/file/d/1YTr_whsBdtP9ACoREPwgCT0KpgKFmTOF/view) 19336275 bytes,e33b5517a7c6009191b4405eb11a926ae5b0c1ed50739e74db9c4f8bd36e4276.
+Folder https://drive.google.com/drive/folders/16ZG11wBubas3AnwtzElWSZmvCcvYRhZJ. Raw traces, native PCM, video, identity, per-run manifest, analysis scripts and seed-room mapping included. Preserve all earlier qualification and negative evidence.
+
+## Open
+Original 36 jobs still active/queued. No complete 20-minute longplay verified at this checkpoint. Audit actual per-ROM and identity coverage, missing sessions, longplay media and matched traces after artifact availability. Complete final highlights, sound priority analysis, statistical balance and archive to permanent Drive. Supplement improved agents where necessary within existing scope; do not duplicate or cancel original run just because agent competence was limited. Final MAIN XVIII report only when actual full scope completed. No merge, release, or promotion.
