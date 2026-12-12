@@ -1,0 +1,113 @@
+name: XVI missing full-length playback derivatives
+on:
+  push:
+    branches: [stress-test/xvi-multi-personality-longplay]
+    paths: ['.github/workflows/xvi-playback-only.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  playback:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        include:
+          - variant: B
+            style: explorer
+          - variant: B
+            style: saboteur
+          - variant: HUD
+            style: beginner
+          - variant: HUD
+            style: casual
+          - variant: HUD
+            style: expert
+          - variant: HUD
+            style: speedrunner
+          - variant: HUD
+            style: pacifist
+          - variant: HUD
+            style: destroyer
+          - variant: HUD
+            style: score-hunter
+          - variant: HUD
+            style: survivor
+          - variant: HUD
+            style: camper
+          - variant: HUD
+            style: panic
+          - variant: HUD
+            style: explorer
+          - variant: HUD
+            style: saboteur
+          - variant: DEATH
+            style: beginner
+          - variant: DEATH
+            style: casual
+          - variant: DEATH
+            style: expert
+          - variant: DEATH
+            style: speedrunner
+          - variant: DEATH
+            style: pacifist
+          - variant: DEATH
+            style: destroyer
+          - variant: DEATH
+            style: score-hunter
+          - variant: DEATH
+            style: survivor
+          - variant: DEATH
+            style: camper
+          - variant: DEATH
+            style: panic
+          - variant: DEATH
+            style: explorer
+          - variant: DEATH
+            style: saboteur
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: XVI-stress-raw-${{ matrix.variant }}-${{ matrix.style }}
+          run-id: 48997940208
+          github-token: ${{ github.token }}
+          path: '${{ runner.temp }}/source'
+      - name: Validate source and create convenience playback (no emulation)
+        run: |
+          set -euxo pipefail
+          command -v ffmpeg
+          command -v ffprobe
+          cd "$RUNNER_TEMP/source/adaptive-101"
+          sha256sum -c SHA256SUMS.txt
+          mkdir -p "$RUNNER_TEMP/playback"
+          out="$RUNNER_TEMP/playback"
+          name='XVI-${{ matrix.variant }}-${{ matrix.style }}-20min'
+          sha256sum gameplay-native.mkv tia-trimmed.s16le identity.json >"$out/source-hashes.txt"
+          ffprobe -v error -count_packets -show_streams -show_format -of json gameplay-native.mkv >"$out/native-ffprobe.json"
+          ffmpeg -v error -i gameplay-native.mkv -map 0:a:0 -f s16le -acodec pcm_s16le - | sha256sum >"$out/native-decoded-pcm.sha"
+          ffmpeg -v error -y -i gameplay-native.mkv -map 0:v:0 -map 0:a:0 -vf scale=640:480:flags=neighbor,setsar=1 -c:v libx264 -preset veryfast -crf 22 -pix_fmt yuv420p -c:a aac -b:a 96k -fps_mode passthrough -movflags +faststart "$out/$name.mp4"
+          ffprobe -v error -count_packets -show_streams -show_format -of json "$out/$name.mp4" >"$out/playback-ffprobe.json"
+          python3 - "$out" "$name" '${{ matrix.variant }}' '${{ matrix.style }}' <<'PY'
+          import json,sys,pathlib,hashlib
+          d=pathlib.Path(sys.argv[1]);name,variant,style=sys.argv[2:]
+          source=json.loads(pathlib.Path('identity.json').read_text())
+          assert (source['variant'],source['style'],source['mode'],source['seed'])==(variant,style,'adaptive',101),source
+          assert source['sha256']=={'B':'afbcb864e7a0dcb017cc60d9c3fbb008687666d60134a9d7d0c76e82b3469149','HUD':'e22b375c3a0b8d3776c94f080436dc1a918cefdf077988df405fd47a5fea5390','DEATH':'204861e660d8c771157135e229ea395ffe89da7c1ef2aa23f397a5cbf9691248'}[variant]
+          p=json.loads((d/'native-ffprobe.json').read_text());q=json.loads((d/'playback-ffprobe.json').read_text())
+          pv=next(x for x in p['streams'] if x['codec_type']=='video');qv=next(x for x in q['streams'] if x['codec_type']=='video');qa=next(x for x in q['streams'] if x['codec_type']=='audio')
+          assert int(pv['nb_read_packets'])==int(qv['nb_read_packets'])==72120
+          pd=float(p['format']['duration']);qd=float(q['format']['duration']);assert abs(pd-qd)<0.1
+          assert (d/'native-decoded-pcm.sha').read_text().split()[0]==hashlib.file_digest(open('tia-trimmed.s16le','rb'),'sha256').hexdigest()
+          assert pathlib.Path('tia-trimmed.s16le').stat().st_size==72120*524*2
+          (d/'identity.json').write_text(json.dumps({'source':source,'source_run':48997940208,'native_packets':72120,'playback_packets':72120,'native_seconds':pd,'playback_seconds':qd,'codec':qv['codec_name'],'audio_codec':qa['codec_name'],'native_pcm_verified':True,'note':'H264/AAC viewing derivative, original native evidence unchanged'},indent=2))
+          PY
+          (cd "$out";sha256sum * >SHA256SUMS.txt.tmp;mv SHA256SUMS.txt.tmp SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: XVI-playback-${{ matrix.variant }}-${{ matrix.style }}
+          path: '${{ runner.temp }}/playback/'
+          retention-days: 14
+          compression-level: 0
