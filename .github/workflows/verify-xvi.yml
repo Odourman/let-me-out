@@ -1,0 +1,79 @@
+name: XVI independent official smoke and Stella
+on:
+  push:
+    branches: [verification/xvi-hud-independent-20261212]
+    paths: ['.github/workflows/verify-xvi.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          git fetch origin a1d193b106664311e2883f05d73fcd369c115818
+          git archive FETCH_HEAD verification/xv5/ci | tar x
+          cd verification/xv5/ci
+          cp ../../xvi/1.bin let-me-out.bin
+          sed -i "s/afbcb864e7a0dcb017cc60d9c3fbb008687666d60134a9d7d0c76e82b3469149/e22b375c3a0b8d3776c94f080436dc1a918cefdf077988df405fd47a5fea5390/" test.py
+          cat part* > kit.tar.gz
+          echo "ae8b407a53457589d302ed493bcbf1e5bcadb5631d758c9396be9ca2331561c3  kit.tar.gz" | sha256sum -c
+          tar xf kit.tar.gz
+          sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- update -qq
+          sudo apt-get install -y xvfb xauth imagemagick libsdl2-2.0-0
+          if ! command -v magick; then
+            printf '%s\n' '#!/bin/bash' 'if [ "$1" = import ]; then shift; exec /usr/bin/import "$@"; fi' 'exec /usr/bin/convert "$@"' > magick
+            chmod +x magick
+            export PATH="$PWD:$PATH"
+          fi
+          bash sh kit smoke
+          mkdir results rom fixtures
+          cp let-me-out.bin rom/
+          cp corpus*.json fixtures/
+          python3 test.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: XVI-smoke
+          path: |
+            verification/xv5/ci/results
+            verification/xv5/ci/smoke
+  pcm:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.0'
+          cache: false
+      - name: Build original Gopher observer with same-execution PCM
+        run: |
+          git clone --depth 1 --branch v0.57.2 https://github.com/JetSetIlly/Gopher2600.git "$RUNNER_TEMP/gopher"
+          cd "$RUNNER_TEMP/gopher"
+          mkdir -p cmd/lmoheadless
+          cp "$GITHUB_WORKSPACE/rom/fullgame/lmoheadless.go.txt" cmd/lmoheadless/main.go
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('hardware/television/television.go');s=p.read_text()
+          a='// process all pixel renderers\n'
+          assert s.count(a)==1
+          p.write_text(s.replace(a,'tv.flushAudioSignal()\n\t'+a))
+          PY
+          git diff >"$RUNNER_TEMP/gopher-capture.patch"
+          go build -o "$RUNNER_TEMP/observer" ./cmd/lmoheadless
+      - run: |
+          cd verification/xvi
+          export PYTHONPATH="$GITHUB_WORKSPACE/rom/fullgame"
+          mkdir out
+          cp "$RUNNER_TEMP/gopher-capture.patch" out
+          git -C "$RUNNER_TEMP/gopher" rev-parse HEAD >out/version
+          for i in 0 1 3;do
+            LMO_PCM_PREFIX="$PWD/out/tia$i" python3 match.py "$RUNNER_TEMP/observer" "$i.bin" out/m$i
+          done
+          cmp out/tia0.s16le out/tia1.s16le
+          cmp out/tia0.frames.csv out/tia1.frames.csv
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: XVI-PCM
+          path: verification/xvi/out
