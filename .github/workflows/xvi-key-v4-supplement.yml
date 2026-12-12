@@ -1,0 +1,184 @@
+name: XVI v4 key interpretation targeted qualification
+on:
+  push:
+    branches: [stress-test/xvi-multi-personality-longplay]
+    paths: ['.github/workflows/xvi-key-v4-supplement.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  witness:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - style: expert
+            prefix: 10842
+            trace_sha: fc84613c27872ee9bec4fc9fc02ca819aed7042510669b3341ddf88cddf44b00
+          - style: speedrunner
+            prefix: 4351
+            trace_sha: 3ad5a390df318eec83c54d9abcf4a48101cce942871b59381a3ef4e85770fdb8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: XVI-stress-qualified-runtime
+          run-id: 48997940208
+          github-token: ${{ github.token }}
+          path: '${{ runner.temp }}/runtime'
+      - name: Verify frozen runtime and protected source
+        run: |
+          set -euxo pipefail
+          git merge-base --is-ancestor b706c9bc28843dd4cf65f2ee73831c07b9f1c3c4 HEAD
+          bad=$(git diff --name-only b706c9bc28843dd4cf65f2ee73831c07b9f1c3c4 HEAD | grep -Ev '^stress-tests/xvi/|^\.github/workflows/xvi-(multi-personality|competent-longplays|key-v4-supplement)\.yml$' || true)
+          test -z "$bad"
+          (cd "$RUNNER_TEMP/runtime"; sha256sum -c SHA256SUMS.txt)
+          echo "9f61c0e53ddbea8e0707a24f652274c5e9dc2460f343f06157bc4af42fbbdc5a  $RUNNER_TEMP/runtime/observer" | sha256sum -c
+          echo "e22b375c3a0b8d3776c94f080436dc1a918cefdf077988df405fd47a5fea5390  $RUNNER_TEMP/runtime/HUD.bin" | sha256sum -c
+          chmod +x "$RUNNER_TEMP/runtime/observer"
+          sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- update
+          sudo apt-get install -y python3-opencv python3-pil python3-numpy libsdl2-2.0-0 libgl1 ffmpeg
+          ln -s "$RUNNER_TEMP/runtime" stress-tests/xvi/competence/runtime
+          python3 -m py_compile stress-tests/xvi/competence/{vision_agent,vision_agent_v4,run_vision_v4,witness_key_v4}.py
+      - uses: actions/download-artifact@v4
+        with:
+          name: XVI-competent-raw-HUD-${{ matrix.style }}-37
+          run-id: 49011949080
+          github-token: ${{ github.token }}
+          path: '${{ runner.temp }}/historical'
+      - name: Verify historical trace, replay exact joystick prefix, then RGB-only continuation
+        run: |
+          set -euxo pipefail
+          export LMO_SOURCE="$GITHUB_WORKSPACE"
+          t="$RUNNER_TEMP/historical/run/trace.jsonl.gz"
+          echo "${{ matrix.trace_sha }}  $t" | sha256sum -c
+          o="$RUNNER_TEMP/v4-witness";mkdir -p "$o"
+          python3 -u stress-tests/xvi/competence/witness_key_v4.py --style '${{ matrix.style }}' --trace "$t" --prefix ${{ matrix.prefix }} --frames 1200 --out "$o/run" 2>&1 | tee "$o/execution.log"
+      - name: Require actual unlock and exit in the live continuation
+        run: |
+          set -euxo pipefail
+          o="$RUNNER_TEMP/v4-witness/run"
+          (cd "$o"; sha256sum -c SHA256SUMS.txt)
+          python3 - "$o" <<'PY'
+          import json,sys,subprocess,hashlib
+          from pathlib import Path
+          o=Path(sys.argv[1]);s=json.loads((o/'summary.json').read_text())
+          assert s['prefix_match'] and s['first']['key']==2 and s['first']['unlock']==0
+          assert s['first_exit_pass'] and s['counts']['raster_262']==1200 and s['audio']['sync']
+          p=subprocess.check_output(['ffmpeg','-v','error','-i',str(o/'gameplay-native.mkv'),'-map','0:a:0','-f','s16le','-acodec','pcm_s16le','-'])
+          assert hashlib.sha256(p).hexdigest()==s['audio']['pcm_sha']
+          n=int(subprocess.check_output(['ffprobe','-v','error','-count_frames','-select_streams','v:0','-show_entries','stream=nb_read_frames','-of','csv=p=0',str(o/'gameplay-native.mkv')]))
+          assert n==1200 and len(p)==1200*524*2
+          print('NATIVE_KEY_WITNESS_EXIT_PASS')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: XVI-v4-witness-HUD-${{ matrix.style }}
+          path: '${{ runner.temp }}/v4-witness/'
+          retention-days: 14
+  cold:
+    needs: witness
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - style: expert
+            seed: 37
+            frames: 72121
+          - style: speedrunner
+            seed: 37
+            frames: 72121
+          - style: score-hunter
+            seed: 97
+            frames: 12001
+          - style: survivor
+            seed: 61
+            frames: 12001
+          - style: destroyer
+            seed: 97
+            frames: 12001
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: XVI-stress-qualified-runtime
+          run-id: 48997940208
+          github-token: ${{ github.token }}
+          path: '${{ runner.temp }}/runtime'
+      - name: Verify frozen runtime and protected source
+        run: |
+          set -euxo pipefail
+          git merge-base --is-ancestor b706c9bc28843dd4cf65f2ee73831c07b9f1c3c4 HEAD
+          bad=$(git diff --name-only b706c9bc28843dd4cf65f2ee73831c07b9f1c3c4 HEAD | grep -Ev '^stress-tests/xvi/|^\.github/workflows/xvi-(multi-personality|competent-longplays|key-v4-supplement)\.yml$' || true)
+          test -z "$bad"
+          (cd "$RUNNER_TEMP/runtime"; sha256sum -c SHA256SUMS.txt)
+          echo "9f61c0e53ddbea8e0707a24f652274c5e9dc2460f343f06157bc4af42fbbdc5a  $RUNNER_TEMP/runtime/observer" | sha256sum -c
+          echo "e22b375c3a0b8d3776c94f080436dc1a918cefdf077988df405fd47a5fea5390  $RUNNER_TEMP/runtime/HUD.bin" | sha256sum -c
+          chmod +x "$RUNNER_TEMP/runtime/observer"
+          sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- update
+          sudo apt-get install -y python3-opencv python3-pil python3-numpy libsdl2-2.0-0 libgl1 ffmpeg
+          ln -s "$RUNNER_TEMP/runtime" stress-tests/xvi/competence/runtime
+          python3 -m py_compile stress-tests/xvi/competence/{vision_agent,vision_agent_v4,run_vision_v4,witness_key_v4}.py
+      - name: Cold-start native HUD adaptive v4
+        run: |
+          set -euxo pipefail
+          export LMO_SOURCE="$GITHUB_WORKSPACE"
+          o="$RUNNER_TEMP/v4-cold";mkdir -p "$o"
+          python3 -u stress-tests/xvi/competence/run_vision_v4.py --style '${{ matrix.style }}' --seed ${{ matrix.seed }} --frames ${{ matrix.frames }} --variant HUD --out "$o/run" 2>&1 | tee "$o/execution.log"
+      - name: Separate media integrity from actual gameplay performance
+        if: always()
+        run: |
+          set -euxo pipefail
+          o="$RUNNER_TEMP/v4-cold";d="$RUNNER_TEMP/v4-audit";mkdir -p "$d"
+          if [ -f "$o/run/summary.json" ]; then
+            (cd "$o/run";sha256sum -c SHA256SUMS.txt)
+            python3 stress-tests/xvi/competence/analyze_runs.py "$o" "$d" --verify-media
+            python3 - "$o" "$d" '${{ matrix.frames }}' <<'PY'
+          import gzip,json,sys
+          from pathlib import Path
+          o,d=map(Path,sys.argv[1:3])
+          a=json.loads((d/'audit.json').read_text());assert len(a['completed'])==1 and not a['partial']
+          x=a['completed'][0];assert x['regular_frames']==int(sys.argv[3])-1 and not x['raster_deviations']
+          assert x['audio']['sync'] and x['media']['pcm_identical']
+          c=x['counts'];r=0;m=0;difficulty=0;levels=[];exits=[];lastmode=None;false_probes=0
+          with gzip.open(o/'run/trace.jsonl.gz','rt') as f:
+            for line in f:
+              row=json.loads(line);q=row['state'];b=row['policy'];active=q['mode']<128 and q['lives']>0 and q['done']==0
+              if active:
+                difficulty=max(difficulty,q['mode'])
+                if q['mode']!=lastmode:levels.append([row['frame'],q['mode'],q['score'],q['lives']]);lastmode=q['mode']
+              stuck=active and q['key']==2 and q['unlock']==0 and all(n[2]==0 for n in q['npcs']) and b['target']=='search' and not b['held']
+              r=r+1 if stuck else 0;m=max(m,r)
+              if active and b.get('belief')=='door_probe' and q['key']!=2:false_probes+=1
+              if 'exit' in row['events']:exits.append([row['frame'],q['room'],q['score'],q['lives'],q['mode']])
+          result=dict(regular_frames=x['regular_frames'],counts=c,scoremax=x['scoremax'],max_difficulty=difficulty,difficulty_transitions=levels,physical_exits=exits,longest_stale_search_after_pickup_all_dead=m,false_door_hypothesis_frames=false_probes,rooms=x['rooms'],progression_observed=all(c.get(k,0)>0 for k in ('pickup','unlock','exit')),sustained_progression_observed=difficulty>=3 and len(exits)>=3)
+          (d/'progression-gate.json').write_text(json.dumps(result,indent=2));print('OBSERVED_PROGRESSION',json.dumps(result))
+          PY
+            ffmpeg -v error -y -i "$o/run/gameplay-native.mkv" -vf scale=640:480:flags=neighbor,setsar=1 -c:v libx264 -preset veryfast -crf 22 -pix_fmt yuv420p -c:a aac -b:a 96k "$d/gameplay-full.mp4"
+            ffprobe -v error -show_streams -show_format -of json "$d/gameplay-full.mp4" >"$d/ffprobe-playback.json"
+            (cd "$d";sha256sum * >SHA256SUMS.txt.tmp;mv SHA256SUMS.txt.tmp SHA256SUMS.txt)
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: XVI-v4-raw-HUD-${{ matrix.style }}-${{ matrix.seed }}
+          path: '${{ runner.temp }}/v4-cold/'
+          retention-days: 14
+          compression-level: 6
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: XVI-v4-audit-HUD-${{ matrix.style }}-${{ matrix.seed }}
+          path: '${{ runner.temp }}/v4-audit/'
+          retention-days: 14
