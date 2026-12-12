@@ -49,7 +49,7 @@ def rgb_image(path,bounds):
     return out
 class Policy:
     def __init__(self,style,seed):
-        self.style=style;self.rng=random.Random(seed);self.last=None;self.player=None;self.visits=Counter();self.still=0;self.known_key=None;self.key_memory=0;self.tracked=[];self.last_wall=None
+        self.style=style;self.rng=random.Random(seed);self.last=None;self.player=None;self.visits=Counter();self.still=0;self.known_key=None;self.key_memory=0;self.tracked=[];self.last_wall=None;self.menu_fire=False;self.actor_age=0
         self.period=dict(beginner=27,casual=12,expert=4,speedrunner=3,pacifist=10,destroyer=5,**{'score-hunter':5},survivor=5,camper=18,panic=3,explorer=9,saboteur=2)[style]
     def decide(self,img,f):
         if img is None:return (None,f%32==0)
@@ -58,9 +58,9 @@ class Policy:
         wall=(R>100)&(R>G+25)&(G>B+15)&(B<120)
         wall[:15]=False;wall[191:]=False
         if wall.sum()<900:
-            self.player=None;self.known_key=None;self.tracked=[];return (None,f%32<self.period)
+            self.player=None;self.known_key=None;self.tracked=[];self.menu_fire=not self.menu_fire;return (None,self.menu_fire)
         # Exact Gopher palette separates visible yellow player and gold key.
-        yellow=(R>=220)&(G>=220)&(B>=30)&(B<=43)
+        yellow=(R>=220)&(G>=220)&(B<=43)
         gold=(R>=220)&(G>=220)&(B>=44)&(B<=80)
         white=(R>=220)&(G>=220)&(B>=220)
         for mask in (yellow,gold,white):mask[:23]=False;mask[184:]=False
@@ -71,8 +71,10 @@ class Policy:
         self.still=self.still+1 if self.player==p else 0;self.player=p
         self.visits[p[0]//12,p[1]//12]+=1
         actors=[q[:2] for q in nn if q[2]>=5]
-        if actors:self.tracked=actors
-        else:actors=self.tracked[:]
+        if actors:self.tracked=actors;self.actor_age=0
+        else:
+            self.actor_age+=1
+            actors=self.tracked[:] if self.actor_age<=3 else []
         key=gg[0][:2] if gg else None
         if key:self.known_key=key;self.key_memory=12
         elif self.key_memory>0:
@@ -216,7 +218,7 @@ def main():
     if a.mode=='matched':agent.rseed=a.seed%97
     (o/'identity.json').write_text(json.dumps(dict(variant=a.variant,sha256=sha(a.rom),style=a.style,seed=a.seed,mode=a.mode,frames_requested=a.frames,decision_input='RGB only' if a.mode=='adaptive' else 'fixed PRNG sequence',diagnostic='read-only after action; no hidden carrier/RNG',emulator_sha256=sha(a.emulator)),indent=2))
     video=subprocess.Popen(['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s','160x214','-r','31469/524','-i','-','-c:v','ffv1','-level','3','-pix_fmt','bgr0',str(o/'raw-video.mkv')],stdin=subprocess.PIPE) if a.video else None
-    counts=Counter(); rooms={i:Counter() for i in range(4)}; old=None;img=None;last_action=(None,False);current=(None,False);prev_img=None;pending=[];bad_saved=0;scoremax=0
+    counts=Counter(); rooms={i:Counter() for i in range(4)}; old=None;img=None;last_action=(None,False);current=(None,False);prev_img=None;pending=[];bad_saved=0;scoremax=0;input_hash=hashlib.sha256();state_hash=hashlib.sha256();rgb_hash=hashlib.sha256();menu_wait=32+a.seed%97
     try:
         with gzip.open(o/'trace.jsonl.gz','wt') as log, Session([str(a.emulator.resolve()),'HEADLESS',str(a.rom.resolve())],'xvi-stress',session_limit=20000) as s:
             s.receive(monotonic()+30)
@@ -224,8 +226,11 @@ def main():
             assert b'F6' in (o/'emulator.txt').read_bytes()
             for f in range(a.frames+1):
                 # Pixel-only decisions, with intentional personality-specific reaction periods.
-                if a.mode=='matched' or f%agent.period==0:
-                    current=agent.decide(img,f)
+                if a.mode=='matched':current=agent.decide(None,f)
+                elif f<menu_wait:current=(None,False)
+                elif f==menu_wait:current=(None,True)
+                elif f==menu_wait+1:current=(None,False)
+                elif f%agent.period==0:current=agent.decide(img,f)
                 d,fire=current; ld,lf=last_action
                 if d!=ld:
                     if ld:s.command('STICK LEFT NO'+ld)
@@ -281,12 +286,14 @@ def main():
                     counts[e]+=1
                     if room is not None:room[e]+=1
                 log.write(json.dumps(dict(frame=f,scanlines=lines,action=[d,fire],state=z,events=events,rgb_sha256=rgbhash),separators=(',',':'))+'\n')
+                input_hash.update(json.dumps([d,fire],separators=(',',':')).encode()+b'\n');state_hash.update(json.dumps([lines,z],sort_keys=True,separators=(',',':')).encode()+b'\n')
+                if rgbhash:rgb_hash.update(bytes.fromhex(rgbhash))
                 old=z
                 if f%1000==0:print(a.variant,a.style,a.seed,f,dict(counts),flush=True)
     finally:
         if video:
             video.stdin.close();assert video.wait()==0
-    (o/'summary.json').write_text(json.dumps(dict(counts=counts,rooms=rooms,scoremax=scoremax,final=old),indent=2))
+    (o/'summary.json').write_text(json.dumps(dict(counts=counts,rooms=rooms,scoremax=scoremax,final=old,input_sha256=input_hash.hexdigest(),state_sha256=state_hash.hexdigest(),rgb_sequence_sha256=rgb_hash.hexdigest()),indent=2))
     if a.pcm and a.video:
         rows=list(csv.DictReader((o/'tia.frames.csv').open()))
         assert len(rows)>=a.frames+1,(len(rows),a.frames+1)
