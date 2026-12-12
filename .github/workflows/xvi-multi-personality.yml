@@ -1,0 +1,195 @@
+name: XVI multi-personality native stress campaign
+on:
+  push:
+    branches: [stress-test/xvi-multi-personality-longplay]
+    paths: ['.github/workflows/xvi-multi-personality.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Native twin-source identity and pinned stock emulator
+        run: |
+          set -euxo pipefail
+          git merge-base --is-ancestor b706c9bc28843dd4cf65f2ee73831c07b9f1c3c4 HEAD
+          git diff --name-only b706c9bc28843dd4cf65f2ee73831c07b9f1c3c4 HEAD | grep -Ev '^stress-tests/xvi/|^\.github/workflows/xvi-multi-personality.yml$' && exit 1 || true
+          sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- update
+          sudo apt-get install -y dasm python3-pil python3-numpy libsdl2-2.0-0 libgl1 ffmpeg
+          mkdir -p "$RUNNER_TEMP/runtime" "$RUNNER_TEMP/qualification"
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o "$RUNNER_TEMP/runtime/stock"
+          chmod +x "$RUNNER_TEMP/runtime/stock"
+          echo "801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  $RUNNER_TEMP/runtime/stock" | sha256sum -c
+          export LMO_B_GEOMETRY=1
+          for variant in B HUD DEATH; do
+            case "$variant" in
+              B) export LMO_AVHUD=0 LMO_AVSOUND=0; expected=afbcb864e7a0dcb017cc60d9c3fbb008687666d60134a9d7d0c76e82b3469149;;
+              HUD) export LMO_AVHUD=1 LMO_AVSOUND=0; expected=e22b375c3a0b8d3776c94f080436dc1a918cefdf077988df405fd47a5fea5390;;
+              DEATH) export LMO_AVHUD=1 LMO_AVSOUND=2; expected=204861e660d8c771157135e229ea395ffe89da7c1ef2aa23f397a5cbf9691248;;
+            esac
+            rm -rf "$RUNNER_TEMP/f/build1"
+            (cd rom/fullgame; python3 build_finish.py --polish --new-gait --aggression 5 --fast-box --animation-polish --curve-audio --music-v4 --fair-key --dual-priority --fast-touch --event-priority --d3-planner --f-edge --f-horizontal --f-ai --f-four --f-miss --f-tail --f-yellow --f43 --f43-ddr --f44 2 --f45 --f46 1 --f461 --f462 --f463 --f464 --f465 --f466 3 --f47 --irp 6 --bz 4 --xv 5 --dasm /usr/bin/dasm --out "$RUNNER_TEMP/f/build1")
+            cp "$RUNNER_TEMP/f/build1/let-me-out.bin" "$RUNNER_TEMP/runtime/$variant.bin"
+            echo "$expected  $RUNNER_TEMP/runtime/$variant.bin" | sha256sum -c
+            rm -rf "$RUNNER_TEMP/f/build1"
+            (cd rom/fullgame; python3 build_finish.py --polish --new-gait --aggression 5 --fast-box --animation-polish --curve-audio --music-v4 --fair-key --dual-priority --fast-touch --event-priority --d3-planner --f-edge --f-horizontal --f-ai --f-four --f-miss --f-tail --f-yellow --f43 --f43-ddr --f44 2 --f45 --f46 1 --f461 --f462 --f463 --f464 --f465 --f466 3 --f47 --irp 6 --bz 4 --xv 5 --dasm /usr/bin/dasm --out "$RUNNER_TEMP/f/build1")
+            cmp "$RUNNER_TEMP/f/build1/let-me-out.bin" "$RUNNER_TEMP/runtime/$variant.bin"
+          done
+          python3 -m py_compile stress-tests/xvi/campaign.py
+          dasm 2>&1 | head -10 || true
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.0'
+          cache: false
+      - name: Qualify original same-execution TIA observer separately
+        run: |
+          set -euxo pipefail
+          git clone --depth 1 --branch v0.57.2 https://github.com/JetSetIlly/Gopher2600.git "$RUNNER_TEMP/gopher"
+          cd "$RUNNER_TEMP/gopher"
+          git rev-parse HEAD | tee "$RUNNER_TEMP/runtime/gopher-source-commit.txt"
+          grep -qx 2af86eb725739adbf3d9d45cea2ed69eea57da2a "$RUNNER_TEMP/runtime/gopher-source-commit.txt"
+          mkdir -p cmd/lmoheadless
+          cp "$GITHUB_WORKSPACE/rom/fullgame/lmoheadless.go.txt" cmd/lmoheadless/main.go
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('hardware/television/television.go');s=p.read_text()
+          a='// process all pixel renderers\n'
+          assert s.count(a)==1
+          p.write_text(s.replace(a,'tv.flushAudioSignal()\n\t'+a))
+          PY
+          git diff >"$RUNNER_TEMP/runtime/gopher-capture.patch"
+          go build -o "$RUNNER_TEMP/runtime/observer" ./cmd/lmoheadless
+          cd "$GITHUB_WORKSPACE"
+          q="$RUNNER_TEMP/qualification";r="$RUNNER_TEMP/runtime"
+          for variant in B HUD DEATH; do
+            python3 stress-tests/xvi/campaign.py --rom "$r/$variant.bin" --variant "$variant" --style casual --seed 1 --mode matched --frames 360 --video --emulator "$r/stock" --out "$q/$variant-stock"
+            python3 stress-tests/xvi/campaign.py --rom "$r/$variant.bin" --variant "$variant" --style casual --seed 1 --mode matched --frames 360 --video --pcm --emulator "$r/observer" --out "$q/$variant-observer"
+          done
+          python3 - "$q" <<'PY'
+          import json,sys,gzip
+          from pathlib import Path
+          p=Path(sys.argv[1])
+          for v in ('B','HUD','DEATH'):
+              a=p/(v+'-stock'); b=p/(v+'-observer')
+              assert gzip.open(a/'trace.jsonl.gz','rb').read()==gzip.open(b/'trace.jsonl.gz','rb').read(),v
+              s=json.loads((b/'summary.json').read_text())
+              assert s['counts'].get('active_frames',0)>100,(v,s)
+              assert json.loads((b/'audio-summary.json').read_text())['qualified_sync'],v
+          print('STOCK_OBSERVER_MATCH_3_OF_3')
+          PY
+      - name: Qualify twelve pixel-only agents on real HUD ROM
+        run: |
+          set -euxo pipefail
+          q="$RUNNER_TEMP/qualification";r="$RUNNER_TEMP/runtime"
+          for style in beginner casual expert speedrunner pacifist destroyer score-hunter survivor camper panic explorer saboteur; do
+            python3 stress-tests/xvi/campaign.py --rom "$r/HUD.bin" --variant HUD --style "$style" --seed 5 --mode adaptive --frames 300 --emulator "$r/observer" --out "$q/agent-$style"
+          done
+          python3 - "$q" <<'PY'
+          import json,sys
+          from pathlib import Path
+          p=Path(sys.argv[1]);runs=sorted(p.glob('agent-*'))
+          assert len(runs)==12
+          summaries=[json.loads((x/'summary.json').read_text()) for x in runs]
+          assert all(x['counts'].get('active_frames',0)>100 for x in summaries)
+          assert len(set(x['input_sha256'] for x in summaries))>=10
+          print('PIXEL_AGENT_PILOT_12_OF_12')
+          PY
+          (cd "$r"; sha256sum B.bin HUD.bin DEATH.bin stock observer gopher-source-commit.txt gopher-capture.patch >SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: XVI-stress-qualification
+          path: '${{ runner.temp }}/qualification/'
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: XVI-stress-qualified-runtime
+          path: '${{ runner.temp }}/runtime/'
+          retention-days: 14
+  campaign:
+    needs: qualify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        variant: [B, HUD, DEATH]
+        style: [beginner, casual, expert, speedrunner, pacifist, destroyer, score-hunter, survivor, camper, panic, explorer, saboteur]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: XVI-stress-qualified-runtime
+          path: '${{ runner.temp }}/runtime'
+      - name: Check runtime identity
+        run: |
+          set -euxo pipefail
+          r="$RUNNER_TEMP/runtime"
+          (cd "$r"; sha256sum -c SHA256SUMS.txt)
+          chmod +x "$r/observer"
+          sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- update
+          sudo apt-get install -y python3-pil python3-numpy libsdl2-2.0-0 libgl1 ffmpeg
+      - name: 20-minute adaptive longplay plus three independent seed controls
+        run: |
+          set -euxo pipefail
+          r="$RUNNER_TEMP/runtime";o="$RUNNER_TEMP/stress";mkdir -p "$o"
+          v='${{ matrix.variant }}';style='${{ matrix.style }}'
+          python3 stress-tests/xvi/campaign.py --rom "$r/$v.bin" --variant "$v" --style "$style" --mode adaptive --seed 101 --frames 72120 --video --pcm --emulator "$r/observer" --out "$o/adaptive-101"
+          python3 stress-tests/xvi/campaign.py --rom "$r/$v.bin" --variant "$v" --style "$style" --mode adaptive --seed 307 --frames 6000 --emulator "$r/observer" --out "$o/adaptive-307"
+          for seed in 401 409; do
+            python3 stress-tests/xvi/campaign.py --rom "$r/$v.bin" --variant "$v" --style "$style" --mode matched --seed "$seed" --frames 6000 --video --pcm --emulator "$r/observer" --out "$o/matched-$seed"
+          done
+      - name: Package summary, exact matched traces and preview clips
+        if: always()
+        run: |
+          set -eu
+          o="$RUNNER_TEMP/stress";d="$RUNNER_TEMP/summary";mkdir -p "$d"
+          for p in "$o"/*; do
+            [ -d "$p" ] || continue
+            n=$(basename "$p");mkdir -p "$d/$n"
+            for f in identity.json summary.json audio-summary.json SHA256SUMS.txt; do [ ! -f "$p/$f" ] || cp "$p/$f" "$d/$n/"; done
+            case "$n" in matched-*) [ ! -f "$p/trace.jsonl.gz" ] || cp "$p/trace.jsonl.gz" "$d/$n/";; esac
+            if [ -f "$p/gameplay-native.mkv" ]; then
+              ffmpeg -v error -y -i "$p/gameplay-native.mkv" -t 25 -vf scale=640:480:flags=neighbor,setsar=1 -c:v libx264 -preset fast -crf 15 -pix_fmt yuv420p -c:a aac -b:a 128k "$d/$n/preview.mp4"
+              ffprobe -v error -show_format -show_streams -of json "$p/gameplay-native.mkv" >"$d/$n/ffprobe.json"
+            fi
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: XVI-stress-raw-${{ matrix.variant }}-${{ matrix.style }}
+          path: '${{ runner.temp }}/stress/'
+          retention-days: 14
+          compression-level: 6
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: XVI-stress-summary-${{ matrix.variant }}-${{ matrix.style }}
+          path: '${{ runner.temp }}/summary/'
+          retention-days: 14
+  aggregate:
+    needs: campaign
+    if: always() && needs.campaign.result != 'skipped'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: XVI-stress-summary-*
+          path: '${{ runner.temp }}/summaries'
+      - name: Aggregate actual coverage and matched comparisons
+        run: |
+          python3 stress-tests/xvi/aggregate.py "$RUNNER_TEMP/summaries" "$RUNNER_TEMP/report"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: XVI-stress-aggregate
+          path: '${{ runner.temp }}/report/'
+          retention-days: 14
