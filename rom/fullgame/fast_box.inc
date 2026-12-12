@@ -101,6 +101,12 @@ FastBoxDone:
  rts
  ; Exact MUSIC_V4 shot event; no bank call or phase/RNG update.
 F461ShotSound:
+ IF AVSOUND & 1
+ ; Route shot events through existing sound bridge. Preserve exact footprint.
+ lda #0
+ jmp MusicBridge
+ ds 18,$ff
+ ELSE
  lda AudioTicks
  and #$f0
  bne F461SoundDone
@@ -114,6 +120,7 @@ F461ShotSound:
  sta AUDV0
 F461SoundDone:
  rts
+ ENDIF
  ELSE
 FastBoxBody:
  ; 8x9 covers exactly two tile rows and two or three columns.

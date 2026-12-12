@@ -1618,7 +1618,11 @@ F47DeathRollback:
  sta AudioTicks
  lda #12
  sta AUDC0
+ IF AVSOUND & 2
+ lda #8
+ ELSE
  lda #19
+ ENDIF
  sta AUDF0
  lda #8
  sta AUDV0

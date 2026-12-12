@@ -1,3 +1,6 @@
+ IFNCONST AVSOUND
+AVSOUND=0
+ ENDIF
  IFNCONST XV
 XV=0
  ENDIF
@@ -1653,6 +1656,26 @@ AggressivePatrol:
 AggressiveStrideDone:
  rts
  ENDIF
+ ENDIF
+ IF AVSOUND & 1 && BOOT_ONLY && D3_PLANNER
+ ORG $ffd6
+AVCheckShot:
+ lda AudioTicks
+ and #$f0
+ beq AVNormalShot
+ cmp #$10
+ bne AVReturnShot
+ ; Destroy remains on channel 0; bass is displaced for one update.
+ lda #12
+ sta AUDC1
+ lda #14
+ sta AUDF1
+ lda #5
+ sta AUDV1
+AVReturnShot:
+ jmp MusicReturn
+AVNormalShot:
+ jmp MusicShot
  ENDIF
  IF * > $fff6
  ERR

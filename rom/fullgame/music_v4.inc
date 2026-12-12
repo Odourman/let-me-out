@@ -14,9 +14,14 @@ MusicDispatch:
  ; Non-shot cues preempt immediately. A shot cannot interrupt a cue.
  tay
  bne MusicEvent
+ IF AVSOUND & 1
+ jmp AVCheckShot
+ ds 3,$ff
+ ELSE
  lda AudioTicks
  and #$f0
  bne MusicReturn
+ ENDIF
 MusicShot:
  ldy #0
 MusicEvent:
@@ -159,7 +164,11 @@ EffectPitch:
  byte 14,12,9,0 ; pickup: F4 Ab4 C5
  byte 19,14,14,0 ; unlock: C4 F4 F4
  byte 12,9,14,0 ; exit: Ab4 C5 F4
+ IF AVSOUND & 2
+ byte 8,24,29,0 ; experimental distinct high death onset, same tail
+ ELSE
  byte 19,24,29,0 ; death: C4 Ab3 F3
+ ENDIF
  byte 29,24,19,0 ; extra life: F3 Ab3 C4
 EffectVolume:
  byte 5,0,0,0

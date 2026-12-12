@@ -1,3 +1,6 @@
+ IFNCONST AVHUD
+AVHUD=0
+ ENDIF
 ; Standalone menu kernel in the reclaimed bank-1 R2 area.
 ; All dynamic row bytes are transient; Best0..2 are disjoint queue tails.
 MenuDL1=$91 ; inactive menu only, old NPC coordinates discarded by ResetGame
@@ -94,9 +97,14 @@ MenuReady:
  ldx #54
  jsr MenuBlankLines
 MenuExit:
+ IF AVHUD
+ jmp AVMenuExit
+ ds 4,$ff
+ ELSE
  sta WSYNC
  lda #$ff
  jmp GameBank
+ ENDIF
 MenuUnpackHi:
  pha
  and #15
@@ -270,6 +278,20 @@ MenuDigitLine:
  IF D3_PLANNER
  IF IRP>=3
  include "irp_rank.inc"
+ IF AVHUD
+ ORG $fce6
+AVMenuExit:
+ lda #0
+ sta Life+4
+ sta BridgeX
+ sta XVSign
+ sta WSYNC
+ lda #$ff
+ jmp GameBank
+ IF * > $fd00
+ ERR
+ ENDIF
+ ENDIF
  ENDIF
  include "d3_assist.inc"
  ENDIF
