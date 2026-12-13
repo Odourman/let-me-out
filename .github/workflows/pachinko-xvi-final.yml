@@ -37,6 +37,7 @@ jobs:
       - name: Exact source native twin and current symbols
         run: |
           set -euxo pipefail
+          git fetch --depth=1 origin b706c9bc28843dd4cf65f2ee73831c07b9f1c3c4
           git diff --exit-code b706c9bc28843dd4cf65f2ee73831c07b9f1c3c4 HEAD -- design rom/fullgame
           export LMO_B_GEOMETRY=1 LMO_AVHUD=1 LMO_AVSOUND=0
           cd rom/fullgame
@@ -63,6 +64,7 @@ jobs:
           curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
           chmod +x /workspace/.g5ar-env01/bin/gopher2600
           echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+          cp /workspace/.g5ar-env01/bin/gopher2600 /tmp/e/stock-gopher2600
           git clone --depth 1 --branch v0.57.2 https://github.com/JetSetIlly/Gopher2600.git /tmp/gopher
           git -C /tmp/gopher rev-parse HEAD >/tmp/e/gopher-source.txt
           mkdir -p /tmp/gopher/cmd/pachxvi
