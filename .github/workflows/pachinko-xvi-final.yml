@@ -1,0 +1,114 @@
+name: Pachinko XVI exact HUD final stress
+on:
+  push:
+    branches: [pachinko/xvi-hud-final-20261213]
+    paths: ['.github/workflows/pachinko-xvi-final.yml']
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.0'
+          cache: false
+      - name: Recover official V1 and fresh X11 smoke
+        run: |
+          set -euxo pipefail
+          git fetch origin a1d193b106664311e2883f05d73fcd369c115818
+          git archive FETCH_HEAD verification/xv5/ci | tar x
+          cd verification/xv5/ci
+          cat part* > kit.tar.gz
+          echo "ae8b407a53457589d302ed493bcbf1e5bcadb5631d758c9396be9ca2331561c3  kit.tar.gz" | sha256sum -c
+          tar xf kit.tar.gz
+          sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- update -qq
+          sudo apt-get install -y xvfb xauth imagemagick libsdl2-2.0-0 libgl1 python3-pil
+          if ! command -v magick; then
+            printf '%s\n' '#!/bin/bash' 'if [ "$1" = import ]; then shift; exec /usr/bin/import "$@"; fi' 'exec /usr/bin/convert "$@"' > magick
+            chmod +x magick
+            export PATH="$PWD:$PATH"
+          fi
+          mkdir -p /tmp/e
+          bash sh kit /tmp/e/smoke | tee /tmp/e/smoke.log
+          grep -x SMOKE_PASS /tmp/e/smoke.log
+      - name: Exact source native twin and current symbols
+        run: |
+          set -euxo pipefail
+          git diff --exit-code b706c9bc28843dd4cf65f2ee73831c07b9f1c3c4 HEAD -- design rom/fullgame
+          export LMO_B_GEOMETRY=1 LMO_AVHUD=1 LMO_AVSOUND=0
+          cd rom/fullgame
+          for n in 1 2; do
+            python3 build_finish.py --polish --new-gait --aggression 5 --fast-box --animation-polish --curve-audio --music-v4 --fair-key --dual-priority --fast-touch --event-priority --d3-planner --f-edge --f-horizontal --f-ai --f-four --f-miss --f-tail --f-yellow --f43 --f43-ddr --f44 2 --f45 --f46 1 --f461 --f462 --f463 --f464 --f465 --f466 3 --f47 --irp 6 --bz 4 --xv 5 --dasm "$GITHUB_WORKSPACE/verification/xv5/ci/kit/bin/dasm" --out "/tmp/e/build$n" | tee "/tmp/e/build$n.log"
+            echo "e22b375c3a0b8d3776c94f080436dc1a918cefdf077988df405fd47a5fea5390  /tmp/e/build$n/let-me-out.bin" | sha256sum -c
+          done
+          cmp /tmp/e/build1/let-me-out.bin /tmp/e/build2/let-me-out.bin
+          python3 - <<'PY'
+          from pathlib import Path
+          s={a[0]:a[1].lower() for line in Path('/tmp/e/build1/map-service.sym').read_text().splitlines() if len(a:=line.split())>=2}
+          expected={'Gameplay':'f154','F466PreShot':'f5ad','F466PreDone':'f604','F466UsePath':'f607','F44ShotSubstep':'f226','BZCalc':'f6c0','BZChoose':'f781','F47PickupSound':'f653','F461ShotSound':'f56f','F461SoundDone':'f585','F47CheckGate':'fe34'}
+          assert all(s[k]==v for k,v in expected.items()),s
+          from build import ROOT,HERE
+          from map_bank import load_maps
+          import json
+          Path('/tmp/e/maps.json').write_text(json.dumps(list(load_maps(ROOT,HERE).values())))
+          PY
+      - name: Direct observer and stock pin and RAM qualification
+        run: |
+          set -euxo pipefail
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo chown "$USER" /workspace/.g5ar-env01/bin
+          curl -fL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o /workspace/.g5ar-env01/bin/gopher2600
+          chmod +x /workspace/.g5ar-env01/bin/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  /workspace/.g5ar-env01/bin/gopher2600' | sha256sum -c
+          git clone --depth 1 --branch v0.57.2 https://github.com/JetSetIlly/Gopher2600.git /tmp/gopher
+          git -C /tmp/gopher rev-parse HEAD >/tmp/e/gopher-source.txt
+          mkdir -p /tmp/gopher/cmd/pachxvi
+          cp pachinko/xvi/runner.go.txt /tmp/gopher/cmd/pachxvi/main.go
+          (cd /tmp/gopher; go build -o /tmp/e/pachxvi ./cmd/pachxvi)
+          sha256sum /tmp/e/pachxvi >/tmp/e/observer.sha256
+          for p in diagonal progression; do
+            /tmp/e/pachxvi /tmp/e/build1/let-me-out.bin /tmp/e/maps.json 16121301 "$p" 1000 "/tmp/e/$p.jsonl" | tee "/tmp/e/$p-summary.log"
+            PYTHONPATH="$PWD/rom/fullgame" python3 pachinko/xvi/qualify.py /tmp/e/build1/let-me-out.bin "/tmp/e/$p.jsonl" "/tmp/e/$p-stock.jsonl" | tee "/tmp/e/$p-parity.log"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: PACH-XVI-qualified-observer
+          path: /tmp/e
+  natural:
+    needs: qualify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        profile: [rapid, panic, diagonal, close, corner, wall, blind, progression, keyhunt, cautious]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: PACH-XVI-qualified-observer
+          path: /tmp/observer
+      - name: Fresh controller-only stress (25000 regular per stream)
+        run: |
+          set -euxo pipefail
+          mkdir -p /tmp/result
+          chmod +x /tmp/observer/pachxvi
+          echo "$(cut -d' ' -f1 /tmp/observer/observer.sha256)  /tmp/observer/pachxvi" | sha256sum -c
+          echo 'e22b375c3a0b8d3776c94f080436dc1a918cefdf077988df405fd47a5fea5390  /tmp/observer/build1/let-me-out.bin' | sha256sum -c
+          set +e
+          /tmp/observer/pachxvi /tmp/observer/build1/let-me-out.bin /tmp/observer/maps.json 16121373 ${{ matrix.profile }} 25001 /tmp/result/frames.jsonl > /tmp/result/run.log 2>&1
+          code=$?
+          cat /tmp/result/run.log
+          sha256sum /tmp/result/frames.jsonl >/tmp/result/raw.sha256
+          gzip -1 /tmp/result/frames.jsonl
+          exit "$code"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: PACH-XVI-natural-${{ matrix.profile }}
+          path: /tmp/result
