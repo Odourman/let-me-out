@@ -187,6 +187,45 @@ BZDirMask:
  byte 0,1,0,2
 BZChoose:
  IF EMERGENCY
+ ; Fast strict recovery for non-vetoed desired directions. BZCalc writes
+ ; only bits 0..3, and FPrep clears PlanOrigin before every logic update.
+ lda PlanOrigin
+ cmp #5
+ bne BZChooseAbove
+ ldy TryDir
+ dey
+ beq BZEmergency
+BZStrictUp:
+ lda #3
+ bne BZChooseStore
+BZChooseAbove:
+ cmp #10
+ bne BZChooseTest
+ ldy TryDir
+ cpy #3
+ beq BZEmergency
+BZStrictDown:
+ lda #1
+ bne BZChooseStore
+BZChooseTest:
+ ldx TryDir
+ lda BZDirMask,x
+ bit PlanOrigin
+ beq BZChooseEnd
+BZEmergency:
+ jmp EmergencyGate
+BZHorizontal:
+ lda PX
+ cmp NX,x
+ lda #0
+ bcs BZChooseStore
+ lda #2
+BZChooseStore:
+ sta TryDir
+BZChooseEnd:
+ jmp F465PrepareStride
+ ELSE
+ IF EMERGENCY
  lda PlanOrigin
  beq BZChooseEnd
  jmp EmergencyGate
@@ -222,10 +261,23 @@ BZChooseStore:
  sta TryDir
 BZChooseEnd:
  jmp F465PrepareStride
+ ENDIF
 BZRetryCheck:
  IF BZ!=2
  ; A forbidden second vertical move becomes the other horizontal
  ; direction. There is still exactly the original two-attempt budget.
+ IF EMERGENCY
+ tax
+ lda BZDirMask,x
+ bit PlanOrigin
+ beq BZRetryAccept
+ lda TryDir
+ eor #2
+ bpl BZRetryStore
+BZRetryAccept:
+ txa
+BZRetryStore:
+ ELSE
  tay
  tax
  lda BZDirMask,x
@@ -236,6 +288,7 @@ BZRetryCheck:
  tay
 BZRetryAccept:
  tya
+ ENDIF
  ENDIF
  IF XV>=4
  ldx #0

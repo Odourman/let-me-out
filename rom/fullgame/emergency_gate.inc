@@ -1,14 +1,16 @@
-; Only actual render veto on desired vertical hunt. Preserve patrol/wall memory.
+; Call only after a genuine desired vertical veto; keep strict recovery
+; and horizontal fallback identical to original on rejected exceptions.
 EmergencyGate:
- ldx TryDir
- lda BZDirMask,x
- bit PlanOrigin
- beq EmergencyDefault
+ ldx Actor
  lda Hunt
  beq EmergencyDefault
- ldx Actor
  lda NDir,x
  bmi EmergencyDefault
  jmp EmergencyColumn
 EmergencyDefault:
- jmp BZChooseOriginal
+ lda PlanOrigin
+ cmp #5
+ bne EmergencyDefaultAboveJump
+ jmp BZStrictUp
+EmergencyDefaultAboveJump:
+ jmp EmergencyDefaultAbove

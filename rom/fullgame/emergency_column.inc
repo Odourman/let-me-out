@@ -9,3 +9,10 @@ EmergencyColumn:
 EmergencyFolded:
  ldy RoomNumber
  jmp EmergencyCompare
+; Second part of the reject dispatch fits the existing collision-table gap.
+EmergencyDefaultAbove:
+ cmp #10
+ bne EmergencyDefaultHorizontal
+ jmp BZStrictDown
+EmergencyDefaultHorizontal:
+ jmp BZHorizontal
