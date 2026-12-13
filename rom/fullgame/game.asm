@@ -1,3 +1,6 @@
+ IFNCONST RENDERGUARD
+RENDERGUARD=0
+ ENDIF
  IFNCONST SCOREFLOOR
 SCOREFLOOR=0
  ENDIF
@@ -447,7 +450,11 @@ FPrepBridge:
  IF F_AI
  ORG $ff26
  ; Bank1 VBLANK bridge: STA $FFF8 executes there, next PC here.
+ IF RENDERGUARD
+ jmp RGResult
+ ELSE
  ds 3,$ff
+ ENDIF
  jmp FPrep
  include "f_retry.inc"
  IF * > $ff76
@@ -1589,7 +1596,12 @@ CommitExitJump:
  ELSE
 HudEnter:
  sta $fff7
+ IF RENDERGUARD
+RGSwitch:
+ sta $fff6
+ ELSE
  ds 3,0
+ ENDIF
  ENDIF
  ENDIF
  IF CURVE_AUDIO && LOGIC_MAP && FINAL_GAME

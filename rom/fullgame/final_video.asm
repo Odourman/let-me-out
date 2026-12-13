@@ -1,3 +1,6 @@
+ IFNCONST RENDERGUARD
+RENDERGUARD=0
+ ENDIF
  IFNCONST F462
 F462=0
  ENDIF
@@ -719,6 +722,9 @@ F45VideoPlay:
  IF * > $ff76
  ERR
  ENDIF
+ IF RENDERGUARD
+ include "render_guard_video.inc"
+ ENDIF
  ORG $ff76
 RoomVideoBank:
  sta $fff9
@@ -753,6 +759,9 @@ FinalPlanCall:
  IF POLISH
  ORG $ffb5
  sta $fff7
+ ENDIF
+ IF RENDERGUARD
+ include "render_guard_tail.inc"
  ENDIF
  ORG $fffa
  word Reset,Reset,Reset
