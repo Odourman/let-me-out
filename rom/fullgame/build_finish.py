@@ -8,7 +8,7 @@ p=argparse.ArgumentParser();p.add_argument('--edge',choices=['top','bottom'],def
 subprocess.run(['python3','build.py','--dasm',str(a.dasm),'--edge',a.edge,'--blink','8','--logic-bank2','--progression','--dynamic-arcade'],cwd=HERE,check=True)
 # Native layout for the health-optimized simulation. Disable the old unused
 # bank-2 rendering planner, but preserve HUD and all simulation routines.
-flags=[f'-DSCOREFLOOR={int(os.environ.get("LMO_SCOREFLOOR","0"))}',f'-DAVSOUND={int(os.environ.get("LMO_AVSOUND","0"))}',f'-DXV={a.xv}',f'-DBZ={a.bz}',f'-DF47={int(a.f47)}',f'-DF466={a.f466}',f'-DF465={int(a.f465)}',f'-DF464={int(a.f464)}',f'-DF463={int(a.f463)}',f'-DF462={int(a.f462)}',f'-DF461={int(a.f461)}',f'-DF46={a.f46}',f'-DF45={int(a.f45)}',f'-DF44={a.f44}',f'-DF43={int(a.f43)}',f'-DF43_DDR={int(a.f43_ddr)}',f'-DF_GATE={int(a.f_gate)}',f'-DF_FOUR={int(a.f_four)}',f'-DEVENT_PRIORITY={int(a.event_priority)}',f'-DFAST_TOUCH={int(a.fast_touch)}',f'-DDUAL_PRIORITY={int(a.dual_priority)}',f'-DMUSIC_V4={int(a.music_v4)}',f'-DCURVE_AUDIO={int(a.curve_audio)}',f'-DPLAYER_WALK={int(a.animation_polish)}',f'-DFAST_BOX={int(a.fast_box)}',f'-DAGGRESSION={a.aggression}',f'-DPOLISH={int(a.polish)}','-DHEALTH_FAST_COLLISION=1','-DHEALTH_FAST_CARRIER=1','-DHEALTH_FAST_SPAWN=1','-DFINAL_GAME=1',f'-DFINAL_ARCADE={int(not a.four_room)}']
+flags=[f'-DAISTALL={int(os.environ.get("LMO_AISTALL","0"))}',f'-DSCOREFLOOR={int(os.environ.get("LMO_SCOREFLOOR","0"))}',f'-DAVSOUND={int(os.environ.get("LMO_AVSOUND","0"))}',f'-DXV={a.xv}',f'-DBZ={a.bz}',f'-DF47={int(a.f47)}',f'-DF466={a.f466}',f'-DF465={int(a.f465)}',f'-DF464={int(a.f464)}',f'-DF463={int(a.f463)}',f'-DF462={int(a.f462)}',f'-DF461={int(a.f461)}',f'-DF46={a.f46}',f'-DF45={int(a.f45)}',f'-DF44={a.f44}',f'-DF43={int(a.f43)}',f'-DF43_DDR={int(a.f43_ddr)}',f'-DF_GATE={int(a.f_gate)}',f'-DF_FOUR={int(a.f_four)}',f'-DEVENT_PRIORITY={int(a.event_priority)}',f'-DFAST_TOUCH={int(a.fast_touch)}',f'-DDUAL_PRIORITY={int(a.dual_priority)}',f'-DMUSIC_V4={int(a.music_v4)}',f'-DCURVE_AUDIO={int(a.curve_audio)}',f'-DPLAYER_WALK={int(a.animation_polish)}',f'-DFAST_BOX={int(a.fast_box)}',f'-DAGGRESSION={a.aggression}',f'-DPOLISH={int(a.polish)}','-DHEALTH_FAST_COLLISION=1','-DHEALTH_FAST_CARRIER=1','-DHEALTH_FAST_SPAWN=1','-DFINAL_GAME=1',f'-DFINAL_ARCADE={int(not a.four_room)}']
 # Reuse bank 1's actual HUD/init. Its old scheduler is not called by this renderer.
 # Reassemble with FINAL_GAME and original pinned spawn address.
 boot_labels={parts[0]:parts[1] for l in (HERE/'logic.sym').read_text().splitlines() if len(parts:=l.split())>=2}
@@ -181,7 +181,15 @@ if a.fast_box:
    if i==3 and a.f463:return emit(m[1],codes[i])+'F462MapSpare:\n include "f463_target.inc"\n ds $fc6e-*,0\n'
    return emit(m[1],codes[i])+emit(label,vals)+f' ds {110-len(codes[i])-len(vals)},0\n'
   source=re.sub(r'(Collision[A-D]_[A-Z_0-9]+):\n(?: byte [^\n]+\n)+',map_repl,source)
-  assert ix[0]==4;p.write_text(source)
+  assert ix[0]==4
+  if int(os.environ.get('LMO_AISTALL','0')):
+   assert a.bz==4 and a.xv==5 and len(pairs)==8
+   # Unused padding following the immutable collision dictionary bytes.
+   source=source.replace(' ds 26,0\n',' include "stall_choice.inc"\n ds $f96e-*,0\n',1)
+   source=source.replace(' ds 26,0\n',' include "stall_aligned.inc"\n ds $fa6e-*,0\n',1)
+   if int(os.environ.get('LMO_AISTALL','0'))==2:
+    source=source.replace(' ds 26,0\n',' include "stall_progress.inc"\n ds $fb6e-*,0\n',1)
+  p.write_text(source)
   tables=emit('RowOffset',[] if a.f466>=2 else [i//8 for i in range(176)])+emit('ColumnByte',[i//8 for i in range(40)])
   collision=collision[:collision.index('RowOffset:')]+tables+collision[start:]
   start=collision.index('ColumnMask:');end=collision.index('SpawnX:',start)

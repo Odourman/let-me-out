@@ -1,6 +1,9 @@
 ; Final F2: calculate all-peer vertical band delta in VBLANK, consume cheaply
 ; at the next scheduled hunt update. No extra RAM, no additional retries.
 ; Old D3-inactive bank2 Plan region only. F800 setup table retained.
+ IFNCONST AISTALL
+AISTALL=0
+ ENDIF
  include "final_alias.inc"
  ORG $f690
 Plan:
@@ -186,6 +189,12 @@ BZStrides:
 BZDirMask:
  byte 0,1,0,2
 BZChoose:
+ IF AISTALL
+ lda PlanOrigin
+ beq BZChooseEnd ; no separation conflict, identical direction
+ jmp StallChoice
+BZChooseOriginal:
+ ENDIF
  IF BZ!=2
  ; Strict recovery: when already intersecting and only one outward
  ; vertical direction is free, resolve even if greedy was horizontal.
@@ -429,10 +438,15 @@ FPrepDone:
  jmp FinalPlanReturn
  ENDIF
  ENDIF
+ IF AISTALL
+ ; FToken tables are unreachable with BZ=4, reclaim seven bytes.
+ ds $f7d1-*,0
+ ELSE
 FToken:
  byte $80,$90,$a0,$b0,$c0
 FTokenLow:
  byte $00,$10,$20,$30,$40
+ ENDIF
  IF F43
 FireX:
  byte 3,6,6,3,0,0,0,0,7,7,7,7,3,6,6,3
