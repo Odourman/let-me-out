@@ -1344,7 +1344,15 @@ F465PrepareStride:
  ; contained in their union, and cannot tunnel through an 8x9 actor.
  ; Quota(5) and the phase period(4 or 2) are coprime.
  IF AGGRESSION
+ IFCONST AISTALL
+ IF AISTALL>=4
+ jsr RefineProactive
+ ELSE
  jsr AggressiveStride
+ ENDIF
+ ELSE
+ jsr AggressiveStride
+ ENDIF
  IF F465
  tya
  and #12
@@ -1491,7 +1499,15 @@ NpcDone:
  rts
 TryAnother:
  IF F_AI
+ IFCONST AISTALL
+ IF AISTALL=3
+ jmp RefineRetry
+ ELSE
  jmp FRetry
+ ENDIF
+ ELSE
+ jmp FRetry
+ ENDIF
  IF F44=0
  ds 5,$ea
  ENDIF

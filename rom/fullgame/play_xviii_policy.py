@@ -18,8 +18,8 @@ from replay import peek
 from map_bank import load_maps,MAPS
 from build import ROOT,HERE
 from aperture_audit import native_picture,TV
-p=argparse.ArgumentParser();p.add_argument('rom',type=Path);p.add_argument('out',type=Path);p.add_argument('--exits',type=int,default=10);p.add_argument('--limit',type=int,default=14000);p.add_argument('--seed',type=int,default=1);p.add_argument('--menu-wait',type=int,default=24);p.add_argument('--video',action='store_true');p.add_argument('--exit-test',action='store_true');p.add_argument('--longplay',action='store_true');a=p.parse_args();a.out.mkdir(parents=True,exist_ok=False);out=a.out.resolve()
-record('identity',sha256=hashlib.sha256(a.rom.read_bytes()).hexdigest(),seed=a.seed,menu_wait=a.menu_wait,controller_only=True,policy="nearest-chebyshev-key-blind-v1",observation="read-only public-equivalent positions; no carrier/RNG; dropped key coordinates only")
+p=argparse.ArgumentParser();p.add_argument('rom',type=Path);p.add_argument('out',type=Path);p.add_argument('--exits',type=int,default=10);p.add_argument('--limit',type=int,default=14000);p.add_argument('--seed',type=int,default=1);p.add_argument('--policy',choices=['original','cautious'],default='original');p.add_argument('--menu-wait',type=int,default=24);p.add_argument('--video',action='store_true');p.add_argument('--exit-test',action='store_true');p.add_argument('--longplay',action='store_true');a=p.parse_args();a.out.mkdir(parents=True,exist_ok=False);out=a.out.resolve()
+record('identity',sha256=hashlib.sha256(a.rom.read_bytes()).hexdigest(),seed=a.seed,menu_wait=a.menu_wait,controller_only=True,policy="nearest-chebyshev-key-blind-v1" if a.policy=="original" else "nearest-chebyshev-cautious-v1",observation="read-only public-equivalent positions; no carrier/RNG; dropped key coordinates only")
 rng=random.Random(a.seed);maps=list(load_maps(ROOT,HERE).values());legal=[{(x,y) for y in range(8,160) for x in range(153) if walkable(rows,(x,y))} for rows in maps];index=0;counts=Counter();exits=0;deaths=0;active=0;restarts=0;direction=None;firing=False;last_room=None;last_lives=None
 video=None
 if a.video:video=subprocess.Popen(['ffmpeg','-hide_banner','-loglevel','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s','160x214','-r','60000/1001','-i','-','-vf','scale=640:480:flags=neighbor,setsar=1','-c:v','libx264','-preset','veryfast','-crf','16','-pix_fmt','yuv420p',str(out/'gameplay-silent.mp4')],stdin=subprocess.PIPE)
@@ -249,7 +249,7 @@ with Session([str(BIN),'HEADLESS',str(a.rom.resolve())],'key-blind',session_limi
   record("decision",frame=index,player=pos,target=target if key==0 and ordered else None,key=key,nearest=near)
   if not shot and not pressed:
    if key==0 and target[2]==255:shoot=aim_for(maps[room],pos,target)
-   if shoot is None and near<24:
+   if shoot is None and near<(24 if a.policy=="original" else 28):
     for t in sorted([q for q in npcs if q[2]==255],key=lambda q:max(abs(q[0]-pos[0]),abs(q[1]-pos[1]))):
      shoot=aim_for(maps[room],pos,t)
      if shoot:break
@@ -267,9 +267,9 @@ with Session([str(BIN),'HEADLESS',str(a.rom.resolve())],'key-blind',session_limi
   elif key==1:goals={q for q in legal[room] if abs(q[0]-keypos[0])<=7 and abs(q[1]-keypos[1])<=8}
   elif key==0 and target[2]==255:goals=firing_goals(room,target)
   else:goals=set()
-  trail=route(room,pos,goals,actors,11) if goals else []
-  if not trail and goals:trail=route(room,pos,goals,actors,8)
-  if near<13 or not trail:
+  trail=route(room,pos,goals,actors,(11 if a.policy=="original" else 14)) if goals else []
+  if not trail and goals:trail=route(room,pos,goals,actors,(8 if a.policy=="original" else 10))
+  if near<(13 if a.policy=="original" else 16) or not trail:
    d,n=retreat(room,pos,actors)
   else:
    d=trail[0];n=min(7,next((i for i,x in enumerate(trail) if x!=d),len(trail)))

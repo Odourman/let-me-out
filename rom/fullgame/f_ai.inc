@@ -138,6 +138,16 @@ BZPeer:
  lda SetupTable,y
  cmp TX
  bcs BZNext
+ IF AISTALL=5
+ ; A still holds SetupTable[peerY]; CMP carry survives LDA and ORA.
+ ; Exact same low four conflict bits, fewer repeated loads/stores.
+ cmp $de
+ lda PlanOrigin
+ ora #1
+ bcs BZSet
+ ora #4
+ bne BZSet
+ ELSE
  lda PlanOrigin
  ora #1 ; down increases an overlap or creates a new interval conflict
  sta PlanOrigin
@@ -147,6 +157,7 @@ BZPeer:
  lda PlanOrigin
  ora #4 ; currently conflicts with a peer below: may escape upward
  bne BZSet
+ ENDIF
 BZAbove:
  clc
  adc #9
@@ -189,7 +200,7 @@ BZStrides:
 BZDirMask:
  byte 0,1,0,2
 BZChoose:
- IF AISTALL
+ IF AISTALL=1 || AISTALL=2
  lda PlanOrigin
  beq BZChooseEnd ; no separation conflict, identical direction
  jmp StallChoice
@@ -199,7 +210,9 @@ BZChooseOriginal:
  ; Strict recovery: when already intersecting and only one outward
  ; vertical direction is free, resolve even if greedy was horizontal.
  lda PlanOrigin
+ IF AISTALL!=5
  and #15
+ ENDIF
  cmp #5
  bne BZChooseAbove
  lda #3
@@ -216,6 +229,18 @@ BZChooseTest:
  bit PlanOrigin
  beq BZChooseEnd
  ldx Actor
+ IF AISTALL=5
+ ; Only a previously horizontal actor with a new vertical greedy
+ ; direction reaches this branch. Before-hunt patrol keeps original
+ ; behavior because TryDir equals the remembered heading.
+ lda NDir,x
+ and #3
+ lsr
+ bcs BZOldSide
+ asl
+ bpl BZChooseStore
+BZOldSide:
+ ENDIF
  lda PX
  cmp NX,x
  lda #0
@@ -438,6 +463,11 @@ FPrepDone:
  jmp FinalPlanReturn
  ENDIF
  ENDIF
+ IF AISTALL>=3
+RefineFirst:
+ byte 25,25,37,37,0,13,45,37,37
+ ds $f7d1-*,0
+ ELSE
  IF AISTALL
  ; FToken tables are unreachable with BZ=4, reclaim seven bytes.
  ds $f7d1-*,0
@@ -446,6 +476,7 @@ FToken:
  byte $80,$90,$a0,$b0,$c0
 FTokenLow:
  byte $00,$10,$20,$30,$40
+ ENDIF
  ENDIF
  IF F43
 FireX:

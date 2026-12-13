@@ -29,10 +29,17 @@ F46Vertical:
  lda #2
  bne F46Side
 F46Back:
+ IF AISTALL>=4
+RefineOriginal:
+ ldx Actor
+ ldy TryDir
+ jmp AggressiveStride
+ ELSE
  lda TryDir
  clc
  adc #3
  bne F46Side
+ ENDIF
 F46Rotate:
  lda TryDir
  clc

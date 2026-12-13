@@ -187,8 +187,10 @@ if a.fast_box:
    # Unused padding following the immutable collision dictionary bytes.
    source=source.replace(' ds 26,0\n',' include "stall_choice.inc"\n ds $f96e-*,0\n',1)
    source=source.replace(' ds 26,0\n',' include "stall_aligned.inc"\n ds $fa6e-*,0\n',1)
-   if int(os.environ.get('LMO_AISTALL','0'))==2:
+   if int(os.environ.get('LMO_AISTALL','0'))>=2:
     source=source.replace(' ds 26,0\n',' include "stall_progress.inc"\n ds $fb6e-*,0\n',1)
+  if int(os.environ.get('LMO_AISTALL','0'))>=3:
+   source=source.replace(' ds $fc6e-*,0\n',' include "refine_tables_tail.inc"\n ds $fc6e-*,0\n',1)
   p.write_text(source)
   tables=emit('RowOffset',[] if a.f466>=2 else [i//8 for i in range(176)])+emit('ColumnByte',[i//8 for i in range(40)])
   collision=collision[:collision.index('RowOffset:')]+tables+collision[start:]

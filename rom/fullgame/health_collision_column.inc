@@ -131,6 +131,12 @@ SFFinishKill:
  rts
 SFKillFloor:
  jmp SFZero
+ IFCONST AISTALL
+ IF AISTALL>=3
+RefineEnd:
+ byte 36,56,77,48,0,60,60,52,72
+ ENDIF
+ ENDIF
  ds $fafd-*,0
  ELSE
 F47BCDLo:
