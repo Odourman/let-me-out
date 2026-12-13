@@ -1,19 +1,18 @@
-; Conservative, sufficient physical clearance: every living peer must
-; have a nonintersecting horizontal AABB. No change to physical collision.
-; Y holds the moving actor's right edge. Life>=128 is original live test.
+; Compute the upcoming vertical endpoint for the player's current Y sign.
+; Actual TryDir must match this sign at BZChoose; sign changes do not bypass.
+; TX = down endpoint + 9; $de = current Y + 9; Tile = exact stride.
 EmergencyPeer:
- cpx Quota
- beq EmergencyPeerNext
- lda Life,x
- bpl EmergencyPeerNext
- tya
+ ldy #$80
+ lda PY
+ cmp Tmp
+ bcs EmergencyDown
+ ldy #$c0
+ lda $de
  sec
- sbc NX,x
- cmp #15
- bcc EmergencyPeerReject
-EmergencyPeerNext:
- dex
- bpl EmergencyPeer
- jmp EmergencySet
-EmergencyPeerReject:
- jmp BZPrepDone
+ sbc Tile
+ bne EmergencyEndpoint
+EmergencyDown:
+ lda TX
+EmergencyEndpoint:
+ sta MapSavedY
+ jmp EmergencyPeerSetup

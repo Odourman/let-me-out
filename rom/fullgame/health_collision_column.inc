@@ -136,9 +136,8 @@ EmergencyPeerSetup:
  lda NX,x
  clc
  adc #7
- tay
- ldx #3
- jmp EmergencyPeer
+ sta Tile
+ jmp EmergencyScan
  ENDIF
  ds $fafd-*,0
  ELSE

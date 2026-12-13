@@ -1375,6 +1375,13 @@ RoomVideoBank:
  ENDIF
  ENDIF
 
+ IFCONST EMERGENCY
+ IF EMERGENCY && LOGIC_MAP
+ ; Unreachable bank-2 padding after RoomVideoBank's unconditional switch.
+BZStrides:
+ byte 2,4,3,4
+ ENDIF
+ ENDIF
  ORG $ff80
 Reset:
  sta $fff6

@@ -34,10 +34,11 @@ F464PeerBlockedHigh:
  sec
  rts
  IF EMERGENCY
-EmergencySet:
- lda PlanOrigin
- ora #$80
- sta PlanOrigin
+EmergencyScan:
+ jsr F464NpcPeerScan
+ bcs EmergencyScanReject
+ jmp EmergencySet
+EmergencyScanReject:
  jmp BZPrepDone
  ENDIF
  ELSE

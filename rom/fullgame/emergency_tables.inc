@@ -9,6 +9,6 @@ EmergencyColumnClear:
  beq EmergencyReject
  lda NDir,x
  bmi EmergencyReject
- jmp EmergencyPeerSetup
+ jmp EmergencyPeer
 EmergencyReject:
  jmp BZPrepDone

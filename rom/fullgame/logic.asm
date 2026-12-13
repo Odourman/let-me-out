@@ -1339,6 +1339,7 @@ F465PrepareStride:
  ldx Actor
 F465PrepareStrideActor:
  ldy TryDir
+F465StrideYReady:
  IF POLISH
  ; One scheduled actor per frame. A two-pixel cardinal displacement is
  ; safe when its start/end AABBs are valid: the intermediate box is

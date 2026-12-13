@@ -54,10 +54,19 @@ BZPrepDone:
  ENDIF
  IF EMERGENCY
 EmergencyYGuard:
+ ; Only prequalify if the intended vertical sign has a render veto.
+ lda PY
+ cmp Tmp
+ lda PlanOrigin
+ bcs EmergencyDownVeto
+ lsr
+EmergencyDownVeto:
+ lsr
+ bcc BZPrepDone
  ; Both possible vertical strides (at most four pixels) must remain
  ; inside the physical outer walls. 12..155 inclusive is sufficient.
  lda Tmp
- sec
+ ; Carry set by successful veto test.
  sbc #12
  cmp #144
  bcs BZPrepDone
@@ -232,18 +241,22 @@ BZNext:
  ELSE
  jmp BZPrepDone
  ENDIF
+ IF EMERGENCY=0
 BZStrides:
  IF XV>=3
  byte 2,4,3,4
  ELSE
  byte 1,4,2,3
  ENDIF
+ ENDIF
+ IF EMERGENCY=0
 BZDirMask:
  byte 0,1,0,2
+ ENDIF
 BZChoose:
  IF EMERGENCY
- ; A negative precomputed plan is eligible only in a clear column with
- ; no horizontally intersecting live peer. Clear the scratch flag before
+ ; A negative precomputed plan encodes the one physically clear vertical
+ ; direction, checked against actual TryDir. Clear scratch flag before
  ; the original move/retry. All non-eligible plans take ordinary BZ4.
  lda PlanOrigin
  bmi BZEligible
@@ -273,16 +286,18 @@ BZChooseStore:
 BZChooseEnd:
  jmp F465PrepareStrideActor
 BZEligible:
+ ; Only the actual post-player-update vertical direction qualified in
+ ; VBLANK may bypass BZ. High-only XOR preserves the original low plan.
+ ldy TryDir
+ eor EmergencyDirectionMask,y
+ sta PlanOrigin
+ cmp #16
+ bcc BZEligibleEnd
  and #15
  sta PlanOrigin
- ; Any desired vertical direction is unchanged when not vetoed; the
- ; strict 5/10 recovery only chooses that same non-vetoed vertical.
- ; Horizontal desires still use the original strict recovery/selection.
- lda TryDir
- lsr
- bcs BZChooseEnd
- lda PlanOrigin
  bpl BZPlain
+BZEligibleEnd:
+ jmp F465StrideYReady
  ELSE
  IF EMERGENCY
  lda PlanOrigin
@@ -585,6 +600,10 @@ F463PrefixNext:
  rts
 F463PrefixFound:
  jmp F463PrefixX
+ ENDIF
+ IF EMERGENCY
+BZDirMask:
+ byte 0,1,0,2
  ENDIF
  IF * > $f800
  ERR

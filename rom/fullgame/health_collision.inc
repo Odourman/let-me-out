@@ -2,6 +2,12 @@
 ; RIOT MapPtr low=0 is initialized in ActiveRoom; x/y bounds preserve old wrap
 ; behavior because TX/TY <=152/167 exactly characterize a complete 8x9 box.
 ; Scratch Tile and MapSavedY are dead outside this call; Tmp is preserved.
+ IFCONST EMERGENCY
+ IF EMERGENCY
+EmergencyDirectionMask:
+ byte 0,$80,0,$c0
+ ENDIF
+ ENDIF
  ORG $f9c5
 HealthHitBox:
  IF FAST_BOX

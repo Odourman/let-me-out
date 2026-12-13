@@ -1,7 +1,5 @@
-; VBLANK qualification, before the next original scheduled move.
+; Qualify immutable clear column before the exact physical peer scan.
 EmergencyGate:
- lda PlanOrigin
- beq EmergencyPrepReject
  ldx Quota
  lda NX,x
  cmp #77
@@ -11,5 +9,8 @@ EmergencyGate:
 EmergencyFolded:
  ldy RoomNumber
  jmp EmergencyCompare
-EmergencyPrepReject:
+EmergencySet:
+ tya
+ ora PlanOrigin
+ sta PlanOrigin
  jmp BZPrepDone
