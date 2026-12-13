@@ -33,6 +33,13 @@ F464PeerNext2:
 F464PeerBlockedHigh:
  sec
  rts
+ IF EMERGENCY
+EmergencySet:
+ lda PlanOrigin
+ ora #$80
+ sta PlanOrigin
+ jmp BZPrepDone
+ ENDIF
  ELSE
 ; First half of exact descending target scan, in formerly unused map slot.
 F463ScanFirst:

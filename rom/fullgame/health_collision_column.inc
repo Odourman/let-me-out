@@ -131,6 +131,15 @@ SFFinishKill:
  rts
 SFKillFloor:
  jmp SFZero
+ IF EMERGENCY
+EmergencyPeerSetup:
+ lda NX,x
+ clc
+ adc #7
+ tay
+ ldx #3
+ jmp EmergencyPeer
+ ENDIF
  ds $fafd-*,0
  ELSE
 F47BCDLo:

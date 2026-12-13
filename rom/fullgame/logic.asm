@@ -1337,6 +1337,7 @@ TryMove:
 F465PrepareStride:
  ENDIF
  ldx Actor
+F465PrepareStrideActor:
  ldy TryDir
  IF POLISH
  ; One scheduled actor per frame. A two-pixel cardinal displacement is

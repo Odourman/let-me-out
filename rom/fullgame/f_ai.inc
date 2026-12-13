@@ -27,21 +27,41 @@ BZAfterCache:
  ldy Shot
  beq BZNoShotBudget
  cmp #22
+ IF EMERGENCY
+ bcs BZCalc
+ bcc BZPrepDone
+ ELSE
  bcc BZPrepDone
  bcs BZGo
+ ENDIF
 BZNoShotBudget:
  cmp #19
  ELSE
  cmp #24
  ENDIF
+ IF EMERGENCY
+ bcs BZCalc
+ ELSE
  bcc BZPrepDone
 BZGo:
  jmp BZCalc
+ ENDIF
 BZPrepDone:
  IF BZ>=4
  jmp FinalPlanReturn
  ELSE
  jmp F466PreShot
+ ENDIF
+ IF EMERGENCY
+EmergencyYGuard:
+ ; Both possible vertical strides (at most four pixels) must remain
+ ; inside the physical outer walls. 12..155 inclusive is sufficient.
+ lda Tmp
+ sec
+ sbc #12
+ cmp #144
+ bcs BZPrepDone
+ jmp EmergencyGate
  ENDIF
 BZCalc:
  lda NY,x
@@ -102,21 +122,32 @@ BZOuter:
  ENDIF
 BZStride:
  sty Tile
+ IF EMERGENCY
+ lda Tmp
+ clc
+ adc #9
+ sta $de ; original end, legal Y+9 does not carry
+ adc Tile
+ sta TX ; downward candidate end
+ ELSE
  lda Tmp
  clc
  adc Tile
  adc #9 ; carry clear for legitimate Y<=159+4
  sta TX ; downward candidate end
+ ENDIF
  lda Tmp
  sec
  sbc Tile
  tay
  lda SetupTable,y
  sta TY ; upward candidate setup
+ IF EMERGENCY=0
  lda Tmp
  clc
  adc #9
  sta $de ; original end
+ ENDIF
  ldy Tmp
  lda SetupTable,y
  sta $ed ; original setup
@@ -135,6 +166,14 @@ BZPeer:
  lda SetupTable,y
  cmp TX
  bcs BZNext
+ IF EMERGENCY
+ ; A still contains the peer setup row. Share the existing bit setters.
+ cmp $de
+ bcc BZSameBelow
+ lda PlanOrigin
+ ora #1
+ bne BZSet
+ ELSE
  lda PlanOrigin
  ora #1 ; down increases an overlap or creates a new interval conflict
  sta PlanOrigin
@@ -144,12 +183,22 @@ BZPeer:
  lda PlanOrigin
  ora #4 ; currently conflicts with a peer below: may escape upward
  bne BZSet
+ ENDIF
 BZAbove:
  clc
  adc #9
  cmp TY
  bcc BZNext
  beq BZNext
+ IF EMERGENCY
+ cmp $ed
+ bcc BZAboveOnly
+ bne BZSameAbove
+BZAboveOnly:
+ lda PlanOrigin
+ ora #2
+ bne BZSet
+ ELSE
  tay
  lda PlanOrigin
  ora #2
@@ -160,11 +209,13 @@ BZAbove:
  lda PlanOrigin
  ora #8 ; currently conflicts with a peer above: may escape downward
  bne BZSet
+ ENDIF
 BZSame:
  ; Equal-Y injected/unexpected histories must not freeze. Stable ID
  ; breaks symmetry. Move the higher identity downward, lower upward.
  cpx Quota ; C=1 if peer has higher index
  bcc BZSameAbove
+BZSameBelow:
  lda PlanOrigin
  ora #5
  bne BZSet
@@ -176,7 +227,11 @@ BZSet:
 BZNext:
  dex
  bpl BZPeer
+ IF EMERGENCY
+ jmp EmergencyYGuard
+ ELSE
  jmp BZPrepDone
+ ENDIF
 BZStrides:
  IF XV>=3
  byte 2,4,3,4
@@ -187,34 +242,27 @@ BZDirMask:
  byte 0,1,0,2
 BZChoose:
  IF EMERGENCY
- ; Fast strict recovery for non-vetoed desired directions. BZCalc writes
- ; only bits 0..3, and FPrep clears PlanOrigin before every logic update.
+ ; A negative precomputed plan is eligible only in a clear column with
+ ; no horizontally intersecting live peer. Clear the scratch flag before
+ ; the original move/retry. All non-eligible plans take ordinary BZ4.
  lda PlanOrigin
+ bmi BZEligible
+BZPlain:
  cmp #5
  bne BZChooseAbove
- ldy TryDir
- dey
- beq BZEmergency
-BZStrictUp:
  lda #3
  bne BZChooseStore
 BZChooseAbove:
  cmp #10
  bne BZChooseTest
- ldy TryDir
- cpy #3
- beq BZEmergency
-BZStrictDown:
  lda #1
  bne BZChooseStore
 BZChooseTest:
- ldx TryDir
- lda BZDirMask,x
+ ; X is still Actor from UpdateNpc; Y is scratch.
+ ldy TryDir
+ lda BZDirMask,y
  bit PlanOrigin
  beq BZChooseEnd
-BZEmergency:
- jmp EmergencyGate
-BZHorizontal:
  lda PX
  cmp NX,x
  lda #0
@@ -223,7 +271,18 @@ BZHorizontal:
 BZChooseStore:
  sta TryDir
 BZChooseEnd:
- jmp F465PrepareStride
+ jmp F465PrepareStrideActor
+BZEligible:
+ and #15
+ sta PlanOrigin
+ ; Any desired vertical direction is unchanged when not vetoed; the
+ ; strict 5/10 recovery only chooses that same non-vetoed vertical.
+ ; Horizontal desires still use the original strict recovery/selection.
+ lda TryDir
+ lsr
+ bcs BZChooseEnd
+ lda PlanOrigin
+ bpl BZPlain
  ELSE
  IF EMERGENCY
  lda PlanOrigin
@@ -617,6 +676,10 @@ SFConvByte:
  dex
  bpl SFConvByte
  rts
+ IF EMERGENCY
+EmergencyCenter:
+ byte 56,77,60,72
+ ENDIF
  ds $f8ff-*,0
  ELSE
 XVCompute:

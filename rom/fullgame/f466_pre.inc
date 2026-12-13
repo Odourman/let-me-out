@@ -160,6 +160,10 @@ SFCap:
  lda #6
  sta XVSign
  rts
+ IF EMERGENCY
+EmergencyOuter:
+ byte 25,37,13,37
+ ENDIF
  ds $f68f-*,0
  ELSE
  IF XV
