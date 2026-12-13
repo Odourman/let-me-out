@@ -25,19 +25,38 @@ if a.video:video=subprocess.Popen(['ffmpeg','-hide_banner','-loglevel','error','
 FONT=[x.split() for x in ['111 101 101 101 111','010 110 010 010 111','111 001 111 100 111','111 001 111 001 111','101 101 111 001 001','111 100 111 001 111','111 100 111 101 111','111 001 010 010 010','111 101 111 101 111','111 101 111 001 111']]
 import os
 XV=int(os.environ.get("LMO_XV","0"))
+SCOREFLOOR=int(os.environ.get("LMO_SCOREFLOOR","0"))
 def decimal(q):
  assert all((x&15)<10 and x>>4<10 for x in q),q
  return sum(((x>>4)*10+(x&15))*100**i for i,x in enumerate(q))
 def score_state(s):
  q=peek(s,[0xaa,0xab,0xe0,0xe1,0xe2,0xe3,0xac,0xc8,0xcf,0xd6,0xaf,0xb3,*range(0xa0,0xa5),0xa9,0xf7,0xc7])
- if not XV: visible=decimal(q[2:5])+decimal([q[16]])
+ if SCOREFLOOR:
+  visible=decimal(q[2:5]) if q[17]>=128 or not q[6] or q[11]!=0 else decimal([q[16],q[18],q[19]])
+  assert decimal(q[2:5])==q[0]+256*q[1],q
+ elif not XV: visible=decimal(q[2:5])+decimal([q[16]])
  elif q[17]>=128 or not q[6] or q[11]!=0: visible=decimal(q[2:5])
  else:
   offset=decimal([q[16],q[18],q[19]])
   if q[19]>=128:offset-=1000000
   visible=decimal(q[2:5])+offset
  return dict(S=q[0]+256*q[1],P=visible,G=q[5],lives=q[6],best=decimal(q[7:10]),key=q[10],done=q[11],life=q[12:16],preview=q[16],mode=q[17])
-def verify_score(q):
+def verify_score(q,before):
+ if SCOREFLOOR:
+  assert 0<=q['P']<=65535 and q['best']>=q['S'] and q['G']>=q['S']//500,q
+  if before['mode']>=128 or before['done']!=0 or not before['lives']:
+   assert q['P']==q['S'],(before,q)
+  elif q['done']>=3 or q['lives']<before['lives']:
+   assert q['P']==q['S']==before['S'],(before,q)
+  else:
+   expected=before['P']
+   for old,new in zip(before['life'],q['life']):
+    if old>=128 and new<128: expected=max(0,expected-60)
+   if before['key']==1 and q['key']==2: expected=min(65535,expected+120)
+   if q['done']==1: expected=min(65535,expected+120)
+   assert q['P']==expected,(before,q,expected)
+   assert q['S']==(expected if q['done']==1 else before['S']),(before,q)
+  return
  if q['mode']<128 and q['lives']>0 and q['done']==0:
   R=120*int(q['key']==2)-60*sum(x<128 for x in q['life'])
   expect=max(0,min(65535,q['S']+R)) if XV else min(65535,q['S']+max(0,R))
@@ -83,7 +102,7 @@ with Session([str(BIN),'HEADLESS',str(a.rom.resolve())],'key-blind',session_limi
    rgb=native_picture(im,(int(b[1]),int(b[2])))
    after=score_state(s)
    if total==262:
-    verify_score(after)
+    verify_score(after,before)
     if before['mode']<128 and (before['lives']>0 or before['done']>=3):
      audit_pixels(rgb,before);kind='gameplay-score-pixels'
     elif before['mode']<128 and before['lives']==0:

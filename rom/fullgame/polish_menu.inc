@@ -281,10 +281,20 @@ MenuDigitLine:
  IF AVHUD
  ORG $fce6
 AVMenuExit:
+ IF SCOREFLOOR
+ ; Inactive menu uses C7/F7 as digit scratch; restore absolute P=S.
+ lda ScoreBCD0
+ sta Life+4
+ lda ScoreBCD1
+ sta BridgeX
+ lda ScoreBCD2
+ sta XVSign
+ ELSE
  lda #0
  sta Life+4
  sta BridgeX
  sta XVSign
+ ENDIF
  sta WSYNC
  lda #$ff
  jmp GameBank

@@ -126,6 +126,9 @@ F47PickupSound:
  lda #6
  sta AUDV0
  ; All actual pickups follow a carrier kill, so bit7 was cleared.
+ IF SCOREFLOOR
+ jmp SFAdd120
+ ELSE
  IF XV
  jmp XVPreview
  ELSE
@@ -133,7 +136,32 @@ F47PickupSound:
  sta Life+4
  rts
  ENDIF
+ ENDIF ; SCOREFLOOR
 F47InitPreview:
+ IF SCOREFLOOR
+ lda ScoreBCD0
+ sta Life+4
+ lda ScoreBCD1
+ sta BridgeX
+ lda ScoreBCD2
+ sta XVSign
+ rts
+SFZero:
+ lda #0
+ sta Life+4
+ sta BridgeX
+ sta XVSign
+ rts
+SFCap:
+ lda #$35
+ sta Life+4
+ lda #$55
+ sta BridgeX
+ lda #6
+ sta XVSign
+ rts
+ ds $f68f-*,0
+ ELSE
  IF XV
  lda #0
  sta Life+4
@@ -173,6 +201,7 @@ F47PreviewMark:
  sta BridgeX
  rts
  ENDIF ; XV
+ ENDIF ; SCOREFLOOR
  ENDIF
  IF * > $f690
  ERR

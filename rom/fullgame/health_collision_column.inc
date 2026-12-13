@@ -19,6 +19,20 @@ F463PrefixXYFound:
  ENDIF
  IF F47
 F47KillPreview:
+ IF SCOREFLOOR
+ ; Native distinct accepted kill, clamp at this event, discard unapplied debit.
+ sed
+ sec
+ lda Life+4
+ sbc #$60
+ sta Life+4
+ lda BridgeX
+ sbc #0
+ sta BridgeX
+ lda XVSign
+ sbc #0
+ jmp SFFinishKill
+ ELSE
  IF XV
  jmp XVPreview
  ELSE
@@ -33,8 +47,9 @@ F47FirstKill:
  sta BridgeX
  rts
  ENDIF ; XV
+ ENDIF ; SCOREFLOOR
  ENDIF
- IF XV
+ IF XV && SCOREFLOOR=0
 XVFloor:
  sed
  sec
@@ -108,6 +123,16 @@ HealthColumnOpen:
  IF CURVE_AUDIO
  ORG $fae9
  IF F47
+ IF SCOREFLOOR
+SFFinishKill:
+ cld
+ bcc SFKillFloor
+ sta XVSign
+ rts
+SFKillFloor:
+ jmp SFZero
+ ds $fafd-*,0
+ ELSE
 F47BCDLo:
  byte $60,$20,$80
  IF XV
@@ -123,6 +148,7 @@ XVSetSign:
  sta XVSign
  rts
  ENDIF
+ ENDIF ; SCOREFLOOR
  ELSE
 AudioEnvelope:
  lda EffectId

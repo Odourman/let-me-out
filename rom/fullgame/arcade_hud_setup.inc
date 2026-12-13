@@ -23,9 +23,20 @@ HudStart:
  lda Life+4
  sed
  clc
+ IF SCOREFLOOR
+ bit ScoreBCD0 ; exact former instruction length and cycles, P already absolute
+ ELSE
  adc ScoreBCD0
+ ENDIF
  tax
  sta WSYNC
+ IF SCOREFLOOR
+ lda BridgeX
+ bit ScoreBCD1
+ tay
+ lda XVSign
+ bit ScoreBCD2
+ ELSE
  lda ScoreBCD1
  IF XV
  adc BridgeX
@@ -38,6 +49,7 @@ HudStart:
  adc XVSign
  ELSE
  adc #0
+ ENDIF
  ENDIF
  sta HudD0
  cld

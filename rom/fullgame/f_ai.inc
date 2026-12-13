@@ -532,6 +532,29 @@ F45HoldReady:
  ENDIF
  IF XV
  ORG $f8dc
+ IF SCOREFLOOR
+; Convert committed packed decimal into binary Points for exact legacy representation.
+SFConvert:
+ lda ScoreBCD2
+ sta Points
+ lda #0
+ sta PointsHi
+ ldx #1
+SFConvByte:
+ lda ScoreBCD0,x
+ lsr
+ lsr
+ lsr
+ lsr
+ jsr SFConvDigit
+ lda ScoreBCD0,x
+ and #15
+ jsr SFConvDigit
+ dex
+ bpl SFConvByte
+ rts
+ ds $f8ff-*,0
+ ELSE
 XVCompute:
  cpy #5
  bcs XVNonNegative
@@ -553,6 +576,7 @@ XVCap:
  jmp XVStoreHigh
 XVLookup:
  jmp XVLookupFar
+ ENDIF ; SCOREFLOOR
  ENDIF
  IF * > $f900
  ERR

@@ -1,5 +1,21 @@
  ORG $fb6e
  IF F47
+ IF SCOREFLOOR
+; Compare absolute packed decimal P to 65535, lexicographically with borrow.
+SFCapCheck:
+ cld
+ lda #$35
+ cmp Life+4
+ lda #$55
+ sbc BridgeX
+ lda #6
+ sbc XVSign
+ bcc SFCapOver
+ rts
+SFCapOver:
+ jmp SFCap
+ ds $fb84-*,0
+ ELSE
  IF XV
 XVPreview:
  jsr F47CountAlive
@@ -26,6 +42,7 @@ F47Subtract60:
  cld
  rts
  ENDIF ; XV
+ ENDIF ; SCOREFLOOR
  ELSE
 ArcadeBCDSubtract:
  sed

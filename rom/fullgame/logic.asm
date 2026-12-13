@@ -794,7 +794,11 @@ CommitExit:
  jsr ArcadeSound
  ENDIF
  IF F47
+ IF SCOREFLOOR
+ jsr SFAdd120 ; physical exit only, after existing event priority
+ ELSE
  jsr F47CountAlive
+ ENDIF
  jsr F47Commit
  jsr PolishBest
  jsr ArcadeLifeCheck
@@ -897,6 +901,23 @@ NoPickup:
 
  IF F47
 ; Count actual surviving actors. Death animation already counts as killed.
+ IF SCOREFLOOR
+; Absolute current P, packed BCD, not a signed delta.
+SFAdd120:
+ sed
+ clc
+ lda Life+4
+ adc #$20
+ sta Life+4
+ lda BridgeX
+ adc #1
+ sta BridgeX
+ lda XVSign
+ adc #0
+ sta XVSign
+ jmp SFCapCheck
+ ds $f301-*,0
+ ELSE
 F47CountAlive:
  ldy #0
  lda Life
@@ -916,6 +937,7 @@ F47Count3:
  iny
 F47CountDone:
  rts
+ ENDIF
  ELSE
 AddScore:
  IF ARCADE
@@ -1608,10 +1630,17 @@ TouchLoop:
  sta AudioTicks
  IF F47
 F47DeathRollback:
+ IF SCOREFLOOR
+ jsr F47InitPreview ; restore exact committed score before death rendering
+ nop
+ nop
+ nop
+ ELSE
  sta Life+4
  IF XV
  sta BridgeX
  sta XVSign
+ ENDIF
  ENDIF
  ENDIF
  lda #$5c
