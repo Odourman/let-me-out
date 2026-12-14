@@ -108,7 +108,7 @@ for group,bank in [(0,'video'),(1,'room-video')]:
   for n in (1,2): data.append(f'PF{n}Lo:\n byte <PF{n}Map0,<PF{n}Map1\nPF{n}Hi:\n byte >PF{n}Map0,>PF{n}Map1\n')
  if a.f43: data.append(emit('RoomPFStarts',[1,23,45,67]))
  (HERE/'final_data.inc').write_text(''.join(data))
- subprocess.run([a.dasm,'final_video.asm',f'-DF462={int(a.f462)}',f'-DF46={a.f46}',f'-DF45={int(a.f45)}',f'-DF43={int(a.f43)}',f'-DF43_DDR={int(a.f43_ddr)}',f'-DD3_PLANNER={int(a.d3_planner)}',f'-DF_FOUR={int(a.f_four)}',f'-DF_TAIL={int(a.f_tail)}',f'-DF_YELLOW={int(a.f_yellow)}',f'-DF_EDGE={int(a.f_edge)}',f'-DPLAYER_WALK={int(a.animation_polish)}',f'-DPOLISH={int(a.polish)}','-DLOGIC_BANK2=1','-DROOM_VIDEO=1','-DARCADE=1',f'-DFINAL_LATE={int(a.late)}','-DFIVE=0',f'-DFINAL_ARCADE={int(not a.four_room)}','-DBLINK_ON=8',f'-DTOP_DOOR={int(a.edge=="top")}', '-f3',f'-o{bank}.bank',f'-s{bank}.sym',f'-l{bank}.lst'],cwd=HERE,check=True)
+ subprocess.run([a.dasm,'final_video.asm',f'-DEMERGENCY={ef}',f'-DF462={int(a.f462)}',f'-DF46={a.f46}',f'-DF45={int(a.f45)}',f'-DF43={int(a.f43)}',f'-DF43_DDR={int(a.f43_ddr)}',f'-DD3_PLANNER={int(a.d3_planner)}',f'-DF_FOUR={int(a.f_four)}',f'-DF_TAIL={int(a.f_tail)}',f'-DF_YELLOW={int(a.f_yellow)}',f'-DF_EDGE={int(a.f_edge)}',f'-DPLAYER_WALK={int(a.animation_polish)}',f'-DPOLISH={int(a.polish)}','-DLOGIC_BANK2=1','-DROOM_VIDEO=1','-DARCADE=1',f'-DFINAL_LATE={int(a.late)}','-DFIVE=0',f'-DFINAL_ARCADE={int(not a.four_room)}','-DBLINK_ON=8',f'-DTOP_DOOR={int(a.edge=="top")}', '-f3',f'-o{bank}.bank',f'-s{bank}.sym',f'-l{bank}.lst'],cwd=HERE,check=True)
  (a.out/f'{bank}-data.inc').write_bytes((HERE/'final_data.inc').read_bytes())
 # Plan table references must agree in both video banks.
 if a.bz in (3,4,5):

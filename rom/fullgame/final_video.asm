@@ -719,6 +719,11 @@ F45VideoPlay:
  IF * > $ff76
  ERR
  ENDIF
+ IFCONST EMERGENCY
+ IF EMERGENCY
+ include "emergency_corridor.inc"
+ ENDIF
+ ENDIF
  ORG $ff76
 RoomVideoBank:
  sta $fff9
@@ -746,13 +751,59 @@ FinalPlanCall:
  ELSE
  sta $fff8
  ENDIF
+ IFCONST EMERGENCY
+ IF EMERGENCY
+ ORG $ffa4
+CorridorRejectReturn:
+ sta $fff8 ; next PC $ffa7 = FinalPlanReturn
+CorridorDone:
+ ldx Quota
+ pla
+ tay
+ jmp CorridorReturn
+ ENDIF
+ ENDIF
  ORG $ffb0
  rts
+ IFCONST EMERGENCY
+ IF EMERGENCY
+ ORG $ffb1
+CorridorRejectPop:
+ pla
+ bmi CorridorRejectReturn
+ ENDIF
+ ENDIF
  ORG $ffb4
  rts
  IF POLISH
  ORG $ffb5
  sta $fff7
+ ENDIF
+ IFCONST EMERGENCY
+ IF EMERGENCY
+ ORG $ffb8
+CorridorBlock1Start:
+ byte 33,65,41,33,57,65,41,65
+CorridorBlock1End:
+ byte 73,89,57,81,73,81,81,81
+CorridorBlock2Start:
+ byte 113,97,129,105,113,105,105,105
+ ORG $ffd6
+ jmp CorridorEntry
+CorridorBlock2End:
+ byte 153,121,145,153,129,121,145,121
+CorridorOuter:
+ byte 25,37,13,37
+CorridorMiddle:
+ byte 36,48,45,52
+CorridorCenter:
+ byte 56,77,60,72
+CorridorLastBand:
+ txa
+ cmp CorridorBlock2End,y
+ bcc CorridorRejectPop
+ jmp CorridorDone
+ ENDIF
  ENDIF
  ORG $fffa
  word Reset,Reset,Reset

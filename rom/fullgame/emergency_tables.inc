@@ -1,14 +1,16 @@
-; Whole column clearance from frozen mirrored maps; then physical peer guard.
-EmergencyCompare:
- cmp EmergencyOuter,y
- bcc EmergencyColumnClear
- cmp EmergencyCenter,y
- bcc EmergencyReject
-EmergencyColumnClear:
- lda Hunt
- beq EmergencyReject
- lda NDir,x
- bmi EmergencyReject
+EmergencyHorizontal:
+ lda PX
+ sec
+ sbc NX,x
+ bcs EmergencyAbsX
+ eor #255
+EmergencyAbsX:
+ cmp TY
+ bcs EmergencyReject
  jmp EmergencyPeer
 EmergencyReject:
  jmp BZPrepDone
+EmergencyBounds:
+ cmp #152
+ bcs EmergencyReject
+ jmp CorridorSwitch

@@ -63,13 +63,8 @@ EmergencyYGuard:
 EmergencyDownVeto:
  lsr
  bcc BZPrepDone
- ; Both possible vertical strides (at most four pixels) must remain
- ; inside the physical outer walls. 12..155 inclusive is sufficient.
- lda Tmp
- ; Carry set by successful veto test.
- sbc #12
- cmp #144
- bcs BZPrepDone
+ lda Hunt
+ beq BZPrepDone
  jmp EmergencyGate
  ENDIF
 BZCalc:

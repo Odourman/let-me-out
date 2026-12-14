@@ -1,16 +1,17 @@
-; Qualify immutable clear column before the exact physical peer scan.
+; Prove vertical direction cannot become greedy after one player step
+; if |dx| > |dy|+2 (conservative rounded magnitudes). No rendering exception is needed in that case.
 EmergencyGate:
  ldx Quota
- lda NX,x
- cmp #77
- bcc EmergencyFolded
- lda #152
- sbc NX,x
-EmergencyFolded:
- ldy RoomNumber
- jmp EmergencyCompare
-EmergencySet:
- tya
- ora PlanOrigin
- sta PlanOrigin
+ lda NDir,x
+ bmi EmergencyGateReject
+ lda PY
+ sec
+ sbc Tmp
+ bcs EmergencyAbsY
+ eor #255
+EmergencyAbsY:
+ adc #4
+ sta TY
+ jmp EmergencyHorizontal
+EmergencyGateReject:
  jmp BZPrepDone

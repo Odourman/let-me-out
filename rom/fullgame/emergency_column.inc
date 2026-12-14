@@ -15,4 +15,6 @@ EmergencyDown:
  lda TX
 EmergencyEndpoint:
  sta MapSavedY
- jmp EmergencyPeerSetup
+ ; Carry set for both valid signed endpoint computations.
+ sbc #17
+ jmp EmergencyBounds
