@@ -19,9 +19,11 @@ jobs:
           sudo apt-get install -y xvfb xauth xdotool imagemagick libgl1 libx11-6 libsdl2-2.0-0
       - name: Retrieve and verify official kit
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euxo pipefail
-          curl --retry 2 -fL 'https://drive.google.com/uc?export=download&id=1ynafxW-TcJlP6iwzGXKZRqyXzIQ43mb7' -o kit.zip
+          gh api repos/Odourman/The-Cabin-Atari2600/actions/artifacts/15923141516/zip > kit.zip
           echo 'b33c322b4671e0b8343373d859f60b34105e1941a2d64c29c8a41dd44e36794b  kit.zip' | sha256sum -c -
           mkdir -p kit
           unzip -q kit.zip -d kit
