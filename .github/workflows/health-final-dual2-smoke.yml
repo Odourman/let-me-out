@@ -1,0 +1,43 @@
+name: HEALTH official toolchain smoke
+on:
+  push:
+    branches:
+      - health/final-dual2-audit-20261214
+    paths:
+      - .github/workflows/health-final-dual2-smoke.yml
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install host prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth xdotool imagemagick libgl1 libx11-6 libsdl2-2.0-0
+      - name: Retrieve and verify official kit
+        shell: bash
+        run: |
+          set -euxo pipefail
+          curl --retry 2 -fL 'https://drive.google.com/uc?export=download&id=1ynafxW-TcJlP6iwzGXKZRqyXzIQ43mb7' -o kit.zip
+          echo 'b33c322b4671e0b8343373d859f60b34105e1941a2d64c29c8a41dd44e36794b  kit.zip' | sha256sum -c -
+          mkdir -p kit
+          unzip -q kit.zip -d kit
+          (cd kit && sha256sum -c *.sha256 && tar xzf *.tar.gz)
+          echo '9f9ea24ba4455e2def84802a656775fabded7c90c19975fad296593804427c37  health/final-dual2-audit-20261214/atari2600-x11-bootstrap.sh' | sha256sum -c -
+      - name: Official unchanged X11 bootstrap
+        shell: bash
+        run: |
+          set -o pipefail
+          bash health/final-dual2-audit-20261214/atari2600-x11-bootstrap.sh kit/kit smoke-result 2>&1 | tee smoke.log
+          grep -q '^SMOKE_PASS$' smoke.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: health-final-dual2-smoke-attempt
+          path: |
+            smoke.log
+            smoke-result/
+          if-no-files-found: warn
