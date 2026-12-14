@@ -64,12 +64,17 @@ BZPrepDone:
 ; fractional DIV64 phase is unknown: use its worst possible residue.
 ; Shot is a 0/1 gameplay flag. X is restored; Y and low BZ plan survive.
 EmergencyBudget:
- ldx Shot
+ ; Preserve the original RIOT sampling cycle: STY zp replaces LDX zp.
+ ; X still owns Quota. TY owns the direction, TX's down endpoint is dead.
+ sty TY
  lda INTIM
- cmp EmergencyBudgetMin,x
- bcc BZPrepDone
- ldx Quota
- jmp CorridorSwitch
+DualTimerSample:
+ sta TX
+ ; QueueX is the already frozen first render queue coordinate.
+ lda QueueX
+ cmp #138
+ jmp DualDispatch
+ ds $f6c5-*,0
 EmergencyYGuard:
  ; Only prequalify if the intended vertical sign has a render veto.
  lda PY

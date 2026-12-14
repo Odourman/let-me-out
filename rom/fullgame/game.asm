@@ -420,7 +420,15 @@ FinishPickup:
  ERR
  ENDIF
  ENDIF
+ IFCONST EMERGENCY
+ IF EMERGENCY && LOGIC_MAP
+ include "emergency_dual.inc"
+ ELSE
  include "final_mod_high.inc"
+ ENDIF
+ ELSE
+ include "final_mod_high.inc"
+ ENDIF
  IF CURVE_AUDIO
  ORG $feed
 CardinalY:

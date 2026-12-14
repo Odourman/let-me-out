@@ -6,8 +6,14 @@ FinalMod:
  lda FinalModLow,x
  rts
 FinalModHigh:
+ IF EMERGENCY
+ ; Packed mod(7,5,3) repeats every 105. Preserve all 128 high-input values.
+ jmp DualModHigh
+ nop
+ ELSE
  lda FinalModHi-128,x
  rts
+ ENDIF
 FinalSpawnModulo:
  jsr FinalMod
  and #7

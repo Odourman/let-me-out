@@ -787,7 +787,9 @@ CorridorBlock1End:
 CorridorBlock2Start:
  byte 113,97,129,105,113,105,105,105
  ORG $ffd6
- jmp CorridorEntry
+ ; Bank2 already folded and selected the exact partial class; Y=class,
+ ; TY=direction. No repeated classification or bank2 full-column detour.
+ jmp CorridorClass
 CorridorBlock2End:
  byte 153,121,145,153,129,121,145,121
 CorridorOuter:
