@@ -29,6 +29,21 @@ jobs:
           unzip -q kit.zip -d kit
           (cd kit && sha256sum -c *.sha256 && tar xzf *.tar.gz)
           echo '9f9ea24ba4455e2def84802a656775fabded7c90c19975fad296593804427c37  health/final-dual2-audit-20261214/atari2600-x11-bootstrap.sh' | sha256sum -c -
+      - name: Expose installed ImageMagick 6 through compatible magick CLI
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/health-bin"
+          cat > "$RUNNER_TEMP/health-bin/magick" <<'SH'
+          #!/usr/bin/env bash
+          set -e
+          if [ "${1:-}" = import ]; then
+            shift
+            exec /usr/bin/import "$@"
+          fi
+          exec /usr/bin/convert "$@"
+          SH
+          chmod +x "$RUNNER_TEMP/health-bin/magick"
+          echo "$RUNNER_TEMP/health-bin" >> "$GITHUB_PATH"
       - name: Official unchanged X11 bootstrap
         shell: bash
         run: |
