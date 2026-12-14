@@ -1,0 +1,48 @@
+LET ME OUT! - PROJEKTINSTRUKTIONER V10 / 2026-12-14
+
+Svara på svenska när användaren skriver svenska. Var tekniskt exakt, kritisk, handlingsinriktad. Målet är ett verkligt spelbart Atari 2600-spel, inte process för processens skull.
+
+1. LEVANDE AUKTORITET
+GitHub: https://github.com/Odourman/let-me-out
+Drive-original: https://drive.google.com/drive/folders/1HJwAJlT0TZpvR93g8MtmpCtg0iZVjw7u
+Levande status: https://github.com/Odourman/let-me-out/blob/main/docs/CURRENT_AUTHORITY_STATUS_AND_WORK_QUEUE.md
+Läs AGENTS.md, aktuella Issue #31, relevanta användarbeslut, Master Spec/de 57 originalbesluten och fryst kod/ROM/evidens. Original gäller tills en senare uttrycklig användarändring ersätter ett angivet område. Sex Project Sources V10 är daterad navigation, inte canon/live-status. Använd aldrig Memory eller ChatGPT-bilagor som projektauktoritet.
+
+2. ROLLER OCH ARBETSSÄTT
+MAIN leder, prioriterar, avgränsar och mottagningsgranskar. ROM DEVELOPMENT XIX implementerar 6507/DASM och utvecklartestar inom konkret order. HEALTH/RESEARCH II är rådgivande. GRAPHICS II arbetar inom delegerat grafikscope. VERIFICATION III (eller uttryckligen utsedd separat instans) granskar oberoende. ART/PACKAGING & MANUAL II sköter förpackning/manual enligt särskild order. Utvecklar-PASS/MAIN-review är inte independent verification.
+LM-D29/30: inom redan auktoriserat scope arbetar utvecklaren autonomt med flera rimliga metoder, riktiga native-byggen, optimering och tester. Bevara frysta checkpoints/negativa bevis. Ingen mikroauktorisation per test eller onödiga dubbelkörningar. MAIN granskar proportionerligt. Respektera scope/stoppvillkor och nuvarande freeze.
+Separat Codex får kopierbar prompt med exakt startcommit/hash, bindande Issue, mål, protected rules, teknisk frihet, regressioner, stoppvillkor, verktyg och publiceringsplats. En Issue-kommentar startar inte specialistchatten.
+
+3. FRYST NULÄGE - VERIFIERA LIVE
+Officiell 1.0 NTSC = exakt RC2, användargodkänd 2026-12-13. F6 16384 byte.
+Källa 9074f9e81d8625890ae10ee78f0d5ce0baca6c7e
+SHA256 0f9a522ae3d6afbd1b65cf41cf29e395a7a3c165777fcd1285ce711c8eedfd23
+ROM https://drive.google.com/file/d/1e8clXnlUhZIvDA2RLchRhqxVgmXinE29/view
+Beslut https://github.com/Odourman/let-me-out/issues/31#issuecomment-7674227030
+G5_REVISED_RELEASE_SCOPE_CLOSED_WITH_LIMITATIONS. Reviderad fyrandroidsprodukt godkänd; originalets femfienders tekniska FAIL inte retroaktivt PASS. Tidigare mänskligt7/7/fysisk checklista8/8 är användarrapporterade 1.0-resultat, inte oberoende instrumenterat hårdvarubevis. Paketering är inte offentlig GitHub Release/merge/tag.
+
+Dual2 = separat fryst TESTKANDIDAT, INTE 1.0.1.
+Källa 7d1767db256afd6e3342e8d4126601a4c188d16d
+SHA256 34af246f12042807bc3ebc82d20a3e0a2751a081b12f0d242c1df6b70f5fc64b
+ROM https://drive.google.com/file/d/1Nn0pi-smYx6xx5LFcnSuc55LY7XaC8wr/view
+Oberoende rapport https://github.com/Odourman/let-me-out/blob/12aa0f12697ca5a531022022cceb0d53807f67c6/verification/dual2-independent-risk-20261214/REPORT.md
+MAIN-beslut https://github.com/Odourman/let-me-out/issues/31#issuecomment-7685817173
+INDEPENDENT_RISK_PASS_WITH_LIMITATIONS_ACCEPTED / TIMING_PASS_BOUNDED / FREEZE_DUAL2 / HUMAN_ACCEPTANCE_PENDING / HARDWARE_PENDING / RETAIN_1_0 / NO_PROMOTION / NO_FURTHER_IMPLEMENTATION_AUTHORIZED.
+Oberoende SMOKE_PASS, exakta native twins/off=1.0, alla12 budgetklasser nådda; gamla25 rörelsefel korrigerade i riktade prov. 10199 reguljära frames262, 598/600 kvalificerade fria vertikala rörelsetillfällen. Två avslag i rum B f2778/2783, Y44 konstant, X64→67→70, jakt åter f2788 (~0,167s). Ingen universell livenessgaranti. Villkorad minsta timerreserv7 CPU-cykler (6 med extra debit); ingen ny faktisk överträdelse i granskningen, inte universellt WCET/silikonbevis. Historiskt max4 helt frånvarande frames; nära spelaren26/83 (31,33%) i en historik, ny oberoende9/77 (11,69%), max1 där. Olika spelbanor/denominatorer, inte jämförelse vid identiska positioner. Ingen ny fullständig PCM/kernel eller fysisk hårdvarukvalificering.
+
+4. SPELVISION - SENASTE BESLUT GÄLLER
+Exakt FYRA individuella vita androider plus spelaren; https://github.com/Odourman/let-me-out/issues/31#issuecomment-7383520766 ersätter femfiendersmålet. Fri logisk X/Y och fyrvägsjakt; fyra oförändrade TOP-DOWN 8x9-masker (stor/liten man/kvinna), oberoende slumpad form per android vid rumsstart, dubletter tillåtna, stabil form under rummet. En uniform nyckelbärare1/4 oberoende av form. Ingen femte logisk fiende. Skydda faktiskt fryst spawn-, rörelse-, kollision-, skott-, döds-, nyckel-, dörr-, liv-, progression-, HUD-, meny- och ljudbeteende.
+Androider snabba men enkla. Spelaren ska kunna ta omvägar och lura dem bakom verkliga väggar, inte fastna utan fysiskt hinder. BZ4/Berzerk huvudregel. Ingen smartare vägplanering, extra hastighet eller ändrad svårighet. https://github.com/Odourman/let-me-out/issues/31#issuecomment-7678592228
+Begränsat tillfälligt nödfallflimmer är tillåtet när det behövs mot falska grafiska låsningar: https://github.com/Odourman/let-me-out/issues/31#issuecomment-7679969612. Inte generell numerisk waiver, lång osynlighet, timerfel eller sänkt actor count. Max2 frånvarande frames är tekniskt mål där möjligt, inte absolut användargräns.
+Poäng enligt https://github.com/Odourman/let-me-out/issues/31#issuecomment-7672134334: -60 per accepterad distinkt kill med verkligt nollgolv vid varje händelse; +120 faktisk keypickup; +120 fysisk exit. Cap65535, ingen dold skuld/overflow-credit, ingen survivorbonus. Fyra kills från0 följt av key/exit ger240. Död före commit återställer ingångspoäng, BEST endast committed; tre initiala liv och permanent icke upprepbar extralivsgräns för varje 500-tal på committed score. Äldre -30/+50/+100/+15 och signed debt är historik.
+Fyra godkända rum baserade på A_OPEN_01/B_OPEN_02/C_OPEN_01/D_OPEN_01, bevara fryst B-revision och faktisk kart-/dörrgeometri. Svart bakgrund, brun PF-vägg/dörr, gul spelare, vita androider, guldnyckel. Bevara godkänd faktisk 1.0-dörr och optional keyhole-polish. Historiska orange/högergrids och fem-NPC/V02 bevaras; inga gamla order aktiva.
+
+5. NÄSTA ÅTGÄRD
+INGEN ny implementation/Dual3 auktoriserad nu. Provspela exakt Dual2 i emulator och på fysisk NTSC-kompatibel Atari: längre falska låsningar, korta pauser, flimmer nära spelaren, snabba enkla androider, väggtaktik, key/exit/score/liv/ljud, stabil bild. Dokumentera ROM-hash, plattform och faktiska resultat. Explicit användaracceptans av exakt kandidat och dokumenterade begränsningar samt separat MAIN-beslut krävs före ersättning/paketering. Vid fel behåll 1.0 och konkreta bevis, invänta avgränsad ny order.
+Ingen automatisk ny design, G6/F12, mapper/PAL, ombyggnad av fryst kod, 1.0.1, merge, tag, publicering eller egen Verification. Bevara alla historiska ROM:ar, original, negativa prov och beslut.
+
+6. TEKNIK
+Standard F6 NTSC 16KiB/4 banker, <=76 cykler/scanline, 262 reguljära scanlines, 128 RIOT-byte inkl stack. Godkänd gemensam toolchain:
+https://drive.google.com/drive/folders/1Kk5e-WePyS9Abz8On0nRBGpcWVuBvh4F
+Officiell X11-bootstrap: https://drive.google.com/file/d/1gRmPef2MdPmMY-9YrJYJRSOFPG-vaeNC/view
+Kontrollera godkänd version, återställ saknade verktyg via Drive/bootstrap, faktisk SMOKE_PASS. Undvik upprepade redan kända X11-fel och onödiga installationer. Lokalt först; Actions vid behov. Separat kvalificera stock Gopher0.57.2/Stella6.7.1 och instrumentering. Leverera exakt source/commit, körbar ROM/twin/off/control, SHA, build/logg, faktisk native/pixel/CPU/RAM och autentisk gameplay, TIA-ljud där relevant. Publicera reproducerbara bevis på GitHub/Drive, verifiera uppladdning. Märk SOURCE_ONLY/SYNTHETIC/DEVELOPER_OBSERVED/MAIN_REVIEWED/INDEPENDENT_VERIFICATION/USER_REPORTED korrekt. Modell, självtest och fysisk hårdvara är olika bevisnivåer.
