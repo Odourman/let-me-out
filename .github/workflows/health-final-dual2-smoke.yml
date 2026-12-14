@@ -10,7 +10,7 @@ permissions:
 jobs:
   smoke:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - name: Install host prerequisites
@@ -50,6 +50,49 @@ jobs:
           set -o pipefail
           bash health/final-dual2-audit-20261214/atari2600-x11-bootstrap.sh kit/kit smoke-result 2>&1 | tee smoke.log
           grep -q '^SMOKE_PASS$' smoke.log
+      - name: Checkout frozen Dual2 source
+        uses: actions/checkout@v4
+        with:
+          ref: 7d1767db256afd6e3342e8d4126601a4c188d16d
+          path: src
+      - name: Rebuild exact Dual2
+        shell: bash
+        run: |
+          set -euxo pipefail
+          test "$(git -C src rev-parse HEAD)" = 7d1767db256afd6e3342e8d4126601a4c188d16d
+          cp health/final-dual2-audit-20261214/build-xv.sh ./build-xv.sh
+          export PYTHONPATH="$PWD/src/rom/fullgame" LD_LIBRARY_PATH="$PWD/kit/kit/lib"
+          export GOMAXPROCS=2 LMO_B_GEOMETRY=1 LMO_F43=1 LMO_F46=1 LMO_NPC_COUNT=4
+          export LMO_ANIMATION_POLISH=1 LMO_CURVE_AUDIO=1 LMO_AVHUD=1 LMO_AVSOUND=0 LMO_XV=5
+          export LMO_SCOREFLOOR=1 LMO_EMERGENCY=1
+          bash build-xv.sh 5 audit | tee candidate-build.log
+          echo '34af246f12042807bc3ebc82d20a3e0a2751a081b12f0d242c1df6b70f5fc64b  build-audit/let-me-out.bin' | sha256sum -c -
+      - name: Restore qualified stock Gopher 0.57.2
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euxo pipefail
+          gh api repos/Odourman/let-me-out/actions/artifacts/16660115178/zip > observer.zip
+          echo '13f172d28ecc76b983044c052a2ab1b656f9b940f1272e57fff520bf713952e9  observer.zip' | sha256sum -c -
+          mkdir -p pinned
+          unzip -p observer.zip stock-gopher2600 > pinned/gopher2600
+          chmod +x pinned/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  pinned/gopher2600' | sha256sum -c -
+          pinned/gopher2600 version | tee observer-version.log
+      - name: Cold-start controller-only gameplay
+        shell: bash
+        run: |
+          set -uo pipefail
+          python3 -m pip install --user pillow numpy
+          export PYTHONPATH="$PWD/src/rom/fullgame" LD_LIBRARY_PATH="$PWD/kit/kit/lib"
+          export LMO_B_GEOMETRY=1 LMO_F43=1 LMO_F46=1 LMO_NPC_COUNT=4
+          export LMO_ANIMATION_POLISH=1 LMO_CURVE_AUDIO=1 LMO_AVHUD=1 LMO_AVSOUND=0 LMO_XV=5 LMO_SCOREFLOOR=1 LMO_EMERGENCY=1
+          mkdir -p campaign
+          for seed in 20261214 20261215; do
+            timeout 720 python3 -c 'from pathlib import Path; import capture; capture.BIN=Path("pinned/gopher2600").resolve(); import play_f47c7_policy' "$PWD/build-audit/let-me-out.bin" "$PWD/campaign/seed-$seed" --limit 1600 --seed "$seed" --longplay >"campaign/seed-$seed.log" 2>&1
+            printf '%s\n' "$?" > "campaign/seed-$seed.exit"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -57,4 +100,7 @@ jobs:
           path: |
             smoke.log
             smoke-result/
+            candidate-build.log
+            observer-version.log
+            campaign/
           if-no-files-found: warn
