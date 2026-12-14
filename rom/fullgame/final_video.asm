@@ -758,8 +758,7 @@ CorridorRejectReturn:
  sta $fff8 ; next PC $ffa7 = FinalPlanReturn
 CorridorDone:
  ldx Quota
- pla
- tay
+ ldy TY
  jmp CorridorReturn
  ENDIF
  ENDIF
@@ -768,9 +767,8 @@ CorridorDone:
  IFCONST EMERGENCY
  IF EMERGENCY
  ORG $ffb1
-CorridorRejectPop:
- pla
- bmi CorridorRejectReturn
+CorridorRejectJump:
+ jmp CorridorRejectReturn
  ENDIF
  ENDIF
  ORG $ffb4
@@ -801,7 +799,7 @@ CorridorCenter:
 CorridorLastBand:
  txa
  cmp CorridorBlock2End,y
- bcc CorridorRejectPop
+ bcc CorridorRejectJump
  jmp CorridorDone
  ENDIF
  ENDIF

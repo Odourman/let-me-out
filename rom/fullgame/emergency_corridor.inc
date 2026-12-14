@@ -1,10 +1,10 @@
-; Bank0 unused tail, never entered by renderer. One balanced stack byte.
+; Bank0 unused tail, never entered by renderer. TY is dead after the
+; horizontal dominance guard and is overwritten by PrepareEvent's DelayPtr.
 ; X=actor, Y=direction encoding, $de=current Y+9,
 ; MapSavedY=actual proposed endpoint+9. TY is existing scratch.
  ORG $ff09
 CorridorEntry:
- tya
- pha
+ sty TY
  lda NX,x
  cmp #77
  bcc CorridorFolded
@@ -58,16 +58,17 @@ CorridorOrdered:
  bcc CorridorReject
  cmp CorridorBlock1Start,y
  bcc CorridorDone
- pha
+ ; Test the high end against both starts before transferring low X.
+ ; If above the second band, B2End implies B1End as well.
+ cmp CorridorBlock2Start,y
+ bcc CorridorMiddleBand
+ jmp CorridorLastBand
+CorridorMiddleBand:
  txa
  cmp CorridorBlock1End,y
- pla
- bcc CorridorReject
- cmp CorridorBlock2Start,y
- bcc CorridorDone
- bcs CorridorLastBand
+ bcs CorridorDone
 CorridorReject:
- jmp CorridorRejectPop
+ jmp CorridorRejectReturn
  IF * > $ff76
  ERR
  ENDIF

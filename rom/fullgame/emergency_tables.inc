@@ -13,4 +13,4 @@ EmergencyReject:
 EmergencyBounds:
  cmp #152
  bcs EmergencyReject
- jmp CorridorSwitch
+ jmp EmergencyBudget

@@ -23,6 +23,12 @@ BZAfterCache:
  bit $0285
  bmi BZPrepDone
  lda INTIM
+ IF EMERGENCY
+ ; Unchanged early admission thresholds, indexed by the 0/1 Shot flag.
+ ldy Shot
+ cmp EmergencyEarlyMin,y
+ bcs BZCalc
+ ELSE
  IF BZ>=4
  ldy Shot
  beq BZNoShotBudget
@@ -46,6 +52,7 @@ BZNoShotBudget:
 BZGo:
  jmp BZCalc
  ENDIF
+ ENDIF ; EMERGENCY early budget
 BZPrepDone:
  IF BZ>=4
  jmp FinalPlanReturn
@@ -53,6 +60,16 @@ BZPrepDone:
  jmp F466PreShot
  ENDIF
  IF EMERGENCY
+; Late admission, before the bank-0 corridor detour. The timer's
+; fractional DIV64 phase is unknown: use its worst possible residue.
+; Shot is a 0/1 gameplay flag. X is restored; Y and low BZ plan survive.
+EmergencyBudget:
+ ldx Shot
+ lda INTIM
+ cmp EmergencyBudgetMin,x
+ bcc BZPrepDone
+ ldx Quota
+ jmp CorridorSwitch
 EmergencyYGuard:
  ; Only prequalify if the intended vertical sign has a render veto.
  lda PY
@@ -112,6 +129,10 @@ BZOuter:
  cmp #$40
  lda #0
  rol
+ IF EMERGENCY
+ ldx CapStart
+ cpx #5
+ ELSE
  tax
  lda CapStart
  IF XV>=3
@@ -120,6 +141,7 @@ BZOuter:
  cmp #8
  ENDIF
  txa
+ ENDIF
  rol
  tax
  ldy BZStrides,x
@@ -174,9 +196,8 @@ BZPeer:
  ; A still contains the peer setup row. Share the existing bit setters.
  cmp $de
  bcc BZSameBelow
- lda PlanOrigin
- ora #1
- bne BZSet
+ lda #1
+ bne BZSetMask
  ELSE
  lda PlanOrigin
  ora #1 ; down increases an overlap or creates a new interval conflict
@@ -199,9 +220,8 @@ BZAbove:
  bcc BZAboveOnly
  bne BZSameAbove
 BZAboveOnly:
- lda PlanOrigin
- ora #2
- bne BZSet
+ lda #2
+ bne BZSetMask
  ELSE
  tay
  lda PlanOrigin
@@ -220,12 +240,21 @@ BZSame:
  cpx Quota ; C=1 if peer has higher index
  bcc BZSameAbove
 BZSameBelow:
+ IF EMERGENCY
+ lda #5
+ bne BZSetMask
+BZSameAbove:
+ lda #10
+BZSetMask:
+ ora PlanOrigin
+ ELSE
  lda PlanOrigin
  ora #5
  bne BZSet
 BZSameAbove:
  lda PlanOrigin
  ora #10
+ ENDIF
 BZSet:
  sta PlanOrigin
 BZNext:
@@ -691,8 +720,10 @@ SFConvByte:
  bpl SFConvByte
  rts
  IF EMERGENCY
-EmergencyCenter:
- byte 56,77,60,72
+EmergencyBudgetMin:
+ byte 16,18
+EmergencyEarlyMin:
+ byte 19,22
  ENDIF
  ds $f8ff-*,0
  ELSE
