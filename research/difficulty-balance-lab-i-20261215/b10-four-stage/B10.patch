@@ -1,0 +1,217 @@
+--- a/rom/fullgame/game.asm
++++ b/rom/fullgame/game.asm
+@@ -1,3 +1,6 @@
++ IFNCONST B10
++B10=0
++ ENDIF
+  IFNCONST P15
+ P15=0
+  ENDIF
+@@ -1570,9 +1573,15 @@
+  ORG $ffb5
+  IF P15
+  ; F461 inlines StartHuntAudio; preserve the five-byte slot.
++ IF B10
++B10Skip:
++ rts ; keep RTS dummy fetch clear of F6 hotspots
++ ds 4,0
++ ELSE
+ P15MoveEntry:
+  jmp P15MovePhase
+  ds 2,0
++ ENDIF
+  ELSE
+ StartHuntAudio:
+  IF MUSIC_V4
+@@ -1637,6 +1646,26 @@
+  IF CURVE_AUDIO && LOGIC_MAP && FINAL_GAME
+  ORG $ffd6
+ AggressiveStride:
++ IF B10
++ ldx FrameClock
++ lda Hunt
++ beq B10MovePatrol
++ jsr B10Hunt
++ bne B10MoveReady
++B10MovePatrol:
++ jsr B10Patrol
++ beq B10Skip
++B10MoveReady:
++ sec
++ sbc #1
++ asl
++ asl
++ sta Sound
++ ora TryDir
++ tay
++ ldx Actor
++ jmp F465MoveReady
++ ELSE
+  lda Hunt
+  IF XV>=5
+  IF P15
+@@ -1680,6 +1709,7 @@
+  rts
+ CurveOuterJump:
+  jmp CurveOuter
++ ENDIF ; B10
+  ELSE
+  IF AGGRESSION=5 && LOGIC_MAP && FINAL_GAME
+  ORG $ffd6
+--- a/rom/fullgame/f_ai.inc
++++ b/rom/fullgame/f_ai.inc
+@@ -104,6 +104,35 @@
+  bne BZHunt
+  jmp P15Predict
+ BZHunt:
++ IF B10
++ ldx FrameClock
++ inx
++ jsr B10Hunt
++ jmp B10PlanDone
++B10Patrol:
++ txa
++ lsr
++ bcs B10Unit
++ lda FinalModLow,x
++ cmp #$40
++B10Unit:
++ lda #0
++ rol
++ rts
++B10Last:
++ lda FinalModLow,x
++ cmp #$80
++ lda #3
++ adc #0
++ rts
++ ds $f703-*,0
++P15Plan:
++ ldx FrameClock
++ inx
++ jsr B10Patrol
++B10PlanDone:
++ tay
++ ENDIF ; B10
+  ELSE
+  IF XV>=5
+  ldy #2
+@@ -113,6 +142,7 @@
+  lda Hunt
+  beq BZStride
+  ENDIF
++ IF B10=0
+  lda CapStart
+  IF XV>=3
+  cmp #2
+@@ -161,6 +191,7 @@
+  rol
+  tax
+  ldy BZStrides,x
++ ENDIF ; B10=0
+  ENDIF
+ BZStride:
+  sty Tile
+--- a/rom/fullgame/f_retry.inc
++++ b/rom/fullgame/f_retry.inc
+@@ -30,11 +30,21 @@
+  bne F46Side
+  IF P15
+  ; BZ=4 has no F46Back caller, predecessor branches unconditionally.
++ IF B10
++P15MovePhase:
++B10Mid:
++ txa
++ and #1
++ ora #2
++ rts
++ ds 1,0
++ ELSE
+ P15MovePhase:
+  lda FrameClock
+  and #3
+  beq XVPatrol ; double step only once per four phases
+  rts ; original direction Y untouched => unit step
++ ENDIF
+  ELSE
+ F46Back:
+  lda TryDir
+--- a/rom/fullgame/health_collision.inc
++++ b/rom/fullgame/health_collision.inc
+@@ -43,6 +43,35 @@
+  rts
+  IF CURVE_AUDIO
+  ORG $f9ca
++ IF B10
++B10Hunt:
++ lda CapStart
++ ldy #2
++ cmp #2
++ bcc B10Rare
++ cmp #5
++ bcs B10High
++ jmp B10Mid
++B10High:
++ iny
++ cmp #8
++ bcc B10Rare
++ jmp B10Last
++B10Rare:
++ txa
++ and #3
++ bne B10Default
++ lda FinalModLow,x
++ cmp #$40
++ bcs B10Default
++ tya
++ eor #1
++ rts
++B10Default:
++ tya
++ rts
++ ds $f9f7-*,0
++ ELSE
+ CurveOuter:
+  ; FrameClock wraps at 60; slots advance mod5, phase mod3 is fair per actor.
+  ldx FrameClock
+@@ -95,6 +124,7 @@
+ TickAlarmDone:
+  rts
+  ENDIF ; P15
++ ENDIF ; B10
+ StopAlarm:
+  lda #0
+  sta AlarmTicks
+--- a/rom/fullgame/build_finish.py
++++ b/rom/fullgame/build_finish.py
+@@ -10,7 +10,8 @@
+ # bank-2 rendering planner, but preserve HUD and all simulation routines.
+ ef=int(os.environ.get("LMO_EMERGENCY","0")); assert ef in (0,1); assert not ef or (a.bz==4 and a.xv==5 and os.environ.get("LMO_B_GEOMETRY")=="1" and os.environ.get("LMO_SCOREFLOOR")=="1")
+ p15=int(os.environ.get("LMO_P15","0")); assert p15 in (0,1); assert not p15 or (ef and a.bz==4 and a.xv==5 and a.f_four and a.f47 and a.f461 and a.music_v4 and a.curve_audio and a.f_ai and a.f465 and a.f46 and a.aggression==5 and a.polish)
+-flags=[f"-DP15={p15}",f"-DEMERGENCY={ef}",f'-DSCOREFLOOR={int(os.environ.get("LMO_SCOREFLOOR","0"))}',f'-DAVSOUND={int(os.environ.get("LMO_AVSOUND","0"))}',f'-DXV={a.xv}',f'-DBZ={a.bz}',f'-DF47={int(a.f47)}',f'-DF466={a.f466}',f'-DF465={int(a.f465)}',f'-DF464={int(a.f464)}',f'-DF463={int(a.f463)}',f'-DF462={int(a.f462)}',f'-DF461={int(a.f461)}',f'-DF46={a.f46}',f'-DF45={int(a.f45)}',f'-DF44={a.f44}',f'-DF43={int(a.f43)}',f'-DF43_DDR={int(a.f43_ddr)}',f'-DF_GATE={int(a.f_gate)}',f'-DF_FOUR={int(a.f_four)}',f'-DEVENT_PRIORITY={int(a.event_priority)}',f'-DFAST_TOUCH={int(a.fast_touch)}',f'-DDUAL_PRIORITY={int(a.dual_priority)}',f'-DMUSIC_V4={int(a.music_v4)}',f'-DCURVE_AUDIO={int(a.curve_audio)}',f'-DPLAYER_WALK={int(a.animation_polish)}',f'-DFAST_BOX={int(a.fast_box)}',f'-DAGGRESSION={a.aggression}',f'-DPOLISH={int(a.polish)}','-DHEALTH_FAST_COLLISION=1','-DHEALTH_FAST_CARRIER=1','-DHEALTH_FAST_SPAWN=1','-DFINAL_GAME=1',f'-DFINAL_ARCADE={int(not a.four_room)}']
++b10=int(os.environ.get("LMO_B10","0")); assert b10 in (0,1); assert not b10 or p15
++flags=[f"-DB10={b10}",f"-DP15={p15}",f"-DEMERGENCY={ef}",f'-DSCOREFLOOR={int(os.environ.get("LMO_SCOREFLOOR","0"))}',f'-DAVSOUND={int(os.environ.get("LMO_AVSOUND","0"))}',f'-DXV={a.xv}',f'-DBZ={a.bz}',f'-DF47={int(a.f47)}',f'-DF466={a.f466}',f'-DF465={int(a.f465)}',f'-DF464={int(a.f464)}',f'-DF463={int(a.f463)}',f'-DF462={int(a.f462)}',f'-DF461={int(a.f461)}',f'-DF46={a.f46}',f'-DF45={int(a.f45)}',f'-DF44={a.f44}',f'-DF43={int(a.f43)}',f'-DF43_DDR={int(a.f43_ddr)}',f'-DF_GATE={int(a.f_gate)}',f'-DF_FOUR={int(a.f_four)}',f'-DEVENT_PRIORITY={int(a.event_priority)}',f'-DFAST_TOUCH={int(a.fast_touch)}',f'-DDUAL_PRIORITY={int(a.dual_priority)}',f'-DMUSIC_V4={int(a.music_v4)}',f'-DCURVE_AUDIO={int(a.curve_audio)}',f'-DPLAYER_WALK={int(a.animation_polish)}',f'-DFAST_BOX={int(a.fast_box)}',f'-DAGGRESSION={a.aggression}',f'-DPOLISH={int(a.polish)}','-DHEALTH_FAST_COLLISION=1','-DHEALTH_FAST_CARRIER=1','-DHEALTH_FAST_SPAWN=1','-DFINAL_GAME=1',f'-DFINAL_ARCADE={int(not a.four_room)}']
+ # Reuse bank 1's actual HUD/init. Its old scheduler is not called by this renderer.
+ # Reassemble with FINAL_GAME and original pinned spawn address.
+ boot_labels={parts[0]:parts[1] for l in (HERE/'logic.sym').read_text().splitlines() if len(parts:=l.split())>=2}
+--- a/rom/fullgame/logic.asm
++++ b/rom/fullgame/logic.asm
+@@ -1346,12 +1346,18 @@
+  ; contained in their union, and cannot tunnel through an 8x9 actor.
+  ; Quota(5) and the phase period(4 or 2) are coprime.
+  IF AGGRESSION
++ IF B10 && LOGIC_MAP
++ jmp AggressiveStride
++ ds 5,$ea
++F465MoveReady:
++ ELSE
+  jsr AggressiveStride
+  IF F465
+  tya
+  and #12
+  sta Sound ; stride is invariant across both attempts
+ F465MoveReady:
++ ENDIF
+  ENDIF
+  ELSE
+  lda CapStart
