@@ -19,6 +19,16 @@ FinalSpawnModulo:
  and #7
  tay
  rts
+ IF P15
+ ; F_FOUR uses high RNG bits, no FinalCarrierModulo call.
+ ; Only predict a first valid FIRE using stable pins; no gameplay writes.
+P15Predict:
+ bit INPT4
+ bpl P15CheckDir
+P15PlanNear:
+ jmp P15Plan
+ ds $fb9f-*,0
+ ELSE
 FinalCarrierModulo:
  jsr FinalMod
  lsr
@@ -26,6 +36,7 @@ FinalCarrierModulo:
  lsr
  and #7
  rts
+ ENDIF
 FinalNextRoom:
  lda RoomDone
  cmp #1
@@ -62,6 +73,20 @@ FinalMenuReleased:
  sta Pressed
 FinalMenuWait:
  jmp SkipUpdate
+ IF P15
+ ; SCOREFLOOR never calls legacy FinalScoreCap.
+ ; Match Gameplay input validity: active-high nibble 1,2,4..11.
+P15CheckDir:
+ lda SWCHA
+ and #$f0
+ cmp #$40
+ bcc P15PlanNear
+ cmp #$c0
+ beq P15PlanNear
+ cmp #$f0
+ beq P15PlanNear
+ jmp BZHunt
+ ELSE
 FinalScoreCap:
  lda #255
  sta Points
@@ -80,6 +105,7 @@ F47VisibleCap:
  ELSE
  jmp ArcadeLifeCheck
  ENDIF
+ ENDIF ; P15
  IF CURVE_AUDIO
  ORG $fbed
 CardinalX:

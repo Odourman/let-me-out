@@ -99,6 +99,12 @@ BZCalc:
  bne BZStride
  ldy #1
  ELSE
+ IF P15
+ lda Hunt
+ bne BZHunt
+ jmp P15Predict
+BZHunt:
+ ELSE
  IF XV>=5
  ldy #2
  ELSE
@@ -106,6 +112,7 @@ BZCalc:
  ENDIF
  lda Hunt
  beq BZStride
+ ENDIF
  lda CapStart
  IF XV>=3
  cmp #2
@@ -129,8 +136,12 @@ BZCalc:
  bne BZStride
 BZOuter:
  ldx FrameClock
+ IF P15
+ lda FinalModLow+1,x ; next clock, same table index; recovers one byte and two cycles
+ ELSE
  inx
  lda FinalModLow,x
+ ENDIF
  cmp #$40
  lda #0
  rol
