@@ -118,7 +118,7 @@ BZCalc:
  ENDIF
  bcs BZOuter
  IF XV>=3
- ldy #3
+ ldy #2
  ELSE
  ldy #2
  ENDIF

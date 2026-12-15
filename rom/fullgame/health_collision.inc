@@ -67,7 +67,7 @@ CurveOuter:
  rts
 CurveOffsets:
  IF XV>=3
- byte 4,12,8,12 ; early 2/3; late 4/4
+ byte 4,4,4,8 ; calibration only
  ELSE
  byte 0,12,4,8
  ENDIF
