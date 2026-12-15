@@ -1,0 +1,135 @@
+name: HEALTH Stella Dual2 and PCM
+on:
+  push:
+    branches:
+      - health/final-dual2-audit-20261214
+    paths:
+      - .github/workflows/health-final-dual2-cross.yml
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install host prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth xdotool imagemagick libgl1 libx11-6 libsdl2-2.0-0 libsdl2-dev ffmpeg
+      - name: Retrieve and verify official kit
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euxo pipefail
+          gh api repos/Odourman/The-Cabin-Atari2600/actions/artifacts/15923141516/zip > kit.zip
+          echo 'b33c322b4671e0b8343373d859f60b34105e1941a2d64c29c8a41dd44e36794b  kit.zip' | sha256sum -c -
+          mkdir -p kit
+          unzip -q kit.zip -d kit
+          (cd kit && sha256sum -c *.sha256 && tar xzf *.tar.gz)
+          echo '9f9ea24ba4455e2def84802a656775fabded7c90c19975fad296593804427c37  health/final-dual2-audit-20261214/atari2600-x11-bootstrap.sh' | sha256sum -c -
+      - name: Expose installed ImageMagick 6 through compatible magick CLI
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/health-bin"
+          cat > "$RUNNER_TEMP/health-bin/magick" <<'SH'
+          #!/usr/bin/env bash
+          set -e
+          if [ "${1:-}" = import ]; then
+            shift
+            exec /usr/bin/import "$@"
+          fi
+          exec /usr/bin/convert "$@"
+          SH
+          chmod +x "$RUNNER_TEMP/health-bin/magick"
+          echo "$RUNNER_TEMP/health-bin" >> "$GITHUB_PATH"
+      - name: Official unchanged X11 bootstrap
+        shell: bash
+        run: |
+          set -o pipefail
+          bash health/final-dual2-audit-20261214/atari2600-x11-bootstrap.sh kit/kit smoke-result 2>&1 | tee smoke.log
+          grep -q '^SMOKE_PASS$' smoke.log
+      - name: Checkout frozen Dual2 source
+        uses: actions/checkout@v4
+        with:
+          ref: 7d1767db256afd6e3342e8d4126601a4c188d16d
+          path: src
+      - name: Rebuild exact Dual2
+        shell: bash
+        run: |
+          set -euxo pipefail
+          test "$(git -C src rev-parse HEAD)" = 7d1767db256afd6e3342e8d4126601a4c188d16d
+          cp health/final-dual2-audit-20261214/build-xv.sh ./build-xv.sh
+          export PYTHONPATH="$PWD/src/rom/fullgame" LD_LIBRARY_PATH="$PWD/kit/kit/lib"
+          export GOMAXPROCS=2 LMO_B_GEOMETRY=1 LMO_F43=1 LMO_F46=1 LMO_NPC_COUNT=4
+          export LMO_ANIMATION_POLISH=1 LMO_CURVE_AUDIO=1 LMO_AVHUD=1 LMO_AVSOUND=0 LMO_XV=5
+          export LMO_SCOREFLOOR=1 LMO_EMERGENCY=1
+          bash build-xv.sh 5 audit | tee candidate-build.log
+          echo '34af246f12042807bc3ebc82d20a3e0a2751a081b12f0d242c1df6b70f5fc64b  build-audit/let-me-out.bin' | sha256sum -c -
+      - name: Restore qualified stock Gopher 0.57.2
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euxo pipefail
+          gh api repos/Odourman/let-me-out/actions/artifacts/16660115178/zip > observer.zip
+          echo '13f172d28ecc76b983044c052a2ab1b656f9b940f1272e57fff520bf713952e9  observer.zip' | sha256sum -c -
+          mkdir -p pinned
+          unzip -p observer.zip stock-gopher2600 > pinned/gopher2600
+          chmod +x pinned/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  pinned/gopher2600' | sha256sum -c -
+          pinned/gopher2600 version | tee observer-version.log
+      - name: Capture actual PCM from synthetic controller playback
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euxo pipefail
+          python3 health/final-dual2-audit-20261214/make_audio_playback.py
+          gcc -Wall -shared -fPIC src/rom/fullgame/lmo_sdl_refresh_shim.c -ldl -o "$PWD/audio-out/sdlshim.so"
+          cd audio-out
+          export LD_PRELOAD="$PWD/sdlshim.so"
+          export HOME="$PWD" XDG_CONFIG_HOME="$PWD" XDG_DATA_HOME="$PWD" XDG_CACHE_HOME="$PWD"
+          export SDL_AUDIODRIVER=dummy LD_LIBRARY_PATH="$GITHUB_WORKSPACE/kit/kit/lib"
+          timeout 180 xvfb-run -a -s '-screen 0 1280x720x24' "$GITHUB_WORKSPACE/pinned/gopher2600" RUN -wav -tv NTSC -fpscap=false -playbackIgnoreDigest "$PWD/synthetic.playback" >audio.log 2>&1
+          wav="$(find . -type f -name '*.wav' | head -1)"
+          test -n "$wav"
+          ffprobe -v error -show_format -show_streams "$wav" > wav-probe.txt
+          ffmpeg -hide_banner -nostats -i "$wav" -af astats=metadata=1:reset=0 -f null - 2> wav-astats.txt
+          sha256sum "$wav" > wav.sha256
+      - name: Stella 6.7.1 frozen Dual2 input and capture
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euxo pipefail
+          mkdir -p stella-dual2
+          export LD_LIBRARY_PATH="$PWD/kit/kit/lib"
+          export SDL_AUDIODRIVER=dummy
+          xvfb-run -a -s '-screen 0 1280x960x24' bash -c '
+            set -euxo pipefail
+            export HOME="$PWD/stella-dual2"
+            "$PWD/kit/kit/bin/stella" -fullscreen 0 -vsync 0 -video software -autopause 0 -bs F6 -format NTSC -audio.enabled 0 "$PWD/build-audit/let-me-out.bin" >stella-dual2/stella.log 2>&1 &
+            p=$!; trap "kill $p 2>/dev/null || true; wait $p 2>/dev/null || true" EXIT
+            w=""
+            for i in $(seq 1 100); do kill -0 "$p"; w=$(xdotool search --onlyvisible --pid "$p" 2>/dev/null | tail -1 || true); test -z "$w" || break; sleep .1; done
+            test -n "$w"; xdotool windowfocus "$w"
+            sleep 2; import -window "$w" stella-dual2/title.png
+            xdotool key space; sleep 2
+            xdotool keydown Right; sleep 1; xdotool keyup Right
+            xdotool key space; sleep 2
+            import -window "$w" stella-dual2/gameplay.png
+            kill -0 "$p"
+          ' >stella-dual2/session.log 2>&1
+          sha256sum stella-dual2/*.png > stella-dual2/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: health-final-dual2-cross
+          path: |
+            smoke.log
+            smoke-result/
+            candidate-build.log
+            observer-version.log
+            audio-out/
+            stella-dual2/
+          if-no-files-found: warn
