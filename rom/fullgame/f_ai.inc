@@ -120,8 +120,10 @@ B10Unit:
  rol
  rts
 B10Last:
- lda FinalModLow,x
- cmp #$80
+ ; Stage IV only: 3 units when clock mod4=0, otherwise 4.
+ txa
+ and #3
+ cmp #1
  lda #3
  adc #0
  rts
