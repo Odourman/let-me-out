@@ -27,6 +27,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euxo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y libsdl2-2.0-0 libgl1 libx11-6
           mkdir -p kit pinned out
           gh api repos/Odourman/The-Cabin-Atari2600/actions/artifacts/15923141516/zip > kit.zip
           echo 'b33c322b4671e0b8343373d859f60b34105e1941a2d64c29c8a41dd44e36794b  kit.zip' | sha256sum -c -
@@ -39,6 +41,9 @@ jobs:
           echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  pinned/gopher2600' | sha256sum -c -
           sudo mkdir -p /workspace/.g5ar-env01/bin
           sudo cp pinned/gopher2600 /workspace/.g5ar-env01/bin/gopher2600
+          ldd pinned/gopher2600 | tee out/gopher-ldd.log
+          ! ldd pinned/gopher2600 | grep -q 'not found'
+          pinned/gopher2600 version | tee out/gopher-version.log
       - name: Exact candidate and approved B geometry
         run: |
           set -euxo pipefail
