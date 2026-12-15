@@ -125,7 +125,7 @@ BZCalc:
  lda FrameClock
  lsr
  bcs BZStride
- iny
+ tya
  bne BZStride
 BZOuter:
  ldx FrameClock

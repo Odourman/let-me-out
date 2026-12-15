@@ -1395,7 +1395,7 @@ RoomVideoBank:
  IF EMERGENCY && LOGIC_MAP
  ; Unreachable bank-2 padding after RoomVideoBank's unconditional switch.
 BZStrides:
- byte 2,4,3,4
+ byte 1,2,3,4
  ENDIF
  ENDIF
  ORG $ff80
@@ -1649,7 +1649,7 @@ AggressiveStride:
  tya
  bcc CurveDouble
  IF XV>=3
- ora #12
+ ora #8
  ELSE
  ora #8
  ENDIF
