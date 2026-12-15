@@ -28,11 +28,20 @@ F46Vertical:
  bcs F46Side
  lda #2
  bne F46Side
+ IF P15
+ ; BZ=4 has no F46Back caller, predecessor branches unconditionally.
+P15MovePhase:
+ lda FrameClock
+ and #3
+ beq XVPatrol ; double step only once per four phases
+ rts ; original direction Y untouched => unit step
+ ELSE
 F46Back:
  lda TryDir
  clc
  adc #3
  bne F46Side
+ ENDIF
 F46Rotate:
  lda TryDir
  clc

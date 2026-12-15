@@ -71,6 +71,19 @@ CurveOffsets:
  ELSE
  byte 0,12,4,8
  ENDIF
+ IF P15
+ ; MUSIC_V4 does not call legacy TickAlarm; preserve StopAlarm address.
+P15Plan:
+ lda FrameClock
+ and #3
+ cmp #3 ; forthcoming clock modulo 4 is zero
+ ldy #1
+ bcc P15PlanDone
+ iny
+P15PlanDone:
+ jmp BZStride
+ ds $f9f7-*,0
+ ELSE
 TickAlarm:
  lda AlarmTicks
  beq TickAlarmDone
@@ -81,6 +94,7 @@ TickAlarm:
  sta AUDF1
 TickAlarmDone:
  rts
+ ENDIF ; P15
 StopAlarm:
  lda #0
  sta AlarmTicks

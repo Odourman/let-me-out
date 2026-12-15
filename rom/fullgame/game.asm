@@ -1,3 +1,6 @@
+ IFNCONST P15
+P15=0
+ ENDIF
  IFNCONST SCOREFLOOR
 SCOREFLOOR=0
  ENDIF
@@ -1565,6 +1568,12 @@ AggressiveStrideDone:
  ENDIF
  IF CURVE_AUDIO && LOGIC_MAP && FINAL_GAME
  ORG $ffb5
+ IF P15
+ ; F461 inlines StartHuntAudio; preserve the five-byte slot.
+P15MoveEntry:
+ jmp P15MovePhase
+ ds 2,0
+ ELSE
 StartHuntAudio:
  IF MUSIC_V4
  lda #1
@@ -1585,6 +1594,7 @@ StartHuntAudio:
 AlarmStartDone:
  rts
  ENDIF
+ ENDIF ; P15
  IF EVENT_PRIORITY
 CommitPending:
  lsr
@@ -1629,7 +1639,11 @@ CorridorSwitch:
 AggressiveStride:
  lda Hunt
  IF XV>=5
+ IF P15
+ beq P15MoveEntry
+ ELSE
  beq XVPatrol
+ ENDIF
  ELSE
  beq CurveDone
  ENDIF
