@@ -43,6 +43,35 @@ HealthBoxDone:
  rts
  IF CURVE_AUDIO
  ORG $f9ca
+ IF B10
+B10Hunt:
+ lda CapStart
+ ldy #2
+ cmp #2
+ bcc B10Rare
+ cmp #5
+ bcs B10High
+ jmp B10Mid
+B10High:
+ iny
+ cmp #8
+ bcc B10Rare
+ jmp B10Last
+B10Rare:
+ txa
+ and #3
+ bne B10Default
+ lda FinalModLow,x
+ cmp #$40
+ bcs B10Default
+ tya
+ eor #1
+ rts
+B10Default:
+ tya
+ rts
+ ds $f9f7-*,0
+ ELSE
 CurveOuter:
  ; FrameClock wraps at 60; slots advance mod5, phase mod3 is fair per actor.
  ldx FrameClock
@@ -95,6 +124,7 @@ TickAlarm:
 TickAlarmDone:
  rts
  ENDIF ; P15
+ ENDIF ; B10
 StopAlarm:
  lda #0
  sta AlarmTicks

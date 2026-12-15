@@ -104,6 +104,35 @@ BZCalc:
  bne BZHunt
  jmp P15Predict
 BZHunt:
+ IF B10
+ ldx FrameClock
+ inx
+ jsr B10Hunt
+ jmp B10PlanDone
+B10Patrol:
+ txa
+ lsr
+ bcs B10Unit
+ lda FinalModLow,x
+ cmp #$40
+B10Unit:
+ lda #0
+ rol
+ rts
+B10Last:
+ lda FinalModLow,x
+ cmp #$80
+ lda #3
+ adc #0
+ rts
+ ds $f703-*,0
+P15Plan:
+ ldx FrameClock
+ inx
+ jsr B10Patrol
+B10PlanDone:
+ tay
+ ENDIF ; B10
  ELSE
  IF XV>=5
  ldy #2
@@ -113,6 +142,7 @@ BZHunt:
  lda Hunt
  beq BZStride
  ENDIF
+ IF B10=0
  lda CapStart
  IF XV>=3
  cmp #2
@@ -161,6 +191,7 @@ BZOuter:
  rol
  tax
  ldy BZStrides,x
+ ENDIF ; B10=0
  ENDIF
 BZStride:
  sty Tile

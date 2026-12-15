@@ -1346,12 +1346,18 @@ F465StrideYReady:
  ; contained in their union, and cannot tunnel through an 8x9 actor.
  ; Quota(5) and the phase period(4 or 2) are coprime.
  IF AGGRESSION
+ IF B10 && LOGIC_MAP
+ jmp AggressiveStride
+ ds 5,$ea
+F465MoveReady:
+ ELSE
  jsr AggressiveStride
  IF F465
  tya
  and #12
  sta Sound ; stride is invariant across both attempts
 F465MoveReady:
+ ENDIF
  ENDIF
  ELSE
  lda CapStart

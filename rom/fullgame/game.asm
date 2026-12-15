@@ -1,3 +1,6 @@
+ IFNCONST B10
+B10=0
+ ENDIF
  IFNCONST P15
 P15=0
  ENDIF
@@ -1570,9 +1573,15 @@ AggressiveStrideDone:
  ORG $ffb5
  IF P15
  ; F461 inlines StartHuntAudio; preserve the five-byte slot.
+ IF B10
+B10Skip:
+ rts ; keep RTS dummy fetch clear of F6 hotspots
+ ds 4,0
+ ELSE
 P15MoveEntry:
  jmp P15MovePhase
  ds 2,0
+ ENDIF
  ELSE
 StartHuntAudio:
  IF MUSIC_V4
@@ -1637,6 +1646,26 @@ CorridorSwitch:
  IF CURVE_AUDIO && LOGIC_MAP && FINAL_GAME
  ORG $ffd6
 AggressiveStride:
+ IF B10
+ ldx FrameClock
+ lda Hunt
+ beq B10MovePatrol
+ jsr B10Hunt
+ bne B10MoveReady
+B10MovePatrol:
+ jsr B10Patrol
+ beq B10Skip
+B10MoveReady:
+ sec
+ sbc #1
+ asl
+ asl
+ sta Sound
+ ora TryDir
+ tay
+ ldx Actor
+ jmp F465MoveReady
+ ELSE
  lda Hunt
  IF XV>=5
  IF P15
@@ -1680,6 +1709,7 @@ CurveDone:
  rts
 CurveOuterJump:
  jmp CurveOuter
+ ENDIF ; B10
  ELSE
  IF AGGRESSION=5 && LOGIC_MAP && FINAL_GAME
  ORG $ffd6
