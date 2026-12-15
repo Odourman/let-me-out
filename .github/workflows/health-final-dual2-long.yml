@@ -1,0 +1,103 @@
+name: HEALTH qualified 100k native campaign
+on:
+  push:
+    branches:
+      - health/final-dual2-audit-20261214
+    paths:
+      - .github/workflows/health-final-dual2-long.yml
+permissions:
+  contents: read
+  actions: read
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: 7d1767db256afd6e3342e8d4126601a4c188d16d
+          path: src
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.0'
+          cache: false
+      - name: Restore previously verified kit and observer baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euxo pipefail
+          mkdir -p kit pinned out
+          gh api repos/Odourman/The-Cabin-Atari2600/actions/artifacts/15923141516/zip > kit.zip
+          echo 'b33c322b4671e0b8343373d859f60b34105e1941a2d64c29c8a41dd44e36794b  kit.zip' | sha256sum -c -
+          unzip -q kit.zip -d kit
+          (cd kit; sha256sum -c *.sha256; tar xzf *.tar.gz)
+          gh api repos/Odourman/let-me-out/actions/artifacts/16660115178/zip > observer.zip
+          echo '13f172d28ecc76b983044c052a2ab1b656f9b940f1272e57fff520bf713952e9  observer.zip' | sha256sum -c -
+          unzip -p observer.zip stock-gopher2600 > pinned/gopher2600
+          chmod +x pinned/gopher2600
+          echo '801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  pinned/gopher2600' | sha256sum -c -
+          sudo mkdir -p /workspace/.g5ar-env01/bin
+          sudo cp pinned/gopher2600 /workspace/.g5ar-env01/bin/gopher2600
+      - name: Exact candidate and approved B geometry
+        run: |
+          set -euxo pipefail
+          test "$(git -C src rev-parse HEAD)" = 7d1767db256afd6e3342e8d4126601a4c188d16d
+          cp health/final-dual2-audit-20261214/build-xv.sh ./build-xv.sh
+          export PYTHONPATH="$PWD/src/rom/fullgame" LD_LIBRARY_PATH="$PWD/kit/kit/lib"
+          export GOMAXPROCS=2 LMO_B_GEOMETRY=1 LMO_F43=1 LMO_F46=1 LMO_NPC_COUNT=4
+          export LMO_ANIMATION_POLISH=1 LMO_CURVE_AUDIO=1 LMO_AVHUD=1 LMO_AVSOUND=0 LMO_XV=5 LMO_SCOREFLOOR=1 LMO_EMERGENCY=1
+          bash build-xv.sh 5 audit | tee out/build.log
+          echo '34af246f12042807bc3ebc82d20a3e0a2751a081b12f0d242c1df6b70f5fc64b  build-audit/let-me-out.bin' | sha256sum -c -
+          python3 -c 'from build import ROOT,HERE;from map_bank import load_maps;import json;from pathlib import Path;Path("out/maps.json").write_text(json.dumps(list(load_maps(ROOT,HERE).values())))'
+      - name: Build observation-only driver from pinned upstream
+        run: |
+          set -euxo pipefail
+          git clone --depth 1 --branch v0.57.2 https://github.com/JetSetIlly/Gopher2600.git "$RUNNER_TEMP/gopher"
+          test "$(git -C "$RUNNER_TEMP/gopher" rev-parse HEAD)" = 2af86eb725739adbf3d9d45cea2ed69eea57da2a
+          mkdir -p "$RUNNER_TEMP/gopher/cmd/pachxvi"
+          cp health/final-dual2-audit-20261214/runner-dual2.go.txt "$RUNNER_TEMP/gopher/cmd/pachxvi/main.go"
+          (cd "$RUNNER_TEMP/gopher"; go build -o "$GITHUB_WORKSPACE/out/pachxvi" ./cmd/pachxvi)
+          sha256sum out/pachxvi health/final-dual2-audit-20261214/runner-dual2.go.txt > out/observer-hashes.txt
+      - name: Qualify against stock on exact Dual2
+        run: |
+          set -euxo pipefail
+          export PYTHONPATH="$PWD/src/rom/fullgame" LD_LIBRARY_PATH="$PWD/kit/kit/lib"
+          for profile in diagonal progression; do
+            out/pachxvi "$PWD/build-audit/let-me-out.bin" out/maps.json 16121301 "$profile" 1000 "out/$profile.jsonl" | tee "out/$profile-summary.log"
+            python3 health/final-dual2-audit-20261214/qualify-observer.py "$PWD/build-audit/let-me-out.bin" "out/$profile.jsonl" "out/$profile-stock.jsonl" | tee "out/$profile-parity.log"
+            grep -q '"divergence_count": 0' "out/$profile-parity.log"
+          done
+          cp build-audit/let-me-out.bin out/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: health-dual2-qualified-observer
+          path: out/
+  campaign:
+    needs: qualify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        profile: [progression, keyhunt, cautious, diagonal]
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: health-dual2-qualified-observer
+          path: baseline
+      - name: Run varied cold-start native campaign
+        run: |
+          set -euxo pipefail
+          chmod +x baseline/pachxvi
+          echo '34af246f12042807bc3ebc82d20a3e0a2751a081b12f0d242c1df6b70f5fc64b  baseline/let-me-out.bin' | sha256sum -c -
+          mkdir -p result
+          baseline/pachxvi baseline/let-me-out.bin baseline/maps.json 16121373 ${{ matrix.profile }} 25001 result/frames.jsonl | tee result/summary.log
+          sha256sum result/frames.jsonl result/summary.log > result/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: health-dual2-long-${{ matrix.profile }}
+          path: result/
