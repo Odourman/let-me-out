@@ -16,7 +16,7 @@ jobs:
       - name: Install host prerequisites
         run: |
           sudo apt-get update
-          sudo apt-get install -y xvfb xauth xdotool imagemagick libgl1 libx11-6 libsdl2-2.0-0
+          sudo apt-get install -y xvfb xauth xdotool imagemagick libgl1 libx11-6 libsdl2-2.0-0 libsdl2-dev
       - name: Retrieve and verify official kit
         shell: bash
         env:
@@ -86,7 +86,9 @@ jobs:
         run: |
           set -euxo pipefail
           python3 health/final-dual2-audit-20261214/make_audio_playback.py
+          gcc -Wall -shared -fPIC src/rom/fullgame/lmo_sdl_refresh_shim.c -ldl -o "$PWD/audio-out/sdlshim.so"
           cd audio-out
+          export LD_PRELOAD="$PWD/sdlshim.so"
           export HOME="$PWD" XDG_CONFIG_HOME="$PWD" XDG_DATA_HOME="$PWD" XDG_CACHE_HOME="$PWD"
           export SDL_AUDIODRIVER=dummy LD_LIBRARY_PATH="$GITHUB_WORKSPACE/kit/kit/lib"
           timeout 180 xvfb-run -a -s '-screen 0 1280x720x24' "$GITHUB_WORKSPACE/pinned/gopher2600" RUN -wav -tv NTSC -fpscap=false -playbackIgnoreDigest "$PWD/synthetic.playback" >audio.log 2>&1
