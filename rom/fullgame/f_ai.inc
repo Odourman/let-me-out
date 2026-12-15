@@ -110,22 +110,23 @@ BZHunt:
  jsr B10Hunt
  jmp B10PlanDone
 B10Patrol:
+ ldy #0
+B10Third:
+ ; Y=0 patrol; Y=3 hunt III. Carry set unless clock mod6=0.
  txa
  lsr
  bcs B10Unit
  lda FinalModLow,x
  cmp #$40
 B10Unit:
- lda #0
+ tya
+ bne B10ThirdResult
  rol
  rts
-B10Last:
- ; Stage IV only: 3 units when clock mod4=0, otherwise 4.
- txa
- and #3
- cmp #1
- lda #3
- adc #0
+B10ThirdResult:
+ bcs B10ThirdDone
+ lda #4
+B10ThirdDone:
  rts
  ds $f703-*,0
 P15Plan:

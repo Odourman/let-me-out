@@ -55,8 +55,8 @@ B10Hunt:
 B10High:
  iny
  cmp #8
- bcc B10Rare
- jmp B10Last
+ bcs B10Last
+ jmp B10Third
 B10Rare:
  txa
  and #3
@@ -69,6 +69,9 @@ B10Rare:
  rts
 B10Default:
  tya
+ rts
+B10Last:
+ lda #4
  rts
  ds $f9f7-*,0
  ELSE
