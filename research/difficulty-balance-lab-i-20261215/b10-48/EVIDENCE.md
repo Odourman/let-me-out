@@ -1,0 +1,3 @@
+# Diagnostic evidence only
+
+Exact source `cd0278402117c9a77f444e27cd68bc5ceb92b5c7`, direct child of frozen B10-45. Raw reproducible archive: https://drive.google.com/file/d/1k4CPfR8qVeoJvWA57qrr7nsgFcby0d1y/view — 18,763,437 bytes, SHA256 `1b54286c0e0e99fad19b88f4505c3418c8da5ee67c27fadd83b647888f727a0a`; CRC and 1287 manifest entries locally verified; Drive hash/size/parent verified. Includes source, native logs, RGB captures, prior-witness seeded replay, build listings, reproduction and interrupted smoke logs. See REPORT.md for reduced early timer margin, async mismatch and visibility limitation. No product promotion.
