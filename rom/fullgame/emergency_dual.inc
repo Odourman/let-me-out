@@ -62,10 +62,10 @@ DualFull:
 DualFullCompare:
  cmp DualFullMin,y
  bcc DualReject
- ; Identical endpoint peer predicate, inlined setup/accept, no extra bank.
+ ; Admitted CMP DualFullMin,y has C=1, unchanged by LDA.
+ ; ADC #6 + carry gives the identical endpoint NX+7.
  lda NX,x
- clc
- adc #7
+ adc #6
  sta Tile
  jsr F464NpcPeerScan
  bcs DualReject
