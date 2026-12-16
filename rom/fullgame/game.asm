@@ -1656,10 +1656,11 @@ B10MovePatrol:
  jsr B10Patrol
  beq B10Skip
 B10MoveReady:
- sec
- sbc #1
+ ; A in 1..4. Two ASLs clear C, SBC #3 therefore subtracts 4.
+ ; F465MoveReady clears C before its first arithmetic.
  asl
  asl
+ sbc #3
  sta Sound
  ora TryDir
  tay
