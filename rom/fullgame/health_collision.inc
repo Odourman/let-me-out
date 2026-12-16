@@ -53,9 +53,9 @@ B10Hunt:
  bcs B10High
  jmp B10Mid
 B10High:
- iny
  cmp #8
  bcs B10Last
+ iny
  jmp B10Third
 B10Rare:
  txa
@@ -64,8 +64,7 @@ B10Rare:
  lda FinalModLow,x
  cmp #$40
  bcs B10Default
- tya
- eor #1
+ lda #3 ; Y was 2
  rts
 B10Default:
  tya
