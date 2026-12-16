@@ -260,19 +260,23 @@ BZPeer:
  bne BZSet
  ENDIF
 BZAbove:
- clc
- adc #9
+ ; CMP Tmp / BCC BZAbove established C=0.
+ IF EMERGENCY
+ ; With a legal anchor, end=NY+9 never wraps. Comparing end-1
+ ; replaces <= with < in both tests, retaining the exact intervals.
+ adc #8
  cmp TY
  bcc BZNext
- beq BZNext
- IF EMERGENCY
  cmp $ed
- bcc BZAboveOnly
- bne BZSameAbove
+ bcs BZSameAbove
 BZAboveOnly:
  lda #2
  bne BZSetMask
  ELSE
+ adc #9
+ cmp TY
+ bcc BZNext
+ beq BZNext
  tay
  lda PlanOrigin
  ora #2
