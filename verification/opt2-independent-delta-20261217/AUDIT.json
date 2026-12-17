@@ -1,0 +1,65 @@
+{
+  "PCM": {
+    "bits": 16,
+    "channels": 1,
+    "rate": 31360,
+    "samples": 125274,
+    "sha256": "29e74630348ef695f029516a43c3c46d0a39e9260880b99a8f9ba70bdc17e991"
+  },
+  "ROM_SHA256": {
+    "control": "6ece4054658355fc284a2865f37f00087a9620736d1ca53464b15b6bb7027e2e",
+    "opt2": "51e0ea51c10923f06ed0091e6c1a217fb5c3fe4fe1829eee6fd6a32a22dd65cf"
+  },
+  "bankdiff": [
+    0,
+    0,
+    210,
+    0
+  ],
+  "cold_RGB_matches": 15,
+  "cold_frames": 240,
+  "cold_full_RAM128_and_pins_match": 240,
+  "cold_raster": {
+    "35": 1,
+    "262": 239
+  },
+  "instruction_bytes": [
+    8229,
+    8221
+  ],
+  "modeled_cycle_margins": {
+    "base": {
+      "early_min": 25,
+      "early_to_late_max": 450,
+      "late_min": 7
+    },
+    "opt2": {
+      "early_min": 31,
+      "early_to_late_max": 444,
+      "late_min": 9
+    }
+  },
+  "native_pairs": 154,
+  "native_post_RAM128_RGB_plan_movement_visibility_match": 154,
+  "native_regular_262_each": 154,
+  "near_cases": 32,
+  "near_exposures": {
+    "absent": 88,
+    "full": 72
+  },
+  "near_frames": 160,
+  "near_vis": {
+    "absent": 88,
+    "full": 232
+  },
+  "overscan_delta": {
+    "0": 36,
+    "2": 93,
+    "4": 25
+  },
+  "stack_max_modeled": 6,
+  "wait_delta": {
+    "0": 144,
+    "76": 10
+  }
+}
