@@ -1,0 +1,13 @@
+diff --git a/rom/fullgame/d3_finish.inc b/rom/fullgame/d3_finish.inc
+index e44fdc4..4c4bfb9 100644
+--- a/rom/fullgame/d3_finish.inc
++++ b/rom/fullgame/d3_finish.inc
+@@ -17,7 +17,7 @@ F45Living:
+  lda Aim
+  and #4
+  asl
+- ora #$16
++ ora #$34
+  sta P0InitialColor
+  ldx #0
+  lda Pressed
