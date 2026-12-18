@@ -109,6 +109,24 @@ BZHunt:
  inx
  jsr B10Hunt
  jmp B10PlanDone
+ IF MODE_XXIII
+B10Hunt:
+ ; The four-slot scheduler visits each of three clock phases five times
+ ; per actor during every 60 contiguous active frames.
+ ldy CapStart
+ lda FinalModLow,x
+ cmp #$40
+ lda ModeRates,y
+ bcs ModeRegular
+ lsr
+ lsr
+ lsr
+ lsr
+ModeRegular:
+ and #15
+ rts
+ ds $f703-*,0
+ ELSE
 B10Patrol:
  ldy #0
 B10Third:
@@ -129,6 +147,7 @@ B10ThirdResult:
 B10ThirdDone:
  rts
  ds $f703-*,0
+ ENDIF
 P15Plan:
  ldx FrameClock
  inx
@@ -642,6 +661,13 @@ FPrepDone:
  ENDIF
  IF EMERGENCY
  ; Fixed BZ4 does not reference these historical non-BZ tokens.
+ IF MODE_XXIII
+ModeStartGame:
+ lda CapStart
+ and #$10
+ sta CapStart
+ jmp ResetGame
+ ENDIF
  ds $f7d1-*,0
  ELSE
 FToken:

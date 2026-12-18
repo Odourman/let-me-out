@@ -1,4 +1,8 @@
+ IF MODE_XXIII
+ ORG $fbba
+ ELSE
  ORG $fbb8
+ ENDIF
 IRPPhase4:
  byte 0,0,0,16,16,16,32,32,32,48,48,48,0,0,0,16
  byte 16,16,32,32,32,48,48,48,0,0,0,16,16,16,32,32

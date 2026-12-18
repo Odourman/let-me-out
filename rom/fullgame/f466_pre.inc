@@ -150,6 +150,7 @@ SFZero:
  lda #0
  sta Life+4
  sta BridgeX
+SFStoreSign:
  sta XVSign
  rts
 SFCap:
@@ -158,9 +159,21 @@ SFCap:
  lda #$55
  sta BridgeX
  lda #6
+ IF MODE_XXIII
+ bne SFStoreSign ; identical store/return, frees one local ROM byte
+ ELSE
  sta XVSign
  rts
+ ENDIF
  IF EMERGENCY
+ IF MODE_XXIII
+ModeResetTitle:
+ lda CapStart
+ and #$10
+ ora #$e0
+ sta CapStart
+ jmp SkipUpdate
+ ENDIF
  ds $f68b-*,0
 EmergencySet:
  tya

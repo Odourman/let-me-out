@@ -101,6 +101,9 @@ MusicBass:
  bpl MusicAdvance
  iny
  lda CapStart
+ IF MODE_XXIII
+ and #15
+ ENDIF
  cmp #4
  bcc MusicAdvance
  cmp #8

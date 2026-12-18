@@ -294,6 +294,9 @@ ArcadeUpdate:
  lda SWCHB
  lsr
  bcs NotReset
+ IF MODE_XXIII
+ jmp ModeResetTitle
+ ENDIF
 ResetGame:
  lda #0
  sta Points
@@ -307,9 +310,14 @@ ResetGame:
  sta AUDV0
  ENDIF
  IF PROGRESSION && LOGIC_MAP
+ IF MODE_XXIII
+ ELSE
  sta RoomNumber
+ ENDIF
  IF FINAL_ARCADE
+ IF MODE_XXIII=0
  sta CapStart
+ ENDIF
  jsr Random
  and #3
  sta RoomNumber
@@ -1256,6 +1264,16 @@ UpdateNpc:
  IF F_FOUR=0
  stx Actor
  ENDIF
+ IF MODE_XXIII
+ ; Four opportunities per four consecutive active updates. A contiguous
+ ; 60-frame sample splits evenly: 15 updates per actor, max stride 4.
+ txa
+ clc
+ adc #1
+ and #3
+ sta Quota
+ stx Actor
+ ELSE
  inc Quota
  lda Quota
  cmp #5
@@ -1269,6 +1287,7 @@ QuotaValid:
  rts ; explicit idle phase: preserves 12 movement opportunities/actor/60 frames
 FourActorUpdate:
  stx Actor
+ ENDIF
  ENDIF
  lda Life,x
  bmi NpcAlive

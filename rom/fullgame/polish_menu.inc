@@ -31,8 +31,13 @@ PolishMenu:
  sta HMCLR
  lda #$0e
  sta COLUPF
+ IF MODE_XXIII
+ jsr ModeMenuInit
+ nop
+ ELSE
  lda #0
  sta MenuIndex
+ ENDIF
  lda ScoreBCD2
  sta MenuDigit0
  lda ScoreBCD1
@@ -48,7 +53,11 @@ PolishMenu:
  jsr MenuUnpackHi
  lda Best0
  jsr MenuUnpackLo
+ IF MODE_XXIII
+ jsr ModePrepareEnd
+ ELSE
  jsr MenuPrepareDigits
+ ENDIF
 MenuBlankWait:
  lda INTIM
  bne MenuBlankWait
@@ -93,8 +102,13 @@ MenuReady:
  ldx #15
  lda #20
  ldy #8
+ IF MODE_XXIII
+ jsr ModeAppendLabel
+ ldx #13 ; replace 5*8 and 1 transition line
+ ELSE
  jsr MenuStatic
  ldx #54
+ ENDIF
  jsr MenuBlankLines
 MenuExit:
  IF AVHUD
@@ -160,12 +174,136 @@ MenuUnpackLo:
  inc MenuIndex
  ENDM
 MenuPrepareDigits:
+ IF MODE_XXIII
+ ; Menu-only loop preserves all original glyph bytes. The five 10-byte
+ ; rows in each font family are contiguous. No code change to live HUD.
+MenuFontOffset=$a7
+ lda #0
+ sta MenuFontOffset
+MenuPrepareNext:
+ lda MenuDigit0
+ clc
+ adc MenuFontOffset
+ tax
+ lda HudNormLo0,x
+ lsr
+ ldy MenuIndex
+ sta MenuDL1,y
+ lda MenuDigit1
+ clc
+ adc MenuFontOffset
+ tax
+ lda HudRevLo0,x
+ asl
+ sta Tile
+ lda MenuDigit2
+ clc
+ adc MenuFontOffset
+ tax
+ lda HudRevHi0,x
+ asl
+ ora Tile
+ sta MenuDL2,y
+ lda MenuDigit3
+ clc
+ adc MenuFontOffset
+ tax
+ lda HudRevHi0,x
+ asl
+ sta MenuDR0,y
+ lda MenuDigit4
+ clc
+ adc MenuFontOffset
+ tax
+ lda HudNormHi0,x
+ lsr
+ sta MenuDR1,y
+ inc MenuIndex
+ lda MenuFontOffset
+ clc
+ adc #10
+ sta MenuFontOffset
+ cmp #50
+ bne MenuPrepareNext
+ rts
+ModeMenuInit:
+ lda CapStart
+ bpl ModeInitScore
+ bit CapStart
+ bvc ModeMenuSwitches
+ lda #1
+ sta Pressed
+ModeMenuSwitches:
+ jsr ModeSampleSelect
+ModeInitScore:
+ lda #0
+ sta MenuIndex
+ rts
+ModeAppendLabel:
+ jsr MenuStatic
+ ldx #0
+ lda #5
+ jmp MenuDigits
+ModePrepareEnd:
+ jsr MenuPrepareDigits
+ lda CapStart
+ bpl ModePrepareDone
+ ldy #0
+ lda CapStart
+ and #$10
+ beq ModeCopyLabel
+ ldy #5
+ModeCopyLabel:
+ ldx #0
+ModeCopyNext:
+ lda ModeLeft1,y
+ sta MenuDL1,x
+ lda ModeLeft2,y
+ sta MenuDL2,x
+ lda ModeRight0,y
+ sta MenuDR0,x
+ lda ModeRight1,y
+ sta MenuDR1,x
+ iny
+ inx
+ cpx #5
+ bne ModeCopyNext
+ModePrepareDone:
+ rts
+ModeSampleSelect:
+ lda CapStart
+ and #$bf
+ sta CapStart
+ lda SWCHB
+ lsr
+ bcc ModeInputDone   ; physical RESET has priority
+ lsr
+ bcs ModeSelectReleased
+ lda CapStart
+ and #$20
+ bne ModeInputDone
+ lda CapStart
+ eor #$30            ; set SELECT latch and toggle mode once
+ sta CapStart
+ rts
+ModeSelectReleased:
+ lda CapStart
+ and #$df
+ sta CapStart
+ModeInputDone:
+ rts
+ include "mode_title_data.inc"
+ IF * > $f8fb
+ ERR
+ ENDIF
+ ELSE
  MenuDigitRow 0
  MenuDigitRow 1
  MenuDigitRow 2
  MenuDigitRow 3
  MenuDigitRow 4
  rts
+ ENDIF
  IF * > $f924
  ERR
  ENDIF

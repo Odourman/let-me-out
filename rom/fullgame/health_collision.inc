@@ -44,6 +44,21 @@ HealthBoxDone:
  IF CURVE_AUDIO
  ORG $f9ca
  IF B10
+ IF MODE_XXIII
+B10Patrol:
+ lda FinalModLow,x
+ cmp #$40
+ lda #0
+ bcs B10PatrolDone
+ lda #1
+B10PatrolDone:
+ rts
+ModeRates:
+ ; High nibble used for clock modulo 3 == 0, low nibble otherwise.
+ byte $12,$12,$22,$22,$22,$23,$23,$23,$43,$43,$43,$43
+ byte 0,0,0,0
+ byte $33,$33,$43,$43,$43,$34,$34,$34,$44,$44,$44,$44
+ ELSE
 B10Hunt:
  lda CapStart
  ldy #2
@@ -72,6 +87,7 @@ B10Default:
 B10Last:
  lda #4
  rts
+ ENDIF
  ds $f9f7-*,0
  ELSE
 CurveOuter:

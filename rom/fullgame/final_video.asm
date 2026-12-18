@@ -32,6 +32,9 @@ PLAYER_WALK=0
  IFNCONST POLISH
 POLISH=0
  ENDIF
+ IFNCONST MODE_XXIII
+MODE_XXIII=0
+ ENDIF
  IFNCONST FINAL_ARCADE
 FINAL_ARCADE=0
  ENDIF
@@ -61,7 +64,11 @@ ClearTIA:
  dex
  bpl ClearTIA
  IF FINAL_ARCADE
+ IF MODE_XXIII
+ lda #$e0 ; Classic; suppress SELECT/FIRE carry-through until released.
+ ELSE
  lda #$80
+ ENDIF
  sta CapStart
  ENDIF
  IF F43_DDR

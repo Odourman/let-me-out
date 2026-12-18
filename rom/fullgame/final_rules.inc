@@ -42,6 +42,9 @@ FinalNextRoom:
  cmp #1
  bne FinalRoomDraw
  lda CapStart
+ IF MODE_XXIII
+ and #15
+ ENDIF
  cmp #11
  bcs FinalRoomDraw
  inc CapStart
@@ -67,7 +70,11 @@ FinalMenuInput:
  bmi FinalMenuReleased
  lda Pressed
  bne FinalMenuWait
+ IF MODE_XXIII
+ jmp ModeStartGame
+ ELSE
  jmp ResetGame
+ ENDIF
 FinalMenuReleased:
  lda #0
  sta Pressed
@@ -107,7 +114,11 @@ F47VisibleCap:
  ENDIF
  ENDIF ; P15
  IF CURVE_AUDIO
+ IF MODE_XXIII
+ ORG $fbee
+ ELSE
  ORG $fbed
+ ENDIF
 CardinalX:
  byte 1,0,255,0,2,0,254,0,3,0,253,0,4,0,252,0
  ENDIF
