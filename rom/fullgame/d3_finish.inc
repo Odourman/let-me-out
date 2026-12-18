@@ -17,7 +17,7 @@ F45Living:
  lda Aim
  and #4
  asl
- ora #$16
+ ora #$34
  sta P0InitialColor
  ldx #0
  lda Pressed
